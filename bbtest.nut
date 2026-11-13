@@ -27,9 +27,12 @@
     Skip = null          // why the current test is skipped, set by Unsupported()
 }
 
-// Envs differ in it (the engine's settings are a probed install's, the original's isolated prefix a fresh install's,
-// code's stub has none): a bro's weapon swapped mid-battle stays or comes back after it.
-::Settings.getGameplaySettings().RestoreEquipment = true;
+// The same gameplay settings in every env (unpinned: a probed install's in the engine, a fresh install's in the
+// original's prefix, none in code), the faster choice where it changes no outcome.
+foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverlayStats = false,
+                  ShowOrientationOverlays = true, FasterPlayerMovement = true, FasterAIMovement = true, AutoLoot = false,
+                  AlwaysHideTrees = true, DontAutoEndTurns = true, AutoPauseAfterCity = false, RestoreEquipment = true})
+    ::Settings.getGameplaySettings()[k] = v;
 
 // What this env can't do: `throw ::BBTest.Unsupported("t.days")` ends the test as SKIP, not as a failure.
 ::BBTest.Unsupported <- function (_what) {

@@ -564,9 +564,26 @@ battle):
 - a test's start in the world: the next faction to update is the first (a new campaign's start takes the env's own
   frames).
 
-In every env, whatever the RNG: the gameplay setting `RestoreEquipment` is on (`bbtest.nut` at load), so the gear a bro
-swapped mid-battle comes back after it. The engine's harness starts with a probed install's settings (on), the
-original's isolated prefix with a fresh install's (no `config.cfg`: off), code's stub with none (off).
+In every env, whatever the RNG, the gameplay settings are the same (`bbtest.nut` at load). Unpinned, the engine's
+harness starts with a probed install's, the original's isolated prefix with a fresh install's (no `config.cfg`), code's
+stub with none (null); `probes/settings.nut` logs what an env has.
+
+| Setting | engine / game unpinned | Pinned | Why |
+| --- | --- | --- | --- |
+| `RestoreEquipment` | on / off | on | the gear a bro swapped mid-battle comes back after it |
+| `FasterAIMovement` | on / off | on | a visible AI unit starts acting 200 ms of virtual time into its turn, not 800; its moves in the original take a fifth of the time |
+| `FasterPlayerMovement` | on / off | on | the company's moves in the original take a fifth of the time (the engine steps moves a phase a call either way) |
+| `ShowOverlayStats` | on / off | off | no bars over the units in battles: less for the original to draw |
+| `AlwaysHideTrees` | on / off | on | trees hidden in battles: less for the original to draw |
+| `DontAutoEndTurns` | on / off | on | a bro's turn lasts until a test or the scripted player ends it, also below 2 AP, so `::BBT.scripted` steps stay on one bro |
+| `AutoPauseAfterCity` | on / off | off | the world doesn't pause on leaving a town (`t.days` unpauses anyway) |
+| `AlwaysFocusCamera` | off / off | off | on, the AI waits each action for the camera to centre on the unit |
+| `AutoLoot` | off / off | off | on, a won battle's loot goes to the stash |
+| `AdjustCameraLevel`, `ShowOrientationOverlays` | on / on | on | the camera and overlays only |
+
+The temporary ones (`getTempGameplaySettings()`, the battle's toggles) and the control settings start the same in
+every env, code's stub included. The pins moved no status of any suite in engine or code, nor a draw of the matched
+battles below; the original's `vanilla_battle.nut` launch went from 230–238 s to 89–96 s (2 runs each, 2026-11-13).
 
 In the original the runner also sets the virtual clock every frame of the tests to what the engine's reads (a 60th of
 a second times the speed since the scripts last set it), and the native speed factor from the frame under way.

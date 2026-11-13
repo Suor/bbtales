@@ -189,11 +189,15 @@ root.Sound <- ::__ctStub("Sound");
 root.Music <- ::__ctStub("Music");
 root.Settings <- ::__ctStub("Settings", {
     function getGameplaySettings() { return CT.gameplay; }
-    function getTempGameplaySettings() { return CT.gameplay; }
-    function getControlSettings() { return CT.gameplay; }
+    function getTempGameplaySettings() { return CT.tempGameplay; }
+    function getControlSettings() { return CT.controls; }
     function getVideoMode() { return {UIScale = 1.0, Width = 1920, Height = 1080}; }  // tooltip.mouseHoverTile divides by UIScale
 });
 CT.gameplay <- ::__ctBag();
+// As the original's executable starts them; bbtest.nut pins the gameplay ones.
+CT.tempGameplay <- {FasterAIMovement = false, FasterPlayerMovement = false, HideTrees = false,
+                    HighlightBlockedTiles = false, ShowOverlayStats = false, CameraLocked = false, ShowTracking = true};
+CT.controls <- {UseHardwareCursor = false, UseDragStyleScrolling = true};
 root.PersistenceManager <- ::__ctStub("PersistenceManager");
 // JS handles: every Squirrel->JS call is recorded in CT.jsCalls as {handle, fn, args}.
 CT.jsCalls <- [];
