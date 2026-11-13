@@ -1,0 +1,42 @@
+# bbtest's engine-side binaries, built against the engine checkout that `bbtest.py` links
+# as `modern-bb-engine` (config.ENGINE), into its target dir.
+[package]
+name = "bbtest-engine"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[features]
+cef = ["dep:bb-ui", "bb-ui/cef", "dep:cef-dll-sys"]
+jsdom = ["dep:bb-ui", "bb-ui/jsdom"]
+
+[dependencies]
+squirrel = { path = "modern-bb-engine/squirrel" }
+squirrel-bb = { path = "modern-bb-engine/squirrel-bb" }
+bb-engine = { path = "modern-bb-engine/bb-engine" }
+bb-ui = { path = "modern-bb-engine/bb-ui", optional = true }
+# Only for its build metadata: the CEF directory, for the rpath (build.rs).
+cef-dll-sys = { version = "=154.5.0", optional = true }
+
+# The engine workspace's own patch: download-cef trusting the system's CA roots.
+[patch.crates-io]
+download-cef = { path = "modern-bb-engine/vendor/download-cef" }
+
+[[bin]]
+name = "bbtest"
+path = "src/bin/bbtest.rs"
+
+[[bin]]
+name = "transcode_scripts"
+path = "src/bin/transcode_scripts.rs"
+
+[[bin]]
+name = "bbtest_ui"
+path = "src/bin/bbtest_ui.rs"
+required-features = ["cef"]
+
+[[bin]]
+name = "bbtest_js"
+path = "src/bin/bbtest_js.rs"
+required-features = ["jsdom"]

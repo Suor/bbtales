@@ -12,11 +12,11 @@ Files with the same header share one game launch. See README.md.
 import argparse, concurrent.futures, hashlib, html, itertools, json, os, re, shutil, subprocess, sys, threading, time, zipfile
 from pathlib import Path
 import store
-from config import HERE, MODS as MODS_ROOT, STDLIB, ENGINE, GAME_DATA, WORK
+from config import HERE, MODS as MODS_ROOT, STDLIB, ENGINE, GAME_DATA, WORK, engine_bin
 
-BIN = ENGINE / "target/release/examples/bbtest"
-BIN_UI = ENGINE / "target/release/examples/bbtest_ui"
-BIN_JS = ENGINE / "target/release/examples/bbtest_js"
+BIN = ENGINE / "target/release/bbtest"
+BIN_UI = ENGINE / "target/release/bbtest_ui"
+BIN_JS = ENGINE / "target/release/bbtest_js"
 # data_014.dat here is a stale Russian translation that breaks the current game's scripts.
 SKIP_DATS = set(os.environ.get("BBTEST_SKIP_DATS", "data_014.dat").split(","))
 CODETEST = HERE / "code"
@@ -91,27 +91,18 @@ def shadow_data():
     return d
 
 
-def build(pkg, example, *features):
-    """An example of the engine checkout, rebuilt by cargo when its sources changed."""
-    env = dict(os.environ, RUSTC_BOOTSTRAP="1")
-    p = subprocess.run(["cargo", "build", "--release", "-p", pkg, *[a for f in features for a in ("--features", f)],
-                        "--example", example], cwd=ENGINE, env=env, capture_output=True, text=True)
-    if p.returncode:
-        sys.exit(p.stderr)
-
-
 def ensure_engine():
-    build("bb-engine", "bbtest")
+    engine_bin("bbtest")
 
 
 def ensure_ui_engine():
-    build("bb-ui", "bbtest_ui", "cef")
+    engine_bin("bbtest_ui", "cef")
 
 
 def ensure_js_engine():
     if not (ENGINE / "bb-ui/jsdom/node_modules").exists():
         subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=ENGINE / "bb-ui/jsdom", check=True)
-    build("bb-ui", "bbtest_js", "jsdom")
+    engine_bin("bbtest_js", "jsdom")
 
 
 def zip_dir(src: Path, out_dir: Path) -> Path:

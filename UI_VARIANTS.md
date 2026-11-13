@@ -31,7 +31,7 @@ every mod's registered JS and CSS — in jsdom 30.1.3 under Node 26, joined to t
   code, in insertion order, then fire `load` (Modern Hooks resumes the boot on the last one's), with Coherent's rule
   for a URL inserted again while its first copy waits (it runs right after that copy: Nested Tooltips' `setup.js`,
   `host/script_order.js`). Inserted stylesheet links become `<style>`.
-- **Runner** (`bb-ui/examples/bbtest_js.rs`): bbtest with `--ui-js`; boots with
+- **Runner** (`engine/src/bin/bbtest_js.rs`): bbtest with `--ui-js`; boots with
   `boot_menu_with` ticking the page each try (Modern Hooks' handshake happens in the page), ticks the page by
   1/60 s after every frame, installs `::BBTest_js(code)` (`t.js`) and `::BBTest_mouseOverUI(bool)`.
 
@@ -186,7 +186,7 @@ bbtest --env ui autopilot/scenarios/ui_page*.nut    # files with `// needs: ui` 
 ```
 
 Engine: branch `bbtest` of `~/projects/bbm/3rdparty/modern-bb-engine` (`BBTEST_ENGINE`); `bbtest.py` builds
-`cargo build --release -p bb-ui --features cef --example bbtest_ui` (CEF's ~1.8 GB distribution in `target/`). Scenario API (`t.js`, `t.untilJs`, `t.shot`) and
+`engine/`'s `bbtest_ui` with the `cef` feature (CEF's ~1.8 GB distribution in `target/`). Scenario API (`t.js`, `t.untilJs`, `t.shot`) and
 pitfalls: README, "The real UI page".
 
 Commits on `bbtest`:

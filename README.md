@@ -90,9 +90,9 @@ Workflow:
 - `config.py` — where the user's trees are: mods (`BBTEST_MODS`, default `~/projects/bbm/mods`), stdlib
   (`BBTEST_STDLIB`), the store's sources (`BBTEST_SOURCES`), the engine checkout (`BBTEST_ENGINE`), the game's data
   (`BBTEST_GAME_DATA`), coverage.json and report.html (`BBTEST_COVERAGE`, default the mods' `_scripts/coverage/`).
-- The engine side: examples of the engine checkout on branch `bbtest`, `bb-engine/examples/bbtest.rs`, and with the
-  real UI page `bb-ui/examples/bbtest_ui.rs` (`--env ui`) and `bbtest_js.rs` (`--env jsdom`); `bbtest.py` has cargo
-  rebuild the one it needs.
+- `engine/` — the engine side, a crate built against the engine checkout: `bbtest` (`--env engine`), with the real UI
+  page `bbtest_ui` (`--env ui`) and `bbtest_js` (`--env jsdom`), and `transcode_scripts` (`--env code`); `bbtest.py`
+  has cargo rebuild the one it needs.
 - `code/` — codetest, the `code` env's interpreter and stubs (README there).
 - `known_errors.txt` — regexes of known boot errors that don't fail a run.
 - `bench/` — `ui_page.sh` (the page against headless, `UI_VARIANTS.md`), `measure.py` (wall, CPU, RSS/PSS of a command's process tree) and the launches measured in
@@ -114,11 +114,16 @@ Workflow:
   Pyramid, Clever Recruiter, Legends, Stronghold, SSU, NgGH) on the engine, `lib/tp_smoke.nut` their shared body.
 
 The engine checkout is `~/projects/bbm/3rdparty/modern-bb-engine` (`BBTEST_ENGINE` to change).
-It builds with Arch's stable cargo 1.99: `RUSTC_BOOTSTRAP=1 cargo build --release -p bb-engine
---example bbtest` (the pinned nightly isn't needed: its one feature, `c_variadic`, is stable
-since 1.99; `RUSTC_BOOTSTRAP` only lets the leftover `#![feature]` line through). The first
-build takes ~40 s, `bbtest.py` does it when needed. To update the engine: `git pull
---recurse-submodules` there; the example file is untracked, so it survives.
+Its branch `bbtest` holds only engine changes (determinism, the headless CEF host, the jsdom page); the runner's
+binaries are `engine/` here, whose `Cargo.toml` takes the engine's crates by path through `engine/modern-bb-engine`, a
+symlink to the checkout. `config.engine_bin(name, *features)` does the build, ~50 s the first time, as
+`RUSTC_BOOTSTRAP=1 CARGO_TARGET_DIR=<engine>/target cargo build --release --manifest-path <bbtest>/engine/Cargo.toml
+--bin bbtest [--features cef|jsdom]` run in the checkout: so its `.cargo/config.toml` (`CEF_PATH`, cmake's policy) and
+toolchain apply, and the engine's target dir shares the dependencies and the CEF download. Arch's stable cargo 1.99
+does (the pinned nightly isn't needed: its one feature, `c_variadic`, is stable since 1.99; `RUSTC_BOOTSTRAP` only
+lets the leftover `#![feature]` line through). `engine/Cargo.lock` started as the engine's; the workspace's
+`[patch]` of `download-cef` is repeated in `engine/Cargo.toml`. To update the engine: `git pull
+--recurse-submodules` there (`squirrel-sys` is a submodule).
 
 ## What a launch does
 
@@ -358,8 +363,7 @@ Version policy:
 ui-only file (skipped in the other envs), with the
 game's real UI page instead of the stub client: the install's and the mods' `ui/` JS and CSS in Chromium (CEF),
 headless (no display, no GPU, software compositing), frames as fast as they go. The binary is `bbtest_ui`
-(`bb-ui/examples/bbtest_ui.rs` of the engine checkout, `BBTEST_ENGINE` to change; built with `cargo build --release -p
-bb-ui --features cef --example bbtest_ui`). How it works, what differs from headless, resources:
+(`engine/src/bin/bbtest_ui.rs`, built with the `cef` feature against the engine checkout, `BBTEST_ENGINE` to change). How it works, what differs from headless, resources:
 `UI_VARIANTS.md`.
 
 | | |
@@ -384,9 +388,8 @@ bb-ui --features cef --example bbtest_ui`). How it works, what differs from head
 
 `./bbtest.py --env jsdom ...` runs every launch with the
 game's real UI page in jsdom under Node instead of the stub client: the install's and the mods' `ui/` JS (and the
-CSS rules that hide and show things), no layout, no paint. The binary is `bbtest_js` (`bb-ui/examples/bbtest_js.rs`
-of the engine checkout, `BBTEST_ENGINE` to change; built with `cargo build --release -p bb-ui --features jsdom --example bbtest_js`; the
-page's script is `bb-ui/jsdom/page.js` there, its `node_modules` installed by `npm ci` on first use). `node` from
+CSS rules that hide and show things), no layout, no paint. The binary is `bbtest_js` (`engine/src/bin/bbtest_js.rs`,
+built with the `jsdom` feature against the engine checkout, `BBTEST_ENGINE` to change; the page's script is `bb-ui/jsdom/page.js` there, its `node_modules` installed by `npm ci` on first use). `node` from
 `PATH` (`BB_NODE` to change). How it works, what it shims, coverage, resources: `UI_VARIANTS.md`, "Variant 1".
 
 - `t.js(code)`, `t.untilJs(code)` and `t.hover(selector)` work as with `--env ui` (above); `t.shot` gives null

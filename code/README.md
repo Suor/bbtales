@@ -76,8 +76,8 @@ engine's status (an engine run on their files, 2026-11-12), the new FAILs with t
 
 ## How it works
 
-Vanilla comes from the game's bytecode: the engine's `transcode_scripts` example (built on demand
-in the engine checkout) decrypts every `*.cnut` of the archives (a later archive wins)
+Vanilla comes from the game's bytecode: `transcode_scripts` of `engine/` (built on demand
+against the engine checkout) decrypts every `*.cnut` of the archives (a later archive wins)
 and rewrites it for this interpreter (64-bit ints, 4-byte floats) into
 `work/cnut/<hash of the transcoder and archives>/`, ~0.3 s, 38 MB. A mod zip's `.cnut` (Sato's Balance,
 Settlement Prices Tooltip, mod_hooks_hackflow's `root_state`) go the same way, cached per zip hash. Of a

@@ -2,7 +2,7 @@
 """bbtest's code env: the vanilla scripts and the mods in the plain `squirrel` interpreter. See README.md."""
 import calendar, hashlib, os, re, shutil, subprocess, sys, time, zipfile
 from pathlib import Path
-from config import BBM, MODS as MODS_ROOT, STDLIB, ENGINE
+from config import BBM, MODS as MODS_ROOT, STDLIB, ENGINE, engine_bin
 
 HERE = Path(__file__).resolve().parent
 VANILLA = Path(os.environ.get("CODETEST_VANILLA", BBM / "base/scripts-base"))
@@ -13,7 +13,6 @@ WORK = HERE / "work"
 # so table order; split, format; compiler fixes), built with 32-bit floats as the original's.
 SQ_BUILD = WORK / "sq"
 GAMEDATA = Path(os.environ.get("CODETEST_GAMEDATA", HERE.parent / "work/gamedata"))
-TRANSCODER = ENGINE / "target/release/examples/transcode_scripts"
 
 
 def interpreter():
@@ -42,14 +41,13 @@ def transcode(archives, key_extra: str):
     """The archives' .cnut, transcoded for our interpreter into a cache keyed by the transcoder's
     sources and `key_extra`: {path in archive: transcoded file}."""
     srcs = [ENGINE / "bb-engine/src" / f for f in ("transcode.rs", "crypt.rs")]
-    srcs.append(ENGINE / "bb-engine/examples/transcode_scripts.rs")
+    srcs.append(HERE.parent / "engine/src/bin/transcode_scripts.rs")
     key = hashlib.md5(b"".join(f.read_bytes() for f in srcs) + key_extra.encode())
     out = WORK / "cnut" / key.hexdigest()[:12]
     if not (out / ".done").exists():
-        subprocess.run(["cargo", "build", "--release", "-p", "bb-engine", "--example", "transcode_scripts"],
-                       cwd=ENGINE, env=dict(os.environ, RUSTC_BOOTSTRAP="1"), check=True, capture_output=True)
+        transcoder = engine_bin("transcode_scripts")
         # codetest's interpreter has the original's 4-byte floats.
-        subprocess.run([TRANSCODER, "--float32", out, *archives], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([transcoder, "--float32", out, *archives], check=True, stdout=subprocess.DEVNULL)
         (out / ".done").touch()
     return {p.relative_to(out).as_posix(): p for p in out.rglob("*.cnut")}
 
