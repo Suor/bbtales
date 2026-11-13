@@ -116,7 +116,7 @@ Load average (1 min) at the starts 1.7–3.8, Steam's client and other agents' w
 ### The original game, uncapped frames (`--env game`, 2026-11-13)
 
 `game/runner.nut` and `session.sh` of 2026-11-12 ("before": vsync, real-time frames) against now ("after": vblank
-off, the virtual clock held to 1/60 s a frame), alternating, `probes/game/{menu,snap_campaign,battle_result}.nut`
+off, the virtual clock held to 1/60 s a frame), alternating, `probes/game/{menu,snap_campaign,battle_result}.nut` (removed since, in `../_backup/probes-20261113.tgz`)
 (Modern Hooks + MSU, seed `bbtest`; the battle is `bench/b_battle.nut`'s, its outcome logged). Run 1: everything
 pinned to CPU 2, 3 rounds. Run 2: the E-cores (12-19), 2 rounds. Other agents' suites ran on CPUs 0-11
 throughout (load average 4–17, `work/game/perf/timing*_load.txt`), so these are noisy; the battle's gap is far
@@ -130,7 +130,7 @@ outside the noise, the launches' isn't.
 | its frames | 10873, 10063, 10955 / 12129, 8863 | 17605, 16293, 18154 / 18516, 18512 |
 
 - Battle frames: 59–60 a second before, ~190 after (300–350 with the GPU free of other agents' Chromiums). The
-  virtual clock moves 0.0167–0.0175 s a frame after, 1/60 s before (`probes/game/battle_fps.nut`). The outcome was
+  virtual clock moves 0.0167–0.0175 s a frame after, 1/60 s before (`probes/game/battle_fps.nut`, removed). The outcome was
   PlayerDestroyed in every run of both, and in the engine (the battles here ran longer in frames).
 - A launch's own overhead (one menu launch on the E-cores): `log.html` appears 3.5 s after `launch.sh` starts
   (KWin, Xwayland, Proton, the DRM wrapper), the runner's first frame at 7.7 s of the game's clock, the menu at 9.2 s;

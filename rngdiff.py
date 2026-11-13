@@ -34,6 +34,33 @@ def load(path: Path):
     return tests
 
 
+def compare(name, ta, tb, context=5):
+    """Prints how two runs of a test compare: (the same, the draw number where their draws part or None)."""
+    print(f"== {name}")
+    same = True
+    for i in range(max(len(ta["rng"]), len(tb["rng"]))):
+        ra = ta["rng"][i] if i < len(ta["rng"]) else "-"
+        rb = tb["rng"][i] if i < len(tb["rng"]) else "-"
+        print(f"   {'same' if ra == rb else 'DIFF'}  A {ra}" + ("" if ra == rb else f"\n         B {rb}"))
+        same &= ra == rb
+    da, db = ta["draws"], tb["draws"]
+    if not da or not db:
+        print("   (no draw log in " + " and ".join(x for x, d in (("A", da), ("B", db)) if not d) + ": run with --draws)")
+        return same, None
+    k = next((i for i, (x, y) in enumerate(zip(da, db)) if x[:2] != y[:2]), None)
+    if k is None:
+        print(f"   draws: the same {min(len(da), len(db))}" + ("" if len(da) == len(db) else
+              f", then only {'A' if len(da) > len(db) else 'B'} goes on ({len(da)} vs {len(db)})"))
+        return same and len(da) == len(db), None
+    print(f"   draws part at entry {k} (draw {da[k][0]} / {db[k][0]}):")
+    for x in da[max(0, k - context):k]:
+        print(f"      {x[0]:>6} {x[1]:<16} {x[2]}")
+    for tag, d in (("A", da), ("B", db)):
+        for x in d[k:k + 3]:
+            print(f"    {tag} {x[0]:>6} {x[1]:<16} {x[2]}")
+    return False, da[k][0]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("a", type=Path)
@@ -44,32 +71,8 @@ def main():
     a, b = load(args.a), load(args.b)
     same = True
     for name in [n for n in a if n in b and (not args.only or args.only in n)]:
-        ta, tb = a[name], b[name]
-        print(f"== {name}")
-        for i in range(max(len(ta["rng"]), len(tb["rng"]))):
-            ra = ta["rng"][i] if i < len(ta["rng"]) else "-"
-            rb = tb["rng"][i] if i < len(tb["rng"]) else "-"
-            print(f"   {'same' if ra == rb else 'DIFF'}  A {ra}" + ("" if ra == rb else f"\n         B {rb}"))
-            same &= ra == rb
-        da, db = ta["draws"], tb["draws"]
-        if not da or not db:
-            print("   (no draw log in " + " and ".join(x for x, d in (("A", da), ("B", db)) if not d) + ": run with --draws)")
-            continue
-        k = next((i for i, (x, y) in enumerate(zip(da, db)) if x[:2] != y[:2]), None)
-        if k is None:
-            print(f"   draws: the same {min(len(da), len(db))}" + ("" if len(da) == len(db) else
-                  f", then only {'A' if len(da) > len(db) else 'B'} goes on ({len(da)} vs {len(db)})"))
-            same &= len(da) == len(db)
-            continue
-        same = False
-        print(f"   draws part at entry {k} (draw {da[k][0]} / {db[k][0]}):")
-        for x in da[max(0, k - args.context):k]:
-            print(f"      {x[0]:>6} {x[1]:<16} {x[2]}")
-        for tag, d in (("A", da), ("B", db)):
-            for x in d[k:k + 3]:
-                print(f"    {tag} {x[0]:>6} {x[1]:<16} {x[2]}")
+        same &= compare(name, a[name], b[name], args.context)[0]
     raise SystemExit(0 if same else 1)
-
 
 if __name__ == "__main__":
     main()

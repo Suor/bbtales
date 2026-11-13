@@ -24,6 +24,7 @@ cd ~/projects/bbm/bbtest                         # or `bbtales` from anywhere
 ./bbtales.py --no-stable-rng ...                  # battles draw from the real time, as the game does (see Isolation)
 ./bbtales.py --snapshot ...                       # load saved campaign starts instead of worldgen (see Speed)
 ./bbtales.py --draws ...                          # log every draw with its call site (see Determinism across envs)
+./bbtales.py --parity                             # engine against the original game, and what the runner relies on (see Parity)
 ```
 
 Exit code 1 when any test fails or errors, a launch crashes or times out, or a script error
@@ -100,9 +101,7 @@ Workflow:
 - `examples/` — `tale_menu_smoke.nut`, `tale_nicknames_campaign.nut`, `tale_battle.nut`. The first two each
   have one deliberately failing test, to show how failures and errors are reported, so
   `./bbtales.py examples/` exits 1.
-- `probes/` — `repeat.sh FILE N [options]` runs a scenario as N launches and diffs their `STATE`/`RNG` log rows;
-  `start_state.nut` dumps the campaign start (see Isolation); `parity/` the battles and days compared draw for draw
-  across envs (Determinism across envs).
+- `probes/parity/` and `parity.py` — the parity suite, `--parity` (Parity); not found by discovery, they need `game`.
 - `rngdiff.py RUN_A RUN_B` — where two runs of the same tests part: the first differing draw, both call sites.
 - A full suite using the features below: `~/projects/bbm/mods/nicknames/tales/`.
 - `store.py` — mod specs, the mod store and the resolver (Mods).
@@ -511,8 +510,8 @@ keep them from affecting each other:
   seed (`::BBTest.stableRng`: the reseeds draw from it, `Math.rand()` is a stream of its own seeded from it) and
   battles are pinned (Determinism across envs); `--no-stable-rng` leaves them as the game has them. The switch changed the status of
   6 tests of all suites, each passing on one launch's luck before (2026-11-12, see the mods' FOUND_BUGS).
-- A launch is the same run to run: `probes/repeat.sh probes/start_state.nut 10 [options]` (RNG draws, contracts,
-  parties, roster at the start and 5 days on) gave 10 identical dumps on vanilla, our mods, Reforged 0.9.3 and Legends
+- A launch is the same run to run: `probes/parity/start_state.nut` as 10 launches (RNG draws, contracts,
+  parties, roster at the start and 5 days on, `--parity` runs 4) gave 10 identical dumps on vanilla, our mods, Reforged 0.9.3 and Legends
   (2026-11-12). Before, with mods it wasn't, for two reasons, both the original game's too:
   - tables keyed by tables iterated in heap-address order (MSU's `WeightedContainer` over troop types, in Legends'
     and Reforged's spawns): the same roll picked another troop, and every draw after shifted, contracts included. The
@@ -566,7 +565,7 @@ battle):
 
 In every env, whatever the RNG, the gameplay settings are the same (`bbtest.nut` at load). Unpinned, the engine's
 harness starts with a probed install's, the original's isolated prefix with a fresh install's (no `config.cfg`), code's
-stub with none (null); `probes/settings.nut` logs what an env has.
+stub with none (null); `probes/parity/settings.nut` asserts every env reads the same.
 
 | Setting | engine / game unpinned | Pinned | Why |
 | --- | --- | --- | --- |
@@ -615,9 +614,24 @@ What isn't pinned, and why:
   key's), 2 days matched ~600 draws (the paused faction updates), then a party's `roam_order` re-targeted on arriving
   in the original first: its position comes from the frame's native movement, by the frame's real time times the
   speed, which the runner can only aim at. Without the shared snapshot each env's campaign start differs (the
-  timers a save doesn't keep, the intro's real-time second): they part at draw 4.
+  timers a save doesn't keep, the intro's real-time second): they part at draw 11 or 12 (2 runs, 2026-11-13),
+  `--parity` asserts 10
+  ([Enduriel/modern-bb-engine#6](https://github.com/Enduriel/modern-bb-engine/issues/6)).
 - Code an env calls on its own timing still draws there: a mod's real-time events, UI callbacks; `--draws` shows them.
 - Tables keyed by objects that mods iterate themselves (not through MSU's picks): their order is the env's own.
+
+## Parity
+
+`./bbtales.py --parity [options]` (`parity.py`; options but `--env` and files go to each run) runs `probes/parity/`
+and fails when:
+
+- a test fails in the engine or the original (`--draws` on): `ef_roster_hooks.nut` and `recruit_reload.nut` assert
+  what `::BBT.recruit` relies on in each (Engine issues);
+- a battle's RNG rows (draw count and hash) differ between the two; it prints the first draw where they part with
+  both call sites (`rngdiff.py`);
+- `vanilla_days.nut` parts before draw 10 (Determinism across envs, world days);
+- `settings.nut` fails in any of code, engine, jsdom, ui, game;
+- 4 engine launches of `start_state.nut` differ in a `STATE` or `RNG` row (Isolation).
 
 ## Speed
 
@@ -670,7 +684,7 @@ Measured on suor-p1 (20 cores), serial runs, warm script cache (`~/.cache/bb-mod
   hooks in `create()` only of the rosters its `World.getRoster`/`getPlayerRoster` wrappers return, not of
   `World.createRoster`'s; with it loaded the engine answers a missing id through that wrapper, so a recruit made after
   the fallback got the hooks only in the engine (Elite Few's master talent, VAP's perks;
-  `probes/game/ef_roster_hooks.nut`). `::BBT.recruit` now creates through `getRoster` after `createRoster`, as
+  `probes/parity/ef_roster_hooks.nut`). `::BBT.recruit` now creates through `getRoster` after `createRoster`, as
   settlements make their recruits.
 - **A mod's `.nut` older than the game's `.cnut` is ignored**, as in the original (`docs/modding.md`): Legends
   19.4.23's `scripts/preload.nut` and `root_state.nut` (dated 2026-06-15) lose to the game's of the Nov 9 update,
@@ -772,8 +786,8 @@ No missing natives showed up in these runs. The two failures are mod incompatibi
 - A company toughened with HP alone loses a 2H brother in an AI battle even at +300 HP: `::BBT.toughen` makes most
   hits miss (+60 melee and ranged defense) instead.
 - **Callbacks mustn't read the test's locals.** In the original game (Squirrel 3.0) a closure made in a test (a
-  generator) reads the test's locals, `t` among them, as null once the test has yielded
-  (`probes/game/gen_outer.nut`); the engine and code read them fine. So a `player`, a `t.until` condition, a
+  generator) reads the test's locals, `t` among them, as null once the test has yielded;
+  the engine and code read them fine. So a `player`, a `t.until` condition, a
   `::BBT.scripted` step or an `::APT.pilot` step takes the test's context as its argument and keeps its state in
   `t.state`: `t.state.seen <- {}; yield t.battle({player = function (t) { t.state.seen.x <- 1; }})`, then
   `t.state.seen` after the yield. A closure made after the last yield and called before the next is safe.
@@ -782,7 +796,8 @@ No missing natives showed up in these runs. The two failures are mod incompatibi
   the engine and code run 3.2. Don't use what 3.0 lacks or does otherwise: return values of array methods
   (`extend`, `push`, `append` return null there; call them as statements), `in` on a class, other 3.1+ features.
   Met in the full `--env game` run: tables have no `keys()`, `values()`, `filter()`; `reduce` takes no initial
-  value; a statement after an if-block on the same line (`if (c) { ... } return;`) doesn't compile.
+  value; a statement after an if-block on the same line (`if (c) { ... } return;`) doesn't compile. A lambda
+  reading the enclosing function's `vargv` works in both.
   `World.getRoster(id)` of a missing id raises (Engine issues).
 - **An uncaught script error in a frame's update stops the launch.** E.g. an AI behavior throwing in
   `tactical_state.onProcessAI` (Autopilot's KNOWN_BUGS #1): `engine.frame()` returns the error, the

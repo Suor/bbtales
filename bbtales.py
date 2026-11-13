@@ -742,7 +742,11 @@ def main():
                     help="log every draw of the tests with its call site (BBTEST_DRAWS rows; rngdiff.py compares two runs)")
     ap.add_argument("--keep-saves", action="store_true",
                     help="keep the saves/ of launches that passed (deleted by default, ~6.5 MB each)")
+    ap.add_argument("--parity", action="store_true",
+                    help="the parity suite instead: probes/parity/ in engine and game, compared (parity.py)")
     args = ap.parse_args()
+    if args.parity:
+        os.execv(sys.executable, [sys.executable, str(HERE / "parity.py"), *[a for a in sys.argv[1:] if a != "--parity"]])
     files = []
     for f in args.files or [Path(".")]:
         if f.is_dir():

@@ -1,6 +1,6 @@
 // mode: campaign seed=bbtest-parity
 // mods: mod_autopilot_new stdlib@dev
-// include: ../../../../autopilot/tales/lib/helpers.nut
+// include: ../../../mods/autopilot/tales/lib/helpers.nut
 
 // Autopilot New plays the company (its AI button), the AI the bandits.
 test("bandits", function (t) {
