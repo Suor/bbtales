@@ -10,13 +10,13 @@ natives, rosters, entity natives (sprites, tiles, ids), JS handles and the JS si
 A third way between hand-written mocks (`make test`) and the engine (bbtest's other envs); see
 the mods' `_scripts/TEST_APPROACHES.md` for when to use which.
 
-The mods' scenario files (`<mod>/scenarios/`) run here as bbtest's `code` env: the same files, header and `t`
-API as on the engine, reported by bbtest.py (bbtest README, "Envs"):
+The mods' scenario files (`<mod>/tales/`) run here as bbtest's `code` env: the same files, header and `t`
+API as on the engine, reported by bbtales.py (bbtest README, "Envs"):
 
 ```bash
 cd ~/projects/bbm/mods
-bbtest --env code nicknames/scenarios/*.nut         # seconds
-bbtest --env code,engine nicknames/scenarios/*.nut  # both, and where they diverge
+bbtales --env code nicknames/tales/tale_*.nut         # seconds
+bbtales --env code,engine nicknames/tales/tale_*.nut  # both, and where they diverge
 ```
 
 `scenario.nut` is that env's driver: after the boot (below) it loads bbtest's own `bbtest.nut`, the launch's head
@@ -24,14 +24,14 @@ and the scenario files, starts the campaign (`::CT.startCampaign`) or a new worl
 runner does, calling `::BBTest.tick()` after each; its log rows and script errors (with their stacks) come out in
 the engine's `events.log` format. bbtest's world-map waits are redone on the stubs: `t.battle` on the flat map
 (`::CT.startBattle`, the engine's scripted player ported, the battle left as the results screen's Leave does:
-`exitTactical`, the world's `onReturnedFromTactical`, `onFinish`), `t.load` at once, a `fresh=1` reload from memory;
+`exitTactical`, the world's `onReturnedFromTactical`, `onFinish`), `t.load` at once, the fresh reload from memory;
 `t.days`, battles off `tactical.plains`, main-menu scenario battles, multi-tile entities (a lindwurm) and the
 settlements' unmodelled parts raise `::BBTest.Unsupported` (SKIP). Legends and Hardened don't boot here
 (`isCamping` at the campaign start): bbtest skips their files. Reforged 0.8.18 and 0.9.3 boot without errors.
 
 ## Status (2026-11-12)
 
-All suites (`bbtest.py --env code -j 8 ~/projects/bbm/mods/*/scenarios/*.nut`, ~90 s on 8 E-cores): 330 PASS, 54 FAIL, 4 ERROR,
+All suites (`bbtales.py --env code -j 8 ~/projects/bbm/mods/*/tales/tale_*.nut`, ~90 s on 8 E-cores): 330 PASS, 54 FAIL, 4 ERROR,
 155 SKIP of 543 (before these changes: 292 / 43 / 6 / 204 of 545). 48 tests that skipped now run, each with the
 engine's status (an engine run on their files, 2026-11-12), the new FAILs with the engine's assertion text:
 
@@ -182,7 +182,7 @@ iterates tables in another order (N6 lists different pairs; KB4 on 0.7.0 throws
 
 `codetest.py`, `loader.nut`, `natives.nut`, `saves.nut`, `tactical.nut`, `harness.nut`, `scenario.nut`;
 `work/` (not in git): `sq/` (the interpreter), `cnut/` (transcoded vanilla), `vfs/`,
-`unzip/`, `patched/`. Test suites: the mods' `scenarios/` through bbtest (`<mod>/codetests/` were merged into them
+`unzip/`, `patched/`. Test suites: the mods' `tales/` through bbtest (`<mod>/codetests/` were merged into them
 on 2026-11-12).
 
 ## Saves and battles: verdict (2026-11-12)

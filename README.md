@@ -2,28 +2,28 @@
 
 Runs mods in the real game logic, headless, on Enduriel's
 [modern-bb-engine](https://github.com/Enduriel/modern-bb-engine) (a Rust reimplementation of
-the BB engine running the game's own Squirrel scripts). A scenario file holds `test(...)`
+the BB engine running the game's own Squirrel scripts). A tale (a `tale_*.nut` file) holds `test(...)`
 functions; they run at the main menu or in a fresh campaign, can wait for frames, world days
 and scripted battles, and report probes, assert failures and every script error with its stack.
 The same files run in four envs (`--env`, see Envs): `code` (codetest's interpreter, seconds),
 `engine` (the default), `jsdom` and `ui` (the engine with the real page in jsdom or in Chromium).
 
 ```bash
-cd ~/projects/bbm/bbtest                         # or `bbtest` from anywhere
-./bbtest.py examples/*.nut                       # all, launches in parallel
-./bbtest.py --env code ~/projects/bbm/mods/nicknames/scenarios/*.nut   # the same files in codetest's interpreter
-./bbtest.py --env all ~/projects/bbm/mods/fun_facts/scenarios/*.nut    # code, engine and ui: a status matrix
-./bbtest.py -k "roster names" examples/nicknames_campaign.nut   # tests whose name contains this
-./bbtest.py --isolate examples/battle.nut        # one game launch per test
-./bbtest.py -r mod_reforged==0.9.2 ...          # another version than the headers pin (see Mods)
-./bbtest.py -r mod_reforged==0.9.2 -r mod_reforged==0.9.3 ...   # a run per version, statuses compared
-./bbtest.py -r '*@latest' ...                    # compat run: every third-party mod at its newest
-./bbtest.py --lock work/runs/<stamp> ...         # exactly the mod files of that run (its mods.lock)
-./bbtest.py -v ...                               # also warnings and log rows
-./bbtest.py --keep-saves ...                     # keep saves/ of passed launches too
-./bbtest.py --no-stable-rng ...                  # battles draw from the real time, as the game does (see Isolation)
-./bbtest.py --snapshot ...                       # load saved campaign starts instead of worldgen (see Speed)
-./bbtest.py --draws ...                          # log every draw with its call site (see Determinism across envs)
+cd ~/projects/bbm/bbtest                         # or `bbtales` from anywhere
+./bbtales.py examples/                       # all tale_*.nut under it, launches in parallel; no args: the current dir
+./bbtales.py --env code ~/projects/bbm/mods/nicknames/tales/tale_*.nut   # the same files in codetest's interpreter
+./bbtales.py --env all ~/projects/bbm/mods/fun_facts/tales/tale_*.nut    # code, engine and ui: a status matrix
+./bbtales.py -k "roster names" examples/tale_nicknames_campaign.nut   # tests whose name contains this
+./bbtales.py --isolate examples/tale_battle.nut        # one game launch per test
+./bbtales.py -r mod_reforged==0.9.2 ...          # another version than the headers pin (see Mods)
+./bbtales.py -r mod_reforged==0.9.2 -r mod_reforged==0.9.3 ...   # a run per version, statuses compared
+./bbtales.py -r '*@latest' ...                    # compat run: every third-party mod at its newest
+./bbtales.py --lock work/runs/<stamp> ...         # exactly the mod files of that run (its mods.lock)
+./bbtales.py -v ...                               # also warnings and log rows
+./bbtales.py --keep-saves ...                     # keep saves/ of passed launches too
+./bbtales.py --no-stable-rng ...                  # battles draw from the real time, as the game does (see Isolation)
+./bbtales.py --snapshot ...                       # load saved campaign starts instead of worldgen (see Speed)
+./bbtales.py --draws ...                          # log every draw with its call site (see Determinism across envs)
 ```
 
 Exit code 1 when any test fails or errors, a launch crashes or times out, or a script error
@@ -64,7 +64,7 @@ file (not launched at all there). Needs and the envs that have them:
   Hardened don't boot in code; Reforged 0.8.18 and 0.9.3 boot there without errors).
 
 Code runs a launch as the engine does: the root state and the main menu, one campaign started from it (or the
-menu) for its files, the tests in order, `fresh=1` reloads
+menu) for its files, the tests in order, the `fresh` reloads
 (an in-memory save), `t.battle` on the flat map with the scripted player's autoplay (the AI plays the company with
 `fight`, `player` called every frame), `t.save`/`t.load` (at once), `t.frames`/`t.until` (a frame is 1/60 s of the
 clock and scheduled events, or a battle frame), log rows and script errors reported the same. Its RNG differs from
@@ -85,26 +85,26 @@ Workflow:
 
 ## Layout
 
-- `bbtest.py` — the driver: builds mods, packs scenario files into launches, runs them, reports.
+- `bbtales.py` — the driver: builds mods, packs scenario files into launches, runs them, reports.
 - `bbtest.nut` — loaded into every launch first: the test registry, scheduler and helpers.
 - `config.py` — where the user's trees are: mods (`BBTEST_MODS`, default `~/projects/bbm/mods`), stdlib
   (`BBTEST_STDLIB`), the store's sources (`BBTEST_SOURCES`), the engine checkout (`BBTEST_ENGINE`), the game's data
   (`BBTEST_GAME_DATA`), coverage.json and report.html (`BBTEST_COVERAGE`, default the mods' `_scripts/coverage/`).
 - `engine/` — the engine side, a crate built against the engine checkout: `bbtest` (`--env engine`), with the real UI
-  page `bbtest_ui` (`--env ui`) and `bbtest_js` (`--env jsdom`), and `transcode_scripts` (`--env code`); `bbtest.py`
+  page `bbtest_ui` (`--env ui`) and `bbtest_js` (`--env jsdom`), and `transcode_scripts` (`--env code`); `bbtales.py`
   has cargo rebuild the one it needs.
 - `code/` — codetest, the `code` env's interpreter and stubs (README there).
 - `known_errors.txt` — regexes of known boot errors that don't fail a run.
 - `bench/` — `ui_page.sh` (the page against headless, `UI_VARIANTS.md`), `measure.py` (wall, CPU, RSS/PSS of a command's process tree) and the launches measured in
   `RESOURCES.md` (`b_*.nut`).
-- `examples/` — `menu_smoke.nut`, `nicknames_campaign.nut`, `battle.nut`. The first two each
+- `examples/` — `tale_menu_smoke.nut`, `tale_nicknames_campaign.nut`, `tale_battle.nut`. The first two each
   have one deliberately failing test, to show how failures and errors are reported, so
-  `./bbtest.py examples/*.nut` exits 1.
+  `./bbtales.py examples/` exits 1.
 - `probes/` — `repeat.sh FILE N [options]` runs a scenario as N launches and diffs their `STATE`/`RNG` log rows;
   `start_state.nut` dumps the campaign start (see Isolation); `parity/` the battles and days compared draw for draw
   across envs (Determinism across envs).
 - `rngdiff.py RUN_A RUN_B` — where two runs of the same tests part: the first differing draw, both call sites.
-- A full suite using the features below: `~/projects/bbm/mods/nicknames/scenarios/`.
+- A full suite using the features below: `~/projects/bbm/mods/nicknames/tales/`.
 - `store.py` — mod specs, the mod store and the resolver (Mods).
 - `mods/` (part of the mod store: third-party zips the service's sources lack, e.g. Legends' assets; what each is and
   where it came from: `mods/VERSIONS.md`; `mods/registry.toml`, the hand facts of the resolver), `work/` (built mod
@@ -146,10 +146,15 @@ runner line), `logs/log.html` in the original's format (the mods' `_scripts/pars
 last 20 invocations are kept. `saves/` (6.5 MB a save) is deleted once the launch is reported, unless it
 failed (a test, a crash or a boot error) or `--keep-saves` is given; snapshots (`work/snapshots/`) stay.
 
-## Scenario files
+## Tales
+
+A tale is a `tale_*.nut` file; a dir given to `bbtales.py` (the current one without args) is searched for them
+recursively, skipping `work/` and dirs starting with `_`. Helpers (`lib/`), stub mod dirs and probes keep other names,
+so they're never run by themselves; a probe runs when named explicitly. Test ids leave the prefix out:
+`tale_core.nut`'s tests are `core::…`.
 
 ```squirrel
-// mode: campaign seed=my-seed origin=scenario.early_access fresh=1
+// mode: campaign seed=my-seed origin=scenario.early_access
 // mods: mod_nicknames mod_msu
 
 beforeCampaign(function () {
@@ -175,21 +180,20 @@ test("after a battle", function (t) {
 Header (first 10 lines):
 
 - `// mode: menu` (default) or `// mode: campaign` with optional `seed=` (default `bbtest`),
-  `origin=` (a scenario ID, default `scenario.early_access`), `fresh=1` (see Isolation),
-  `launch=NAME` (files that differ only in it run in separate launches, in parallel: for
+  `origin=` (a scenario ID, default `scenario.early_access`), `fresh=0` (the tests share one campaign instead of each
+  starting from its reload, see Isolation), `rng=free` (no stable-RNG pins, see Isolation), `launch=NAME` (files that differ only in it run in separate launches, in parallel: for
   splitting a long suite with one setup).
-- `// mods: SPEC ...` — the mods of the launch, as mod specs (Mods). The file's own mod (the dir its `scenarios/`
+- `// mods: SPEC ...` — the mods of the launch, as mod specs (Mods). The file's own mod (the dir its `tales/`
   is in) is built from the working copy; every other from the mod store, with what each requires.
-- `// include: lib/helpers.nut ...` — files (relative to the scenario file) loaded into the
+- `// include: lib/helpers.nut ...` — files (relative to the tale) loaded into the
   launch before it, once per launch however many of its files name them: shared helpers.
-  Keep them out of the glob you run (a subdir), or they become a launch of their own.
 - `// needs: worldgen map ...` — what the file's tests need beyond the API: envs lacking one don't launch the file
   and report its tests as SKIP (Envs). One test: `test(name, fn, {needs = ["map"]})`.
 - `// allow-errors: REGEX` (repeatable) — errors outside tests matching it don't fail the
   launch, like `known_errors.txt` but for this launch only: for a test of an expected boot
   error (e.g. a missing dependency).
 
-Files with the same header share one launch; a test's full name is `<file stem>::<name>`.
+Files with the same header share one launch; a test's full name is `<file stem without tale_>::<name>`.
 In a file, `test` and `beforeCampaign` are locals bound to `::BBTest.test` and
 `::BBTest.beforeCampaign`; everything else is plain game Squirrel (use `::` for globals).
 Top-level code runs at the main menu, before the campaign exists: only register there.
@@ -227,7 +231,7 @@ Waits, each `yield`ed:
 | `t.days(n, opts = null)` | run the world map for `n` days (fractions fine), then pause it again. `opts`: `quiet = true` (the company can't be attacked meanwhile), `speed = 4.0` (16 works too: 15 days in ~5900 frames, ~4 s). Unpauses again after events (they're answered, see `::BBTest.Autoplay`) and holds the speed. A day is ~1600 frames ≈ 0.5 s at speed 4. On a timeout it reports the day, pause and event state. |
 | `t.load(name)` | load a save made by `t.save(name)`; back on the world map, paused. Takes ~270 frames (the world ignores a load within 4 s of the last). Root-table globals survive, as in the game. |
 | `t.battle(opts = null)` | a scripted battle next to the company, back on the world map when it yields (see below) |
-| `t.newCampaign(opts = null)` | quit to the main menu and start a new campaign through it, as a launch starts its own: past the origin's intro, paused. `opts`: `origin = "scenario.early_access"`, `seed = "bbtest-new"`. Saves made before stay. Code starts it at once (`::CT.startCampaign`). Later tests of a `fresh=1` launch still reload the launch's first campaign |
+| `t.newCampaign(opts = null)` | quit to the main menu and start a new campaign through it, as a launch starts its own: past the origin's intro, paused. `opts`: `origin = "scenario.early_access"`, `seed = "bbtest-new"`. Saves made before stay. Code starts it at once (`::CT.startCampaign`). Later tests of the launch still reload the launch's first campaign (`fresh`) |
 
 `t.battle` options: `spawn = "BanditRaiders"` (a `::Const.World.Spawn` key) with
 `resources = 100`, or `entities = [{ID = ::Const.EntityType.BanditThug, Variant = 0, Row = 0,
@@ -268,7 +272,7 @@ frames, 0.1–1 s.
 
 ### Helpers: `::BBT`
 
-`bbtest.nut` holds the helpers every mod's scenarios need, the same in every env; a mod's `scenarios/lib/` keeps only
+`bbtest.nut` holds the helpers every mod's scenarios need, the same in every env; a mod's `tales/lib/` keeps only
 its own (Autopilot's `::APT.pilot`, Nicknames' `fillTitle` spies, ...). Bros:
 
 | | |
@@ -314,7 +318,7 @@ A spec names a mod by the id its preload registers, as pip names a package:
 | `mod_reforged@latest` | the newest of any kind, pre-releases too |
 | `mod_legacy@nexus:972/8336`, `mod_msu@sha:617af64b` | that Nexus file, that zip |
 | `!stdlib` | never mounted, though required: a missing-dependency test |
-| `mod_ap_probe` | a test-only mod dir next to the scenario file (`scenarios/mod_ap_probe/`), zipped as is |
+| `mod_ap_probe` | a test-only mod dir next to the scenario file (`tales/mod_ap_probe/`), zipped as is |
 
 The store: `mods/*.zip` and the service's collected zips (`~/projects/bbm/service/sources/`: `gh_assets/`, `nexus/`,
 `local/`, `discord/` with their `*.jsonl` indices), read once into `work/store_index.json` (ids, versions and
@@ -327,7 +331,7 @@ Resolving a launch:
 
 1. Each header spec picks one entry; the scenario's own mod, named bare, is its working copy. `-r SPEC` (repeatable,
    several specs in one argument fine) replaces the header's spec of that id, or adds it: `-r mod_autopilot_new==2.9.0`
-   runs Autopilot's suite on that release (`autopilot/scenarios/run_released.sh`).
+   runs Autopilot's suite on that release (`autopilot/tales/run_released.sh`).
 2. What the chosen mods require is added, transitively: Modern Hooks' `::Hooks.register` + `require("id op ver", ...)`,
    mod_hooks' `::mods_registerMod` + `::mods_queue(id, "id(op ver), ...")` (`>id`/`<id` order only, `!id` conflicts,
    `vanilla` and DLCs ignored); a mod calling `::Hooks` requires Modern Hooks, one using only `::mods_*` requires
@@ -359,7 +363,7 @@ Version policy:
 
 ## The real UI page (`--env ui`)
 
-`./bbtest.py --env ui ...` runs every launch, and `// needs: ui` in a file's header makes it a
+`./bbtales.py --env ui ...` runs every launch, and `// needs: ui` in a file's header makes it a
 ui-only file (skipped in the other envs), with the
 game's real UI page instead of the stub client: the install's and the mods' `ui/` JS and CSS in Chromium (CEF),
 headless (no display, no GPU, software compositing), frames as fast as they go. The binary is `bbtest_ui`
@@ -381,12 +385,12 @@ headless (no display, no GPU, software compositing), frames as fast as they go. 
 - Popups and screens now animate (300 ms fades, ~18 frames) where the stub answered at once: a test that acts on a
   popup should wait for `isVisible() && !isAnimating()`. Acting mid-fade hits vanilla races the stub never shows
   (Autopilot's FOUND_BUGS "In the real UI page").
-- Example suites (`// needs: page`, run in jsdom and here): `autopilot/scenarios/ui_page*.nut`,
-  `fun_facts/scenarios/ui_*.nut` of the mods.
+- Example suites (`// needs: page`, run in jsdom and here): `autopilot/tales/tale_ui_page*.nut`,
+  `fun_facts/tales/tale_ui_*.nut` of the mods.
 
 ## The UI page in jsdom (`--env jsdom`)
 
-`./bbtest.py --env jsdom ...` runs every launch with the
+`./bbtales.py --env jsdom ...` runs every launch with the
 game's real UI page in jsdom under Node instead of the stub client: the install's and the mods' `ui/` JS (and the
 CSS rules that hide and show things), no layout, no paint. The binary is `bbtest_js` (`engine/src/bin/bbtest_js.rs`,
 built with the `jsdom` feature against the engine checkout, `BBTEST_ENGINE` to change; the page's script is `bb-ui/jsdom/page.js` there, its `node_modules` installed by `npm ci` on first use). `node` from
@@ -406,11 +410,11 @@ built with the `jsdom` feature against the engine checkout, `BBTEST_ENGINE` to c
 - `BB_UI_JS_CSS=full` applies all the page's CSS (jsdom's own cascade: Fun Facts' `core` AI battle launch took 67 s instead of 4.7 s, one unpinned run); `0` none.
 - `NODE_V8_COVERAGE=<dir>` writes the page's JS coverage per launch; `./ui_js_coverage.py <dir>` sums up the
   user's mods' JS (functions and lines run).
-- Example suites: the mods' `autopilot/scenarios/ui_js_*.nut`, `fun_facts/scenarios/ui_js_*.nut`.
+- Example suites: the mods' `autopilot/tales/tale_ui_js_*.nut`, `fun_facts/tales/tale_ui_js_*.nut`.
 
 ## The original game (`--env game`)
 
-`./bbtest.py --env game ...` runs the launches in the original Battle Brothers (the Steam install's Windows build,
+`./bbtales.py --env game ...` runs the launches in the original Battle Brothers (the Steam install's Windows build,
 1.5.2.3) under Proton, with nothing on the screen. Use it to check what the engine may get wrong (the Squirrel 3.0 VM,
 the natives, the real page). One launch at a time, whatever `-j`; `--env engine,game` gives the divergences matrix.
 
@@ -457,7 +461,7 @@ Isolation:
   host is some other process that never exits, and keeps the game "running" until Steam is restarted.
 - Silent: `launch.sh` hides the sound devices and the user's PulseAudio/PipeWire sockets, `session.sh` disables
   Wine's audio drivers, the runner sets every volume to 0.
-- Watching a launch: `BBGAME_SHOW=1 ./bbtest.py --env game ...` runs the game in a window on your own display
+- Watching a launch: `BBGAME_SHOW=1 ./bbtales.py --env game ...` runs the game in a window on your own display
   (no KWin, Xwayland or bwrap; still silent; the runner moves your pointer to the window's centre once). For looking,
   not for runs: the window takes input.
 - Proton Experimental (`BBTEST_PROTON` to change). Proton 9.0's fullscreen hack deadlocks in its init on this
@@ -485,11 +489,16 @@ keep them from affecting each other:
 - Every test starts with `::Math.seedRandom(hash(test name))`, so its rolls don't depend on how
   many draws the tests before it made. That covers the script RNG only: the world state the
   earlier tests left (a changed roster, a battle that moved parties, time passed) still changes
-  what happens. Example: `battle.nut`'s scripted-player battle takes 2871 frames after the other
+  what happens. Example: with `fresh=0`, `tale_battle.nut`'s scripted-player battle takes 2871 frames after the other
   two battles (each toughened the same brothers again) and 2031 frames alone.
-- `fresh=1` in the mode line: the campaign is saved right after it starts and loaded again
-  before each test but the first (~0.1–0.15 s a test). Roster, world and time are reset; root-table
-  globals, hooks and `::BBTest` state are not. Also exercises the mods' save/load code.
+- Fresh (the default in campaign mode): the campaign is saved right after it starts and loaded again before each test,
+  the first too, so a test goes the same alone (`-k`, `--isolate`) as in its file, at any place in it. Roster, world
+  and time are reset; root-table globals, hooks and `::BBTest` state are not. Also exercises the mods' save/load code.
+  The reload before the first test costs ~0.15 s a launch (rough estimate: all suites in the engine, 149 launches,
+  took 1836 s of launch walls against 1813.8 s with the first test unreloaded and `fresh` opt-in; 2026-11-13).
+  `fresh=0` opts out: the file's tests share one campaign, for tests that read what earlier ones left or the campaign
+  start as recorded (background_perks' `tale_origin_early_access.nut`: its rolls recorded at the start, which other
+  files' tests in a shared launch add to).
 - `--isolate`: one launch per test (each pays the boot and campaign start, ~2–4 s; launches
   run in parallel, `-j`). Test names are found by the regex `^\s*test\(\s*"name"`.
 - `-k NAME` runs one test (still after the campaign start of its file's header).
@@ -513,10 +522,12 @@ keep them from affecting each other:
     `BB_ENGINE_SEED=1` unless given.
 
   AI battles under Reforged were seen to differ too (kills per brother), likely the same cause; not rechecked.
-- With `fresh=1` the first test of a launch runs on the campaign as started, the others on it
-  reloaded, and the two differ: the same AI battle went otherwise as the first test (`-k`,
-  `--isolate`) than as the second of a launch; a brother's FunFacts `Version` was 1 before any
-  load and 3 after. Check `--isolate` against the packed run.
+- A campaign as started and the same reloaded differ: the same AI battle went otherwise on the started one, a
+  brother's FunFacts `Version` was 1 before any load and 3 after. Hence the reload before the first test too.
+- `rng=free` in the mode line drops the stable RNG and the battle pins (Determinism across envs) for the file's launch,
+  as `--no-stable-rng` does for a run, and never uses `--snapshot`: for tests of what happens on the real-time windows
+  the pins close. Example: the turn bar learns of a battle's end on a 50 ms real-time event, so at a low frame rate
+  another round may start (a draw); pinned, it learns at once, and a test of that race needs `rng=free`.
 
 ## Determinism across envs (2026-11-13)
 
@@ -553,6 +564,10 @@ battle):
 - a test's start in the world: the next faction to update is the first (a new campaign's start takes the env's own
   frames).
 
+In every env, whatever the RNG: the gameplay setting `RestoreEquipment` is on (`bbtest.nut` at load), so the gear a bro
+swapped mid-battle comes back after it. The engine's harness starts with a probed install's settings (on), the
+original's isolated prefix with a fresh install's (no `config.cfg`: off), code's stub with none (off).
+
 In the original the runner also sets the virtual clock every frame of the tests to what the engine's reads (a 60th of
 a second times the speed since the scripts last set it), and the native speed factor from the frame under way.
 
@@ -563,9 +578,12 @@ Matched (`probes/parity/`, seed `bbtest-parity`; engine and 2 game runs each, th
 | `vanilla_battle::bandits` (MSU, stdlib; the AI plays both sides) | 8788, 485187 |
 | `autopilot_battle::bandits` (Autopilot New 2.9.0 plays the company) | 8977, 147094 |
 | `reforged_battle::bandits` (Reforged 0.9.3) | 8603, 577896 |
+| `vanilla_battle::direwolves in a forest`, after the bandits in the same launch (one game run, 2026-11-13) | 34326, 750972 |
 
-`vanilla_battle::direwolves in a forest` matches through draw 33627 of ~34,330 (the forest map and the spawn), and each
-env repeats itself, but they part at the first AI turn (below).
+The direwolves once parted at the first AI turn (draw 33628, the first Direwolf's `ai_engage_melee` scoring 598.9
+against 705.8), taken then for a forest pathing native. The cause was the previous battle: a bro swapped his crossbow
+for his knife in the bandits' fight, and the original kept the knife after it while the engine gave the crossbow back
+(`RestoreEquipment`, above), so the Direwolves faced another company.
 
 The pins changed one status of the engine's run of every suite (552 tests, against the same tree without them):
 `autopilot/behaviors::throwing bro: melee agent in throwing mode, throws javelins` PASS → FAIL, on the battle's new
@@ -573,11 +591,7 @@ map Torkel never threw a javelin (`did("Torkel", "actives.throw_javelin")`): the
 
 What isn't pinned, and why:
 
-- **Native differences of the engine** — real divergences, which the trace is for. Direwolves in a forest: the first
-  Direwolf's `ai_engage_melee` scores 598.9 in the engine and 705.8 in the original (draw 33628). On another map of
-  the same battle (an earlier map pin) it was 705.8 against 545.5, and wrapping the behaviour's queries showed why:
-  from 20,17 the engine offered the Direwolf the destination tile 16,15 three times, the original never (a
-  reachability or pathing native, forest terrain).
+- **Native differences of the engine** — real divergences, which the trace is for.
 - **World days** (`vanilla_days.nut`): faction actions and party orders run on virtual time and on the native
   movement of world parties. With the clock set per frame, a test start with the same next faction, and the same
   campaign (the original loads the engine's snapshot: copy `work/snapshots/<engine key>.sav` and `.nut` over the game
@@ -613,8 +627,8 @@ Measured on suor-p1 (20 cores), serial runs, warm script cache (`~/.cache/bb-mod
 | new campaign (worldgen and the faction simulation) | 1.9 s (seed `bbtest-battle`), 3.9–4.2 s (seed `bbtest-nick`): depends on the seed |
 | one world day | ~1600 frames, ~0.5 s |
 | a battle (3 brothers vs bandit raiders) | 0.1–0.8 s |
-| `examples/battle.nut` (3 battles), whole launch | 3.3 s |
-| `examples/*.nut` (3 launches in parallel, mod zips rebuilt) | 4.4 s |
+| `examples/tale_battle.nut` (3 battles), whole launch | 3.3 s |
+| `examples/` (3 launches in parallel, mod zips rebuilt) | 4.4 s |
 
 ## Engine issues and divergences that matter for mod tests
 
@@ -630,7 +644,7 @@ Measured on suor-p1 (20 cores), serial runs, warm script cache (`~/.cache/bb-mod
 - **`typeof x = y` doesn't compile** (`can't assign expression`): the engine's Squirrel 3.2 compiler marks
   every unary expression as non-assignable; the game's 3.0 compiles it (as the value `y`). Legends 19.4.23's
   `scripts/entity/world/camp/buildings/hunter_building.nut:73` has `typeof _m = "integer"` (since 2023), so Legends
-  didn't boot. bbtest mounts a copy with that expression replaced by `"integer"` (`ZIP_PATCHES` in `bbtest.py`,
+  didn't boot. bbtest mounts a copy with that expression replaced by `"integer"` (`ZIP_PATCHES` in `bbtales.py`,
   copies in `work/patched/`, same file name). It is the only compile error in Legends' 4229 scripts (checked with
   the engine's `sq_check` example).
 - **`World.getRoster(id)` of an id without a roster** returns null in the engine; the original raises (`the index
@@ -686,7 +700,7 @@ Measured on suor-p1 (20 cores), serial runs, warm script cache (`~/.cache/bb-mod
   Legends 19.4.23 from its release zips. Rosetta 0.4.0 boots; the game is English here, so
   `::Rosetta.activate("ru")` switches the language by hand.
 - A script error in a `!mods_preload` file stops the boot (`RUNNER STOPPED`), so the launch
-  has no tests to report and fails as a boot failure (Fun Facts' `no_stdlib.nut`). What the
+  has no tests to report and fails as a boot failure (Fun Facts' `tale_no_stdlib.nut`). What the
   original does after such an error wasn't checked.
 
 - **`tofloat()` keeps 64 bits, float literals are f32** (`docs/differences.md` says only
@@ -707,7 +721,7 @@ Measured on suor-p1 (20 cores), serial runs, warm script cache (`~/.cache/bb-mod
 
 ## Third-party mods on the engine (2026-11-12)
 
-`./bbtest.py -j 8 thirdparty/*.nut`: each mod set boots, starts a campaign, wins an AI battle, runs 2 days and
+`./bbtales.py -j 8 thirdparty/`: each mod set boots, starts a campaign, wins an AI battle, runs 2 days and
 saves/loads (`lib/tp_smoke.nut`), all on the newest versions (`mods/VERSIONS.md`):
 
 | Set | Boot | Battle, days, save/load |
@@ -723,7 +737,7 @@ saves/loads (`lib/tp_smoke.nut`), all on the newest versions (`mods/VERSIONS.md`
 | Legends + NgGH 3.0.0-beta.90 | fails: `the index 'LegendFavouredEnemyGhoul' does not exist`, then `Simp` (same) | — |
 
 No missing natives showed up in these runs. The two failures are mod incompatibilities a player gets too, so
-`smoke_ssu.nut` and `smoke_nggh.nut` fail by design until those mods are updated.
+`tale_smoke_ssu.nut` and `tale_smoke_nggh.nut` fail by design until those mods are updated.
 
 ## Writing scenarios: pitfalls (2026-11-12)
 
@@ -734,7 +748,7 @@ No missing natives showed up in these runs. The two failures are mod incompatibi
   SCRIPT_ERROR even when the test catches it, failing the test: judge such tests by their ASSERTs.
 - `::Tactical.State` methods can't be reassigned on the instance, and `t.battle`'s `player` isn't
   called after the battle ended: to read `CombatResultLoot` use a
-  `::Time.scheduleEvent(::TimeUnit.Real, ...)` ticker (`challenges/scenarios/lib/helpers.nut`).
+  `::Time.scheduleEvent(::TimeUnit.Real, ...)` ticker (`challenges/tales/lib/helpers.nut`).
 - The loot screen is never taken: items dropped in battle don't reach the stash.
 - `t.battle` entities with a `Party` (for mods hooking `setupEntity`) must carry it as a
   `WeakTableRef`, as `world_state.startCombat` does: `actor.kill()` calls `Party.isNull()`.
@@ -764,10 +778,10 @@ No missing natives showed up in these runs. The two failures are mod incompatibi
 - Concurrent invocations deleted each other's run dirs (only the last 20 are kept): now a run dir touched in the
   last hour is kept too (2026-11-12).
 - `fresh=1` skipped the reload before the second test of a launch (`Reloaded` started at 1),
-  so tests 1 and 2 shared the world. Now every test but the first starts from the save.
-- An `// include:` file with the same basename as a scenario file of its launch overwrites it in the
-  run dir (both are copied to `<run dir>/<basename>`), so that file's tests never register. Not
-  fixed; give includes distinct names (Autopilot's `lib/kb31_body.nut` next to `kb31.nut`).
+  so tests 1 and 2 shared the world. Now every test starts from the save, the first too (2026-11-13).
+- An `// include:` file with the same basename as a tale of its launch overwrites it in the
+  run dir (both are copied to `<run dir>/<basename>`), so that file's tests never register. The `tale_` prefix of tale
+  files keeps them apart from includes now.
 - `t.days()` ran the world clock at normal speed after the first event: showing one resets
   `LastWorldSpeedMult` to 1, and `world_state.onUpdate` holds the speed to it, while the
   virtual clock kept the wait's speed, so the wait ended with fewer days passed (3 "days" at

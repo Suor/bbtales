@@ -1,7 +1,7 @@
-// `bbtest.py --env code`: bbtest's own prelude (bbtest.nut) and scenario files, driven here as the
+// `bbtales.py --env code`: bbtest's own prelude (bbtest.nut) and scenario files, driven here as the
 // engine's runner (bb-engine/examples/bbtest.rs) drives them, frame by frame. What needs the world map or
 // its simulation is redone on codetest's stubs or raises ::BBTest.Unsupported. Output: the engine's
-// events.log rows on stdout, which bbtest.py parses the same way.
+// events.log rows on stdout, which bbtales.py parses the same way.
 local CT = ::__CT;
 local root = getroottable();
 local scripts = ::__CT_Scripts;   // bbtest.nut, the launch's head, the scenario files

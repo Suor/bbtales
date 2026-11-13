@@ -1,4 +1,4 @@
-//! Headless scenario runner for mod tests (driven by the bbtest runner's `bbtest.py`).
+//! Headless scenario runner for mod tests (driven by the bbtest runner's `bbtales.py`).
 //!
 //! ```text
 //! bbtest --data DIR --out events.log [--logs DIR] [--saves DIR] [--mod a.zip]...

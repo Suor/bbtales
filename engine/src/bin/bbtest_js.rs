@@ -1,4 +1,4 @@
-//! Headless scenario runner for mod tests (driven by the bbtest runner's `bbtest.py`).
+//! Headless scenario runner for mod tests (driven by the bbtest runner's `bbtales.py`).
 //!
 //! ```text
 //! bbtest --data DIR --out events.log [--logs DIR] [--saves DIR] [--mod a.zip]...
@@ -22,7 +22,7 @@
 //! boot, 3 a frame failed, 124 timeout.
 //!
 //! `--ui-js` (this file is built as `bb-ui`'s example `bbtest_js` with its `jsdom`
-//! feature, see `bbtest.py`): the game's real UI page runs in jsdom under Node in place
+//! feature, see `bbtales.py`): the game's real UI page runs in jsdom under Node in place
 //! of the headless UI client, its clock ticked by each frame's time. `::BBTest_js(code)`
 //! evaluates JS in it and returns `{v = value}` (raises what the JS threw);
 //! `::BBTest_mouseOverUI(bool)` says whether the mouse is over the page. The page's

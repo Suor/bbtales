@@ -6,7 +6,7 @@ bbtest's default UI is a stub client (README, "Engine issues"): the mods' `ui/` 
 
 The game's real UI page — vanilla `ui/` from the archives (~51k lines of JS with jQuery, jQuery UI, Velocity) and
 every mod's registered JS and CSS — in jsdom 30.1.3 under Node 26, joined to the engine by the Coherent protocol.
-`./bbtest.py --env jsdom` (the runner's README, "The UI page in jsdom"). Engine branch
+`./bbtales.py --env jsdom` (the runner's README, "The UI page in jsdom"). Engine branch
 `bbtest` (`~/projects/bbm/3rdparty/modern-bb-engine`), commits `edf69c6`, `531ef89`, `43d3086`.
 
 ### How it works
@@ -91,7 +91,7 @@ New page errors, triaged:
 Mods' own JS logged no error in either suite. Bugs found or confirmed in the page: Autopilot KNOWN_BUGS #4 (status
 bar shows the previous bro's effect icons after a cost preview; passes with `--swap autopilot=`) and Fun Facts KB8
 (Career Stats' obituary tooltip lost to Fun Facts'), in the mods' `FOUND_BUGS.md` ("In the real UI page, jsdom"),
-tests `autopilot/scenarios/ui_js_kb4.nut`, `fun_facts/scenarios/ui_js_kb8.nut`; plus JS-level checks that pass:
+tests `autopilot/tales/ui_js_kb4.nut`, `fun_facts/tales/ui_js_kb8.nut`; plus JS-level checks that pass:
 Autopilot's five turn-bar buttons and their hover tooltips (`ui_js_buttons.nut`), Fun Facts' obituary row tooltips
 (`ui_js_obituary.nut`). Found on the way, vanilla's own: the status bar's fade-out empties the bar after the next
 bro's icons are in (without Autopilot, a bro after an effect-less one shows none of his own).
@@ -141,7 +141,7 @@ campfire slot's Ctrl+click (`ru_notifyBackendSlotCtrlClicked`), hire screen deta
 `bench/ui_js.sh` (`bench/measure.py`: wall, CPU of the whole process tree incl. the Node child, peak RSS/PSS of the
 tree sampled every 0.2 s), suor-p1, 2026-11-12 11:31–11:38, load average 0.8–1.2 for the single launches and 1–7
 during the suites (other agents' jobs). Plain and `--env jsdom` alternate run by run on the same CPUs: single launches
-on one P-core (`taskset -c 2-3`, 3 runs each), suites on the 6 P-cores (`0-11`, 2 runs each). Includes `bbtest.py`
+on one P-core (`taskset -c 2-3`, 3 runs each), suites on the 6 P-cores (`0-11`, 2 runs each). Includes `bbtales.py`
 (~24 MB, its cargo no-op check) and the mod builds. The suites are the files but `ui_*` (both sides the same tests).
 
 | Scenario | CPUs | Plain: wall / CPU / peak RSS (PSS) | `--env jsdom`: wall / CPU / peak RSS (PSS) |
@@ -181,11 +181,11 @@ Coherent bridge as the windowed game (`bridge.rs`, synchronous and nesting both 
 
 ```bash
 cd ~/projects/bbm/mods
-bbtest --env ui -j 8 fun_facts/scenarios/*.nut      # any suite with the page
-bbtest --env ui autopilot/scenarios/ui_page*.nut    # files with `// needs: ui` run only there
+bbtales --env ui -j 8 fun_facts/tales/tale_*.nut      # any suite with the page
+bbtales --env ui autopilot/tales/tale_ui_page*.nut    # files with `// needs: ui` run only there
 ```
 
-Engine: branch `bbtest` of `~/projects/bbm/3rdparty/modern-bb-engine` (`BBTEST_ENGINE`); `bbtest.py` builds
+Engine: branch `bbtest` of `~/projects/bbm/3rdparty/modern-bb-engine` (`BBTEST_ENGINE`); `bbtales.py` builds
 `engine/`'s `bbtest_ui` with the `cef` feature (CEF's ~1.8 GB distribution in `target/`). Scenario API (`t.js`, `t.untilJs`, `t.shot`) and
 pitfalls: README, "The real UI page".
 
@@ -239,10 +239,10 @@ that times out saves `timeout_<n>.png` and lists the shown screens.
    forever; their launches lose their later tests (10 more). 3 AI-battle tests fail on the battle's outcome (the
    fades take frames the stub didn't, so the AI's rolls fall otherwise); run alone, `unbag shield` passes. No page
    errors.
-3. JS-level checks, all new files in the mods' `scenarios/`:
-   - Fun Facts obituary tooltip as drawn (`fun_facts/scenarios/ui_page.nut`, port of `bbui/examples/fun_facts_obituary.sh`):
+3. JS-level checks, all new files in the mods' `tales/`:
+   - Fun Facts obituary tooltip as drawn (`fun_facts/tales/tale_ui_page.nut`, port of `bbui/examples/fun_facts_obituary.sh`):
      "Remembered | Died once | Chopped 3 heads" — passes.
-   - Autopilot buttons in the DOM + the AI button's tooltip (`autopilot/scenarios/ui_page.nut`, port of
+   - Autopilot buttons in the DOM + the AI button's tooltip (`autopilot/tales/tale_ui_page.nut`, port of
      `autopilot_buttons.sh`): one each of AI, wait all, shield wall; "AI Control (Q) | Give control of the party to
      the AI." — passes.
    - **Autopilot KNOWN_BUGS #4 reproduced and explained**: after a tile hover's cost preview, bros with no effects
@@ -250,7 +250,7 @@ that times out saves `timeout_<n>.png` and lists the shown screens.
      Autopilot's `showEntityStatusEffectbar` override hides the container without emptying it; patched with
      `.empty()` via `t.js`, the test passes.
    - **Fun Facts KB8 reproduced**: with Career Stats 1.0.2 (Reforged 0.9.3) the obituary row's tooltip shows only
-     Fun Facts' "Died once", never Career Stats' "DMG Dealt …" (`fun_facts/scenarios/ui_career_stats.nut`).
+     Fun Facts' "Died once", never Career Stats' "DMG Dealt …" (`fun_facts/tales/tale_ui_career_stats.nut`).
 4. Engine-side finds on the way, fixed in the runner: the `fresh=1` reload and `t.load` didn't wait for the load
    itself (it starts after the loading screen's fade-in), so tests ran on the old world (README, Runner issues); the
    scripted player (`__autoplay`) has to run after each frame, as `harness::run_frame` does.
@@ -278,9 +278,9 @@ RSS/PSS = peak of the tree's sum, sampled every 0.2 s. Another agent ran bbtest 
 | autopilot suite (99 tests, 19 launches), CPUs 0-11 | headless `-j 8` | 31.1 (31.0) | 233 | 2.66 / 2.05 GB | 422 MB |
 | | **page `-j 8`** | 91.9 and 159.6 | 374 | 7.31 / 4.09 GB | 557 MB |
 | Fun Facts obituary tooltip check, CPUs 2-3 | KWin + `bb` (`bbui/examples/fun_facts_obituary.sh`) | 5.20 (5.08) | 5.2 | 1.08 / 0.74 GB | 510 MB |
-| | **page** (`fun_facts/scenarios/ui_page.nut`) | 3.14 (2.96) | 2.9 | 790 / 556 MB | 401 MB |
+| | **page** (`fun_facts/tales/tale_ui_page.nut`) | 3.14 (2.96) | 2.9 | 790 / 556 MB | 401 MB |
 | Autopilot buttons + tooltip check, CPUs 2-3 | KWin + `bb` (`autopilot_buttons.sh`) | 6.49 (6.48) | 5.5 | 1.12 / 0.74 GB | 517 MB |
-| | **page** (`autopilot/scenarios/ui_page.nut -k buttons`) | 3.38 (3.36) | 2.8 | 836 / 596 MB | 407 MB |
+| | **page** (`autopilot/tales/tale_ui_page.nut -k buttons`) | 3.38 (3.36) | 2.8 | 836 / 596 MB | 407 MB |
 
 - A page launch is 3 processes (`bbtest_ui` with Chromium's browser, in-process GPU and network; the renderer; one
   more Chromium child), ~0.4 GB PSS at the menu and ~0.55 GB in a battle against 0.08–0.14 GB headless; RSS sums double count

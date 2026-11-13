@@ -6,20 +6,20 @@
 cd "$(dirname "$0")/.."
 OUT=${OUT:-work/jsdom_dev/bench.jsonl}
 MODS=${BBTEST_MODS:-$HOME/projects/bbm/mods}
-FF=$(ls $MODS/fun_facts/scenarios/*.nut | grep -v /ui_)
-AP=$(ls $MODS/autopilot/scenarios/*.nut | grep -v /ui_)
+FF=$(ls $MODS/fun_facts/tales/tale_*.nut | grep -v /ui_)
+AP=$(ls $MODS/autopilot/tales/tale_*.nut | grep -v /ui_)
 m() { local label=$1 cpus=$2; shift 2; bench/measure.py -n 1 --label "$label cpus=$cpus" -- taskset -c "$cpus" "$@" >> "$OUT"; }
 for b in ${BENCH:-menu campaign battle}; do
     for i in 1 2 3; do
-        m "plain $b" 2-3 ./bbtest.py bench/b_$b.nut
-        m "js $b" 2-3 ./bbtest.py --env jsdom bench/b_$b.nut
+        m "plain $b" 2-3 ./bbtales.py bench/b_$b.nut
+        m "js $b" 2-3 ./bbtales.py --env jsdom bench/b_$b.nut
     done
 done
 [ -n "$NO_SUITES" ] && exit
 for i in 1 2; do
-    m "plain ff -j8" 0-11 ./bbtest.py -j 8 $FF
-    m "js ff -j8" 0-11 ./bbtest.py --env jsdom -j 8 --timeout 900 $FF
-    m "js ff -j4" 0-11 ./bbtest.py --env jsdom -j 4 --timeout 900 $FF
-    m "plain ap -j8" 0-11 ./bbtest.py -j 8 $AP
-    m "js ap -j8" 0-11 ./bbtest.py --env jsdom -j 8 --timeout 900 $AP
+    m "plain ff -j8" 0-11 ./bbtales.py -j 8 $FF
+    m "js ff -j8" 0-11 ./bbtales.py --env jsdom -j 8 --timeout 900 $FF
+    m "js ff -j4" 0-11 ./bbtales.py --env jsdom -j 4 --timeout 900 $FF
+    m "plain ap -j8" 0-11 ./bbtales.py -j 8 $AP
+    m "js ap -j8" 0-11 ./bbtales.py --env jsdom -j 8 --timeout 900 $AP
 done

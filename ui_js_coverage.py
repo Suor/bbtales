@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Which of the mods' UI JS ran in jsdom launches: function and line coverage.
 
-    NODE_V8_COVERAGE=work/cov ./bbtest.py --env jsdom ...     # each page process writes one file
+    NODE_V8_COVERAGE=work/cov ./bbtales.py --env jsdom ...     # each page process writes one file
     ./ui_js_coverage.py work/cov [--mods autopilot fun_facts ...] [-v]
 
 The page runs each script under its coui:// URL; a mod's `ui/<path>` is `coui://ui/<path>`.

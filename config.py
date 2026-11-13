@@ -10,7 +10,7 @@ def _path(var, default):
 HERE = Path(__file__).resolve().parent
 WORK = HERE / "work"
 BBM = _path("BBTEST_BBM", "~/projects/bbm")
-# The user's mods: <mod>/Makefile builds one, <mod>/scenarios/ holds its tests.
+# The user's mods: <mod>/Makefile builds one, <mod>/tales/ holds its tests (tale_*.nut).
 MODS = _path("BBTEST_MODS", BBM / "mods")
 STDLIB = _path("BBTEST_STDLIB", BBM / "stdlib")
 # Built from these working copies with @dev, besides the dirs of MODS.

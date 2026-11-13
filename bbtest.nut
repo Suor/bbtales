@@ -14,18 +14,22 @@
     Finished = false
     Campaign = {}        // overrides for the new-campaign settings, see startCampaign()
     Autoplay = true      // answer events with their first button on the world map
-    Fresh = false        // reload the campaign as it started before every test but the first
+    Fresh = false        // reload the campaign as it started before every test
     Reload = null
-    Reloaded = 0          // the Index of the test the campaign was last reloaded for
+    Reloaded = -1         // the Index of the test the campaign was last reloaded for
     Unsaved = null       // set after loading a snapshot: unsaved world state as it was at the campaign start
     StableRng = false    // --stable-rng, see stableRng()
     Seed = 0             // the current test's seed
     Reseeds = 0
     Rand0 = 1            // the state of Math.rand()'s stream, see stableRng()
-    Env = "engine"       // code | engine | jsdom | ui: what runs the scenarios, see bbtest.py --env
+    Env = "engine"       // code | engine | jsdom | ui: what runs the scenarios, see bbtales.py --env
     Has = {}             // the `needs` this env satisfies, set by the driver
     Skip = null          // why the current test is skipped, set by Unsupported()
 }
+
+// Envs differ in it (the engine's settings are a probed install's, the original's isolated prefix a fresh install's,
+// code's stub has none): a bro's weapon swapped mid-battle stays or comes back after it.
+::Settings.getGameplaySettings().RestoreEquipment = true;
 
 // What this env can't do: `throw ::BBTest.Unsupported("t.days")` ends the test as SKIP, not as a failure.
 ::BBTest.Unsupported <- function (_what) {
@@ -392,7 +396,7 @@
         };
     }
 
-    // --- The UI page (bbtest.py --env ui, --env jsdom) ---
+    // --- The UI page (bbtales.py --env ui, --env jsdom) ---
 
     // The value of the JS expression _code in the page (objects and arrays as tables and
     // arrays); a JS exception raises. Calls the page makes into the scripts run inline.

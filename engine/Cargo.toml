@@ -1,4 +1,4 @@
-# bbtest's engine-side binaries, built against the engine checkout that `bbtest.py` links
+# bbtest's engine-side binaries, built against the engine checkout that `bbtales.py` links
 # as `modern-bb-engine` (config.ENGINE), into its target dir.
 [package]
 name = "bbtest-engine"

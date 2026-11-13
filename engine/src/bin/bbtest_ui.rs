@@ -1,5 +1,5 @@
 //! `bbtest` with the game's real UI page: the same scenario runner (see `bbtest.rs`, driven
-//! by `bbtest.py --env ui`), with the install's and mods' `ui/`
+//! by `bbtales.py --env ui`), with the install's and mods' `ui/`
 //! running in Chromium instead of the engine's stub UI client. Headless: no display, no
 //! GPU (`HostConfig::headless`, software compositing into memory), frames as fast as they
 //! run.

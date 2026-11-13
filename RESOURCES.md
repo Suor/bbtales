@@ -5,11 +5,11 @@
 The same workloads in every way that runs them, measured the same way, so rows and columns compare. `bench/matrix.sh`
 (`bench/measure.py` per run, `bench/matrix_report.py` for these tables), suor-p1, 2026-11-12:
 
-- Ways: mocks (`make test` in nicknames, Fun Facts' `mocktests/test.nut`), `bbtest.py --env code`, `--env engine`,
+- Ways: mocks (`make test` in nicknames, Fun Facts' `mocktests/test.nut`), `bbtales.py --env code`, `--env engine`,
   `--env ui` (the page in headless Chromium), `--env jsdom` (the page in jsdom), and the KWin demos' way (`bb` with the page
   in `../bbui/kwin.sh`'s KWin, driven by `../bbui/bench.sh`, which does what each `bench/b_*.nut` does).
 - Workloads: one launch of `bench/b_menu.nut`, `b_campaign.nut`, `b_saveload.nut`, `b_battle.nut` (vanilla + Modern Hooks
-  0.7.0, MSU 1.9.0, stdlib; seed `bbtest`); the whole nicknames and fun_facts suites (`<mod>/scenarios/*.nut`).
+  0.7.0, MSU 1.9.0, stdlib; seed `bbtest`); the whole nicknames and fun_facts suites (`<mod>/tales/tale_*.nut`).
 - CPUs: one launch and `-j 1` suites on CPUs 2-3 (one P-core, both threads: the UI ways are several processes, and
   on one thread the windowed `bb` missed its page's 5 s answer deadline); `-j 8` suites on 0-11 (the 6 P-cores). KWin
   was started on 2-3 too (for rounds 1-2; before round 3 something else restarted it via `kwin.sh`, CPU set unknown;
@@ -19,7 +19,7 @@ The same workloads in every way that runs them, measured the same way, so rows a
   re-measured at 19:01 (another agent changed the code env until 18:18, so its earlier runs were dropped); KWin and
   mocks' rounds 1-2 at 17:30–17:50, round 3 at 18:55 (their binaries didn't change in between).
 - Wall; CPU = user+sys of the command and every child (Node, Chromium's processes; KWin's from `/proc`, as a tree not
-  ours); peak RSS and PSS of the whole tree's sum, sampled every 0.2 s (bbtest.py's own ~25-34 MB Python included in
+  ours); peak RSS and PSS of the whole tree's sum, sampled every 0.2 s (bbtales.py's own ~25-34 MB Python included in
   every bbtest way). Where the sampler missed the largest process's peak (its `ru_maxrss` 25 % higher: the mocks and
   code's launches under 0.5 s) the memory cells are "—"; `ru_maxrss` there: mocks 13 MB, code menu 76, campaign 89,
   save + load 94 MB (the interpreter alone).
@@ -141,7 +141,7 @@ outside the noise, the launches' isn't.
   in battle frame rate over 6 alternating runs, 45–300 fps, dominated by the GPU's other users); the game's own
   `VSync`/`LimitFrameRate` set at run time (no effect on the frame rate either way: only `vblank_mode=0` uncaps).
 
-`inEvent()` of nicknames (N7, `../../nicknames/scenarios/probes/n7_stack.nut`): a verbatim copy called 200k times at
+`inEvent()` of nicknames (N7, `../../nicknames/tales/probes/n7_stack.nut`): a verbatim copy called 200k times at
 a stack depth of 33–34 frames.
 
 | | µs a call | how |
@@ -187,7 +187,7 @@ period: their RSS is `ru_maxrss` of the children.
 | UI `autopilot_buttons.sh`, waiting on conditions (now) | 6.17 (6.16) | 5.0 | 81 | ~500 MB | 1.08 GB / 0.74 GB |
 
 - A launch is one single-threaded process (99 % CPU): the engine runs the scripts on one thread. A launch's RSS is
-  75–260 MB; the most seen was 810 MB (`elite_few/scenarios/legends_bugs_elite_few.nut`: Legends + many generated
+  75–260 MB; the most seen was 810 MB (`elite_few/tales/tale_legends_bugs_elite_few.nut`: Legends + many generated
   bros, 16 s of tests). Code: the plain interpreter holds all of vanilla's scripts: 190–410 MB per file, more than
   an engine launch.
 - UI totals: `bb` (~500 MB) + its CEF subprocess (~240 MB) + KWin (230 MB); GPU memory not counted. KWin's start:
@@ -213,7 +213,7 @@ menu 94 s (8 %), **campaign start 523 s (42 %)** (worldgen and the faction simul
 Legends adds ~0.9 s to the boot), tests 600 s (49 %), process start/exit 15 s. `perf` of a campaign launch and of a
 5-day launch: Squirrel execution (`SQVM::Execute`/`Get`, table lookups) and the world's natives (`world_nav::find_path`,
 `flood_last`, `FogMask::stamp`) — the runner's own per-frame work (compiling the two one-line scripts it runs every
-frame) is under 0.5 %, the driver (`bbtest.py`: building 26 mods' zips with `make include`, `git ls-files`) 0.33 s
+frame) is under 0.5 %, the driver (`bbtales.py`: building 26 mods' zips with `make include`, `git ls-files`) 0.33 s
 per invocation. Frames: a world day ~1600 frames ≈ 0.43 s, a battle 0.7 s.
 
 The compiled-script cache is used and warm (the default dir): menu 0.25 s warm vs 0.37 s with `BB_SCRIPT_CACHE=off`;

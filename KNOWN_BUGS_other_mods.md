@@ -261,7 +261,7 @@ Skipped: "battle doesn't end with a zombie after Run Them Down" (Nexus bug 10719
    - Source: Nexus bug https://www.nexusmods.com/battlebrothers/mods/673?tab=bugs&issue_id=1063408 (1.6.1)
    - Suspected code: `hackflows_perks/scripts/config/z_hackflows_perks.nut:1-10` (`addPerk` inserts into `::Const.Perks.Perks` rows;
      if Sato patches perk defs by row/index or rebuilds `LookupMap` earlier, its changes are lost) — not confirmed.
-   - Repro: `hackflows_perks/scenarios/sato.nut` (Sato's Balance Mod 2.3.1, `mods/mod_sato_balance-2.3.1.zip`; 1.4.1 in `3rdparty/` didn't patch Nimble): HP-KB2 in its FOUND_BUGS.
+   - Repro: `hackflows_perks/tales/tale_sato.nut` (Sato's Balance Mod 2.3.1, `mods/mod_sato_balance-2.3.1.zip`; 1.4.1 in `3rdparty/` didn't patch Nimble): HP-KB2 in its FOUND_BUGS.
 
 3. **Crash under vanilla (no Reforged): `the index 'perk.rf_promised_potential' does not exist`** — status: fixed in 1.6.3 ("fixed the mod not working under vanilla"; 1.6.2 also says "fixed occasional crash")
    - Source: Nexus posts https://www.nexusmods.com/battlebrothers/mods/673?tab=posts&jump_to_comment=166860625 (2026-03-16), ...=173892969 (2026-08-15)
@@ -402,7 +402,7 @@ fixes, fix_reforged, random_perk, stupid_game, translations.
 
 ## Repro status (headless scenario tests, 2026-11-12)
 
-Suites in `mods/<mod>/scenarios/`, overview with commands in `OTHER_MODS_RESULTS.md`. "Reproduced"
+Suites in `mods/<mod>/tales/`, overview with commands in `OTHER_MODS_RESULTS.md`. "Reproduced"
 = a test fails now naming the bug; "passes" = regression test green.
 
 - camps_and_artifacts: #1 reproduced (fencing sword under Reforged, MSU emulator error verbatim);
@@ -895,7 +895,7 @@ Skipped:
 
 ## Repro status (Discord section)
 
-Headless tests, 2026-11-12, in each mod's `scenarios/discord_bugs*.nut`; details in that mod's `FOUND_BUGS.md`.
+Headless tests, 2026-11-12, in each mod's `tales/tale_discord_bugs*.nut`; details in that mod's `FOUND_BUGS.md`.
 Open/unclear entries of the Discord section only.
 
 1. camps_and_artifacts #3 (extended) — **reproduced**, cause verified with a correction:

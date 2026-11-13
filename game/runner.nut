@@ -1,8 +1,8 @@
-// bbtest's driver in the original game (bbtest.py --env game): what the engine's bbtest.rs example does, from inside the game.
-// Packed by bbtest.py as scripts/!mods_preload/zzz_bbtest_runner.nut of the launch's runner zip, next to bbtest/
+// bbtest's driver in the original game (bbtales.py --env game): what the engine's bbtest.rs example does, from inside the game.
+// Packed by bbtales.py as scripts/!mods_preload/zzz_bbtest_runner.nut of the launch's runner zip, next to bbtest/
 // (the launch's config _launch.nut, the scripts to load at the main menu). A real-time event every millisecond
 // fires once a frame in every state (menu, world, battle): one runner step each. Results are log rows, read from
-// log.html; markers start with BBTEST_RUNNER (bbtest.py turns them into the engine's RUNNER lines).
+// log.html; markers start with BBTEST_RUNNER (bbtales.py turns them into the engine's RUNNER lines).
 ::include("bbtest/_launch");
 
 ::BBTestRunner.Phase <- "boot";
@@ -88,7 +88,7 @@ if (::BBTestRunner.Show) {
             r.Frames = 0;
             r.PhaseStart = ::Time.getRealTimeF();
             if (r.Load != null) {
-                // A snapshot (bbtest.py --snapshot): the campaign a launch with the same seed, origin and mods saved.
+                // A snapshot (bbtales.py --snapshot): the campaign a launch with the same seed, origin and mods saved.
                 ::RootState.get("MainMenuState").campaign_menu_module_onLoadPressed(r.Load);
                 r.Phase = "starting";
                 return;

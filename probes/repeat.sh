@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs a probe scenario N times as separate launches (launch=rK) and diffs their STATE/RNG lines against the first.
-# Usage: probes/repeat.sh probes/start_state.nut N [bbtest.py options]
+# Usage: probes/repeat.sh probes/start_state.nut N [bbtales.py options]
 src=$1 n=$2; shift 2
 here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$here/work/repeat; rm -rf "$tmp"; mkdir -p "$tmp"
@@ -8,7 +8,7 @@ for i in $(seq 1 "$n"); do
     mkdir "$tmp/r$i"
     sed "1s/\$/ launch=r$i/" "$src" > "$tmp/r$i/$(basename "$src")"
 done
-taskset -c 12-19 "$here/bbtest.py" -j 8 "$@" "$tmp"/r*/*.nut > "$tmp/out.txt" 2>&1
+taskset -c 12-19 "$here/bbtales.py" -j 8 "$@" "$tmp"/r*/*.nut > "$tmp/out.txt" 2>&1
 run=$(grep -o "runs in .*" "$tmp/out.txt" | sed "s/runs in //")/
 i=0
 for d in "$run"*/; do

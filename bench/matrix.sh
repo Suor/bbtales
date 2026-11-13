@@ -9,8 +9,8 @@ OUT=${OUT:-work/matrix/bench.jsonl}
 LOGS=${LOGS:-work/matrix/logs}
 mkdir -p "$LOGS"
 MODS=${BBTEST_MODS:-$HOME/projects/bbm/mods}
-NICK=$(ls $MODS/nicknames/scenarios/*.nut)
-FF=$(ls $MODS/fun_facts/scenarios/*.nut)
+NICK=$(ls $MODS/nicknames/tales/tale_*.nut)
+FF=$(ls $MODS/fun_facts/tales/tale_*.nut)
 declare -A WAY=([code]="--env code" [engine]="--env engine" [ui]="--env ui" [jsdom]="--env jsdom")
 m() {  # label cpus cmd...: one measured run, its output kept
     local label=$1 cpus=$2; shift 2
@@ -24,7 +24,7 @@ m() {  # label cpus cmd...: one measured run, its output kept
 for ROUND in ${ROUNDS:-1 2 3}; do
     if [ -z "$NO_SINGLE" ]; then
         for b in menu campaign saveload battle; do
-            for w in ${BBTEST_WAYS:-code engine ui jsdom}; do m "$w $b" 2-3 ./bbtest.py ${WAY[$w]} bench/b_$b.nut; done
+            for w in ${BBTEST_WAYS:-code engine ui jsdom}; do m "$w $b" 2-3 ./bbtales.py ${WAY[$w]} bench/b_$b.nut; done
         done
         if [ -z "$NO_MOCKS" ]; then
             m "mocks nick" 2-3 make -C $MODS/nicknames test
@@ -35,7 +35,7 @@ for ROUND in ${ROUNDS:-1 2 3}; do
         cpus=$([ $j = 1 ] && echo 2-3 || echo 0-11)
         for s in nick ff; do
             files=$([ $s = nick ] && echo "$NICK" || echo "$FF")
-            for w in ${BBTEST_WAYS:-code engine ui jsdom}; do m "$w $s -j$j" $cpus ./bbtest.py ${WAY[$w]} -j $j --timeout 900 $files; done
+            for w in ${BBTEST_WAYS:-code engine ui jsdom}; do m "$w $s -j$j" $cpus ./bbtales.py ${WAY[$w]} -j $j --timeout 900 $files; done
         done
     done
 done

@@ -21,7 +21,7 @@ local CT = ::__CT <- {
     loadStack = [], errors = [], log = [], booting = false, verbose = VERBOSE, debughook = null, rowSink = null
 };
 foreach (f in ::__CT_FILES) CT.files[f] <- true;
-// bbtest.py --env code: every log row as the engine's events.log has it, the boot's too.
+// bbtales.py --env code: every log row as the engine's events.log has it, the boot's too.
 if (FILTER == "--scenario") CT.rowSink = function (_level, _msg) {
     print("ROW " + _level + " SQ " + ::__CT.oneLine(_msg) + "\n");
 };
@@ -260,7 +260,7 @@ CT.booting = false;
 root.dofile <- _dofile;
 ::__CT_BootTime <- ::__ctClock() - t0;
 
-// bbtest.py --env code: TEST is the scenario driver, the rest its scripts.
+// bbtales.py --env code: TEST is the scenario driver, the rest its scripts.
 if (FILTER == "--scenario") {
     ::__CT_Scripts <- vargv.slice(4);
     dofile(TEST, true);

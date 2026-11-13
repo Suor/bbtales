@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Run Battle Brothers mod test scenarios headless on modern-bb-engine.
+"""Run Battle Brothers mod tests (tales) headless on modern-bb-engine.
 
-Usage: bbtest.py [--env code|engine|jsdom|ui|game|all] [options] SCENARIO.nut...
+Usage: bbtales.py [--env code|engine|jsdom|ui|game|all] [options] [tale_X.nut | DIR]...
 
-Each scenario file starts with header comments:
-    // mode: menu | campaign [seed=S] [origin=scenario.X]
+Each tale file starts with header comments:
+    // mode: menu | campaign [seed=S] [origin=scenario.X] [fresh=0] [rng=free]
     // mods: mod_nicknames mod_reforged==0.9.3 mod_msu   (README, "Mods")
     // needs: worldgen          (optional: skipped in envs that lack it)
 Files with the same header share one game launch. See README.md.
@@ -119,13 +119,13 @@ def zip_dir(src: Path, out_dir: Path) -> Path:
 
 
 def own_mod(f: Path, st):
-    """The id of the user's mod whose scenarios/ holds f: always built from its working copy."""
-    d = f.parent.parent if f.parent.name == "scenarios" else None
+    """The id of the user's mod whose tales/ holds f: always built from its working copy."""
+    d = f.parent.parent if f.parent.name == "tales" else None
     return next((i for i, (dd, _, _) in st.dev.items() if dd == d), None)
 
 
 def stubs(f: Path):
-    """Test-only mod dirs next to a scenario file, named in headers by the dir name."""
+    """Test-only mod dirs next to a tale file, named in headers by the dir name."""
     return {d.name: d for d in f.parent.iterdir() if d.is_dir() and (d / "scripts").is_dir()}
 
 
@@ -154,7 +154,12 @@ def mount(entries, env, built):
     return uniq
 
 
-# --- Scenario files ---
+# --- Tale files ---
+
+def stem(f: Path):
+    """A tale's name in test ids: `tale_core.nut` is `core`."""
+    return f.stem.removeprefix("tale_")
+
 
 def header(path: Path):
     mode, opts, mods = "menu", {}, []
@@ -165,11 +170,12 @@ def header(path: Path):
         elif m := re.match(r"\s*//\s*mods:\s*(.*)", line):
             mods += m[1].split()
     return (mode, opts.get("seed", "bbtest"), opts.get("origin", "scenario.early_access"),
-            opts.get("fresh", "0") == "1", tuple(mods), opts.get("launch", ""))
+            opts.get("fresh", "1" if mode == "campaign" else "0") == "1", tuple(mods), opts.get("launch", ""),
+            opts.get("rng", "stable") == "free")
 
 
 def includes(path: Path):
-    """Files named by `// include: a.nut b.nut` header lines, relative to the scenario file."""
+    """Files named by `// include: a.nut b.nut` header lines, relative to the tale file."""
     out = []
     for line in path.read_text().splitlines()[:10]:
         if m := re.match(r"\s*//\s*include:\s*(.*)", line):
@@ -234,7 +240,7 @@ def generator_captures(path: Path):
 
 def wrap(path: Path, out: Path):
     # All on the file's first line, so line numbers stay the file's own.
-    prefix = (f'::BBTest.File = "{path.stem}"; local test = ::BBTest.test, '
+    prefix = (f'::BBTest.File = "{stem(path)}"; local test = ::BBTest.test, '
               f'beforeCampaign = ::BBTest.beforeCampaign; ')
     out.write_text(prefix + path.read_text())
 
@@ -269,7 +275,7 @@ class Launch:
         self.draws = False
 
     def title(self):
-        names = " ".join(f.stem for f in self.files)
+        names = " ".join(stem(f) for f in self.files)
         s = f"{self.mode}" + (f" seed={self.seed} origin={self.origin}" if self.mode == "campaign" else "") \
             + (" fresh" if self.fresh else "")
         mods = self.code_mods if self.env == "code" else ' '.join(m.name for m in self.mods)
@@ -604,12 +610,12 @@ def known_errors():
 
 
 def label(f: Path):
-    """A scenario file as `<mod>/<stem>`: the matrix's and the totals' key."""
+    """A tale file as `<mod>/<stem>`: the matrix's and the totals' key."""
     f = f.resolve()
     if f.is_relative_to(HERE):
-        return "/".join(f.relative_to(HERE).with_suffix("").parts[-2:])
+        return "/".join(f.relative_to(HERE).parts[-2:-1] + (stem(f),))
     rel = f.relative_to(MODS_ROOT) if f.is_relative_to(MODS_ROOT) else f
-    return "/".join(x for x in rel.with_suffix("").parts if x != "scenarios")
+    return "/".join([x for x in rel.parts[:-1] if x != "tales"] + [stem(f)])
 
 
 def report(launch, verbose, strict_boot):
@@ -636,7 +642,7 @@ def report(launch, verbose, strict_boot):
     if boot_errors and strict_boot:
         failed += 1
     statuses, skips = {}, {}
-    stems = {f.stem: label(f) for f in launch.files}
+    stems = {stem(f): label(f) for f in launch.files}
     for t in tests:
         # The page's known errors (vanilla UI's own) don't fail a test either.
         errors = [x for x in t.lines if x[0] == "error"
@@ -644,10 +650,10 @@ def report(launch, verbose, strict_boot):
         status = t.status if not (errors and t.status == "PASS") else "FAIL"
         if status not in ("PASS", "SKIP"):
             failed += 1
-        stem, _, name = t.name.partition("::")
-        statuses[f"{stems.get(stem, stem)}::{name}"] = status
+        file, _, name = t.name.partition("::")
+        statuses[f"{stems.get(file, file)}::{name}"] = status
         if status == "SKIP":
-            skips[f"{stems.get(stem, stem)}::{name}"] = next((x[1] for x in t.lines if x[0] == "skip"), "")
+            skips[f"{stems.get(file, file)}::{name}"] = next((x[1] for x in t.lines if x[0] == "skip"), "")
         print(f"   {status:5} {t.name}  ({t.frames} frames)")
         for kind, text in t.lines:
             # A skipped test's error is the Unsupported it raised.
@@ -710,7 +716,7 @@ def matrix(envs, results):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*", type=Path,
-                    help="scenario files or dirs searched recursively for them; default: the current dir")
+                    help="tale files, or dirs searched recursively for tale_*.nut; default: the current dir")
     ap.add_argument("--env", default="engine",
                     help="code, engine (default), jsdom, ui, game (the original, one launch at a time); several "
                          "comma-separated, or all (code, engine, jsdom, ui): a matrix of the envs' statuses")
@@ -737,20 +743,16 @@ def main():
     ap.add_argument("--keep-saves", action="store_true",
                     help="keep the saves/ of launches that passed (deleted by default, ~6.5 MB each)")
     args = ap.parse_args()
-    # a scenario is a .nut starting with its `// mode:` header; helpers in lib/ and the like aren't
-    def is_scenario(p):
-        with p.open(errors="replace") as fh:
-            return fh.readline().startswith("// mode:")
     files = []
     for f in args.files or [Path(".")]:
         if f.is_dir():
-            # tooling dirs (_scripts: probes, benches) and run dirs only when named explicitly
-            files += sorted(p for p in f.rglob("*.nut") if not any(
-                part == "work" or part.startswith("_") for part in p.relative_to(f).parts[:-1]) and is_scenario(p))
+            # tooling dirs (_scripts) and run dirs only when named explicitly
+            files += sorted(p for p in f.rglob("tale_*.nut") if not any(
+                part == "work" or part.startswith("_") for part in p.relative_to(f).parts[:-1]))
         else:
             files.append(f)
     if not files:
-        sys.exit("bbtest: no scenario files found")
+        sys.exit("bbtest: no tale files found")
     args.files = files
     envs = list(ENVS[:4]) if args.env == "all" else args.env.split(",")
     if bad := [e for e in envs if e not in ENVS]:
@@ -806,7 +808,7 @@ def main():
         tag = " ".join(o.text for o in combo if len(by_id[o.id]) > 1)
         for f in args.files:
             f = f.resolve()
-            mode, seed, origin, fresh, mods, launch = header(f)
+            mode, seed, origin, fresh, mods, launch, free = header(f)
             mods = apply_overrides(mods, combo)
             own = own_mod(f, st)
             for env in envs:
@@ -817,7 +819,7 @@ def main():
                 if lacks := [n for n in needs(f, ids) if n not in HAS[env]]:
                     skipped.setdefault(col, []).append((f, lacks))
                     continue
-                groups.setdefault((col, env, mode, seed, origin, fresh, mods, own, f.parent, launch), []).append(f)
+                groups.setdefault((col, env, mode, seed, origin, fresh, mods, own, f.parent, launch, free), []).append(f)
 
     if "game" in envs:
         for f in args.files:
@@ -835,20 +837,21 @@ def main():
     if any(k[1] == "code" for k in groups):
         sys.path.insert(0, str(CODETEST))
         import codetest
-    for (col, env, mode, seed, origin, fresh, mods, own, sdir, _), files in groups.items():
+    for (col, env, mode, seed, origin, fresh, mods, own, sdir, _, free), files in groups.items():
         entries = resolve(col, mods, own, files[0])
         zips = mount(entries, env, built)
         if env == "code":
             zips = codetest.build_vfs(zips, MODS_ROOT, True)
         units = [(files, args.only)]
         if args.isolate:
-            units = [([f], f"{f.stem}::{n}") for f in files for n in TEST_RE.findall(f.read_text())
-                     if not args.only or args.only in f"{f.stem}::{n}"]
+            units = [([f], f"{stem(f)}::{n}") for f in files for n in TEST_RE.findall(f.read_text())
+                     if not args.only or args.only in f"{stem(f)}::{n}"]
         for fs, only in units:
             idx = len(launches) + 1
-            snap = snapshot_key(seed, origin, zips, fs, env) if args.snapshot and mode == "campaign" and env != "code" else None
+            snap = snapshot_key(seed, origin, zips, fs, env) \
+                if args.snapshot and mode == "campaign" and env != "code" and not free else None
             l = Launch(idx, mode, seed, origin, fresh, zips, fs, only, runs / stamp / str(idx), snap, env)
-            l.stable_rng = not args.no_stable_rng or args.snapshot
+            l.stable_rng = not free and (not args.no_stable_rng or args.snapshot)
             l.draws = args.draws
             l.col, l.entries = col, entries
             if env == "code":
@@ -882,7 +885,7 @@ def main():
         if skipped.get(env):
             print(f"\n== {env}: files not launched, their tests SKIP")
         for f, lacks in skipped.get(env, []):
-            names = [n for n in TEST_RE.findall(f.read_text()) if not args.only or args.only in f"{f.stem}::{n}"]
+            names = [n for n in TEST_RE.findall(f.read_text()) if not args.only or args.only in f"{stem(f)}::{n}"]
             print(f"   {label(f)}: needs {' '.join(lacks)} ({len(names)} tests)")
             results[env].update({f"{label(f)}::{n}": "SKIP" for n in names})
             skips[env].update({f"{label(f)}::{n}": f"needs {' '.join(lacks)}" for n in names})

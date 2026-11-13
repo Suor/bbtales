@@ -3,16 +3,16 @@
 Headless game-scenario suites for hackflow's mods besides nicknames, fun_facts and autopilot, on
 modern-bb-engine through this runner (vanilla 1.5.2 + Modern Hooks 0.6.0 + MSU 1.8.0 + stdlib,
 hackflow's mod_hooks shim; Reforged 0.8.18 where the mod claims compatibility). Each mod's suite
-is `~/projects/bbm/mods/<mod>/scenarios/` with its `README.md` and, where something was found,
+is `~/projects/bbm/mods/<mod>/tales/` with its `README.md` and, where something was found,
 `FOUND_BUGS.md`. Known-bug ids follow `KNOWN_BUGS_other_mods.md` (`CA-KB1` = camps_and_artifacts
 #1); new bugs are `CA1`, `IW1`, …. A bug test fails while the bug is open.
 
 ```bash
 cd ~/projects/bbm/mods
-bbtest -j 12 {AC,background_perks,bro_studio,camps_and_artifacts,challenges,cheap_meat,druid,elite_few,events_delayed_fix,fixes,fix_reforged,hackflows_perks,heal_repair_fix,immortal_warriors,mod_beast_loot,more_blood,necro,perma,random_perk,renamer,retinue_ups,standout_enemies,stupid_game,translations,useful}/scenarios/*.nut
+bbtales -j 12 {AC,background_perks,bro_studio,camps_and_artifacts,challenges,cheap_meat,druid,elite_few,events_delayed_fix,fixes,fix_reforged,hackflows_perks,heal_repair_fix,immortal_warriors,mod_beast_loot,more_blood,necro,perma,random_perk,renamer,retinue_ups,standout_enemies,stupid_game,translations,useful}/tales/tale_*.nut
 ```
 
-All 26 mods: 247 tests in 83 launches on suor-p1 (`-j 12`, packed; 236 in 78, 51 s wall, before the Discord deep search tests `*/scenarios/discord_bugs*.nut`). Every
+All 26 mods: 247 tests in 83 launches on suor-p1 (`-j 12`, packed; 236 in 78, 51 s wall, before the Discord deep search tests `*/tales/tale_discord_bugs*.nut`). Every
 failure is a bug test (plus one control by design and the fix_reforged launch that can't boot).
 Packed and `--isolate` give the same statuses for every bug test. `nicknames` (47/11) and
 `fun_facts` (51/16) suites unchanged after the runner README edits.
@@ -117,7 +117,7 @@ autopilot's, fun_facts', nicknames' `reforged_bp.nut`, C&A's `discord_bugs_crock
 frameworks (`reforged9`), Crock Pot 0.10.6 for 0.8.0, Black Pyramid 1.4.4 for 0.4:
 
 ```bash
-./bbtest.py -j 12 --swap fw=fw9 --swap mod_framework-0.8.17-russian.zip= \
+./bbtales.py -j 12 --swap fw=fw9 --swap mod_framework-0.8.17-russian.zip= \
   --swap mod_reforged_core-0.8.18-russian.zip=reforged9 --swap mod_crock_pot-russian.zip=mod_crock_pot-0.10.6.zip \
   --swap mod_Black_Pyramid_0.4_eng_0.4_Z3ILe0WK1.zip=mod_Black_Pyramid-1.4.4_eng.zip <those files>
 ```
@@ -135,7 +135,7 @@ So every bug reproduced on Reforged 0.8.18 is still there on 0.9.3 and nothing n
 ## Known bugs with the real third-party mods (2026-11-12)
 
 The reports skipped before as needing Legends / Hardened / SSU / newer Reforged, now on the real mods
-(`mods/VERSIONS.md`): new files `<mod>/scenarios/{legends,hardened,cr218,legacy}*.nut` (details in each mod's
+(`mods/VERSIONS.md`): new files `<mod>/tales/tale_{legends,hardened,cr218,legacy}*.nut` (details in each mod's
 `FOUND_BUGS.md`, repro lines in `KNOWN_BUGS_other_mods.md` "Repro status (Discord section)" 8–9). Added tests only;
 the counts above are unchanged.
 
@@ -184,7 +184,7 @@ hash no script has: the stream is shifted). A real bug of Black Pyramid 0.4, not
   after a return to the main menu (`service/data/logs/Reforged/1545767305911210085/log.html`).
 - Without nicknames: the same (`thirdparty/bp_load.nut`, removed 2026-11-13: BP's bug, fixed in 1.x). Black Pyramid 1.4.4 + Reforged 0.9.3 (`bp_load_144.nut`): both
   loads pass, its `item_serialize.nut` reads the bool always ("symmetric with the writer").
-- Repro: `./bbtest.py thirdparty/bp_load.nut thirdparty/bp_load_144.nut`: "load as from the main menu" swaps in new
+- Repro: `./bbtales.py thirdparty/bp_load.nut thirdparty/tale_bp_load_144.nut`: "load as from the main menu" swaps in new
   empty flags before `t.load` (as a new `world_state` has); BP 0.4 ERROR (by design, until it's fixed), 1.4.4 PASS.
   The real main-menu path: `--snapshot` (after a `--snapshot -k running` run made the snapshot) fails the BP 0.4 launch
   at its start with the same error, and runs the 1.4.4 one.
