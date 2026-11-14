@@ -40,6 +40,9 @@ use bb_engine::{harness, tactical_player};
 use squirrel::ErrorValue;
 use squirrel_bb::html_log;
 
+#[path = "../stamp.rs"]
+mod stamp;
+
 #[path = "../jsdom.rs"]
 mod jsdom;
 
@@ -167,7 +170,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	{
 		let out = out.clone();
 		html_log::set_tap(Some(Box::new(move |class: html_log::Class, tag: &str, text: &[u8]| {
-			let text = one_line(&String::from_utf8_lossy(text));
+			let text = stamp::row(one_line(&String::from_utf8_lossy(text)));
 			say(&out, &format!("ROW {} {} {}", class.name(), if tag.is_empty() { "-" } else { tag }, text));
 		})));
 	}

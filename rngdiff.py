@@ -24,7 +24,7 @@ def load(path: Path):
                 continue
             text = html.unescape(line.split(" ", 3)[3]) if line.count(" ") >= 3 else ""
             if text.startswith("BBTALES_BEGIN "):
-                cur = tests.setdefault(text[len("BBTALES_BEGIN "):], {"rng": [], "draws": []})
+                cur = tests.setdefault(text[len("BBTALES_BEGIN "):].partition(" @ ")[0], {"rng": [], "draws": []})
             elif text.startswith("BBTALES_RNG ") and cur is not None:
                 cur["rng"].append(text.split(" | ", 1)[1])
             elif text.startswith("BBTALES_DRAWS ") and cur is not None:

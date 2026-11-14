@@ -811,7 +811,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     // original shows the origin's intro after a second of real time): which one is next, from the first.
     if (::BBTales.StableRng && ::BBTales.inWorld()) ::World.FactionManager.m.NextFactionToUpdate = 2;
     if (::BBTales.inWorld() && !::BBTales.inBattle()) ::World.State.setPause(true);
-    ::logInfo("BBTALES_BEGIN " + _test.name);
+    ::logInfo("BBTALES_BEGIN " + _test.name + ::BBTales.stamp());
     foreach (n in _test.needs) {
         if (n in ::BBTales.Has) continue;
         ::BBTales.Skip = "needs " + n;
@@ -837,7 +837,13 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     local status = skip != null ? (c.t.fails > 0 ? "FAIL" : "SKIP") : _error != null ? "ERROR" : c.t.fails > 0 ? "FAIL" : "PASS";
     if (skip != null) ::logInfo("BBTALES_SKIP " + c.t.name + " | " + skip);
     else if (_error != null) ::logInfo("BBTALES_ASSERT " + c.t.name + " | " + _error + " | -");
-    ::logInfo("BBTALES_END " + c.t.name + " " + status + " frames=" + c.frames);
+    ::logInfo("BBTALES_END " + c.t.name + " " + status + " frames=" + c.frames + ::BBTales.stamp());
+}
+
+// The engine envs stamp these lines in their binaries, their real time being the frames'.
+::BBTales.stamp <- function () {
+    if ("__ctClock" in getroottable()) return " @ cpu=" + ::__ctClock();
+    return ::BBTales.Env == "game" ? " @ wall=" + ::Time.getRealTimeF() : "";
 }
 
 // One step of the current test per frame. Not wrapped in try: see the top.

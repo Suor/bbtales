@@ -13,7 +13,7 @@
 ::BBTalesRunner.PhaseStart <- 0.0;  // real time the current phase began
 
 // The page's script is loaded only through Modern Hooks' list: without it the turn bar keeps its own speed.
-if (::BBTalesRunner.TurnBarJs && "mods_registerJS" in ::getroottable()) ::mods_registerJS("bbtales/turn_bar_speed.js");
+if (::BBTalesRunner.TurnBarJs && "Hooks" in ::getroottable()) ::Hooks.registerLateJS("ui/mods/bbtales/turn_bar_speed.js");
 
 // Silent even where a sound device is reachable (launch.sh hides them), unless --sound.
 if (!::BBTalesRunner.Sound) foreach (ch in ::Const.Sound.Channel) ::Settings.setSoundVolume(ch, 0.0);

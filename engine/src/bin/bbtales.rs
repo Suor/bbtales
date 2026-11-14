@@ -30,6 +30,9 @@ use bb_engine::{harness, tactical_player};
 use squirrel::ErrorValue;
 use squirrel_bb::html_log;
 
+#[path = "../stamp.rs"]
+mod stamp;
+
 const IN_WORLD: &str = "(\"State\" in ::World) && ::World.State != null && ::World.State.getPlayer() != null && !::LoadingScreen.isVisible()";
 const MSU_SETTINGS: &str = "(\"MSU\" in ::getroottable()) && ::MSU.SettingsScreen.isVisible()";
 
@@ -151,7 +154,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	{
 		let out = out.clone();
 		html_log::set_tap(Some(Box::new(move |class: html_log::Class, tag: &str, text: &[u8]| {
-			let text = one_line(&String::from_utf8_lossy(text));
+			let text = stamp::row(one_line(&String::from_utf8_lossy(text)));
 			say(&out, &format!("ROW {} {} {}", class.name(), if tag.is_empty() { "-" } else { tag }, text));
 		})));
 	}

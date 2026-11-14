@@ -68,6 +68,8 @@ measured. The README's "The original game" says how to use it.
 
 Frames are uncapped and the virtual clock is held to a 60th of a second a frame (above). So `t.frames(n)` is n frames
 of game time, and battles run a few times faster than real time.
+A turn still waits for the turn bar's slides on the page's real-time clock: `--speed` divides their durations
+(through Modern Hooks' late JS), and a battle keeps ~4 s on real time (its end's `TimeUnit.Real` event, screens).
 
 The bench battle (3 brothers vs bandit raiders, AI both sides) took 85–95 s of a launch, against 182–244 s at the old
 real-time 60 Hz (CPU 2 and the E-cores, load 4–17). Menu and campaign launches didn't measurably change: ~10–20 s and

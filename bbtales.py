@@ -212,7 +212,8 @@ def header(path: Path):
 TURN_BAR_JS = ("(function (k) { var m = Screens.TacticalScreen.getModule('TurnSequenceBarModule'); "
                "['mFadeInDuration', 'mFadeOutDuration', 'mFadeOutDurationIfHiddenToPlayer', 'mSlideInDuration', "
                "'mSlideOutDuration', 'mSlideOutDurationIfHiddenToPlayer', 'mResizeFirstSlotTime', "
-               "'mResizeFirstSlotTimeIfPreviousWasHiddenToPlayer', 'mStatsPanelFadeInTime', 'mStatsPanelFadeOutTime']"
+               "'mResizeFirstSlotTimeIfPreviousWasHiddenToPlayer', 'mResizeFirstSlotImageTime', 'mStatsPanelFadeInTime', "
+               "'mStatsPanelFadeOutTime']"
                ".forEach(function (f) { m[f] /= k; }); })(%r);")
 
 
@@ -699,6 +700,7 @@ def quote(s):
 class Test:
     def __init__(self, name):
         self.name, self.status, self.lines, self.frames = name, None, [], 0
+        self.wall = self.cpu = None
 
 
 def parse(launch: Launch, partial=False):
@@ -741,12 +743,22 @@ def parse(launch: Launch, partial=False):
         if not text.startswith("BBTALES_"):
             text = html.unescape(re.sub(r"<[^>]*>", "", text))
         cls = cls.capitalize()
+        if text.startswith(("BBTALES_BEGIN ", "BBTALES_END ")):
+            text, _, stamp = text.partition(" @ ")
+            stamp = {k: float(v) for k, v in re.findall(r"(\w+)=([\d.]+)", stamp)}
         if text.startswith("BBTALES_BEGIN "):
             cur = Test(text[len("BBTALES_BEGIN "):])
+            begun = stamp
             tests.append(cur)
         elif text.startswith("BBTALES_END ") and cur:
             m = re.match(r"BBTALES_END .* (PASS|FAIL|ERROR|SKIP) frames=(\d+)", text)
             cur.status, cur.frames = m[1], int(m[2])
+            for k in ("wall", "cpu"):
+                if k in stamp and k in begun:
+                    setattr(cur, k, round(stamp[k] - begun[k], 3))
+            # The code env is one thread that never waits: its CPU time is its wall time.
+            if cur.wall is None and cur.cpu is not None and launch.env == "code":
+                cur.wall = cur.cpu
             cur = None
         elif text.startswith("BBTALES_ASSERT "):
             sink(("assert", text.split(" | ", 1)[1]))
@@ -812,7 +824,7 @@ def test_rows(launch, tests, known, verbose):
         lines = [indent(f"{kind.upper()} {short(text)}", 3) for kind, text in t.lines
                  if not (status == "SKIP" and kind == "error") and (kind != "skip" or verbose > 1)
                  and (kind in ("probe", "assert", "error", "log") or verbose > 1 and kind in ("skip", "rng") or verbose > 2)]
-        rows.append((files.get(file, Path(file)), name, status, why, lines, t.frames))
+        rows.append((files.get(file, Path(file)), name, status, why, lines, t))
     return rows
 
 
@@ -850,8 +862,9 @@ def report(launch, verbose, strict_boot):
         tm = " ".join(f"{k}={v:.1f}s" for k, v in times.items())
         print(f"\n== {launch.title()}\n   rc={launch.rc} wall={launch.wall:.1f}s {tm}")
         out = [indent(p, 3) for p in problems]
-        for f, name, status, why, lines, frames in rows:
-            out.append(f"   {status:5} {stem(f)}::{name}  ({frames} frames)")
+        for f, name, status, why, lines, t in rows:
+            took = "".join(f", {v:.3f}s {k}" for k, v in (("wall", t.wall), ("cpu", t.cpu)) if v is not None)
+            out.append(f"   {status:5} {stem(f)}::{name}  ({t.frames} frames{took})")
             out += [indent(l, 6) for l in lines]
         print("\n".join(out))
         sys.stdout.flush()

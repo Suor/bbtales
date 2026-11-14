@@ -45,14 +45,18 @@ def main():
     failed = []
     print("== parity: engine against game")
     # The original's vanilla launch (two battles and days, every draw logged) took 200 s on a busy machine.
-    ok, run = bbtales(["--env", "engine,game", "--draws", "--timeout", "900", *extra],
+    # Both from a fresh campaign: the game's default snapshot is not the engine's start (Reforged draws after a battle).
+    ok, run = bbtales(["--env", "engine,game", "--draws", "--timeout", "900", "--no-snapshot", *extra],
                       sorted(f for f in PARITY.glob("*.nut") if f.stem not in ("settings", "start_state")))
     if not ok:
         failed.append("engine,game: a test failed")
     if run:
         envs = launches(run)
         eng, game = by_test(envs.get("engine", [])), by_test(envs.get("game", []))
-        for name in [n for n in eng if n in game and (eng[n]["rng"] or game[n]["rng"])]:
+        names = [n for n in eng if n in game and (eng[n]["rng"] or game[n]["rng"])]
+        if not names:
+            failed.append("engine,game: no test with draws in both")
+        for name in names:
             same, part = rngdiff.compare(name, eng[name], game[name])
             if name in DAYS:
                 if not same and part is not None and part < DAYS[name]:

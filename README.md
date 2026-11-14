@@ -42,6 +42,8 @@ From the repo, or `bbtales` from anywhere if it's on your PATH. `<mods>` is your
 
 The output reads as pytest's: a line per tale file with a mark per test (`.` pass, `F` fail, `E` error, `s` skip),
 then the failures with their asserts, log rows and stacks, then the totals and the run dir.
+`-vv` gives each test its frames, wall and CPU seconds: the process's CPU in the engine envs (ui and jsdom without the
+page's processes), CPU alone in code (one thread, so also its wall), wall alone in the original.
 
 The exit code is 1 when a test fails or errors, a launch crashes or times out, or a script error happens outside
 tests (boot, mod loading, campaign start) that `known_errors.txt` doesn't list. Ctrl-C stops cleanly: launches under
@@ -551,15 +553,17 @@ To see where two runs part:
 
   - Every launch made the same RNG draws (both battles' hashes equal at every speed).
   - At 1 the battles last the virtual clock's ~340 s in frames (~20000 × 1/60 s). At 8 they'd need ~2600 frames but
-    take ~60 s of real time anyway: something on real time (the turn bar's slides on the page's clock, AI thinking)
-    bounds them there, frames spinning meanwhile.
+    took ~60 s of real time anyway: each turn waited ~460 ms for the turn bar's slides, which run on the page's clock,
+    as the runner's turn bar speed-up never loaded in the original (registered through old mod_hooks' call, absent).
+    Loaded through Modern Hooks, with the portrait's resize sped up too, a turn waits ~58 ms and the same launch at 8
+    takes 32 s instead of 64 (`work/battlespeed/`). The ~4 s a battle left on real time: the 800 ms `TimeUnit.Real`
+    event at its end, the result screen and loading screens.
   - Both 4s were slow because their frames were: ~48.6 a second instead of ~250, CPU / wall 0.38 against 0.69 at 1
     and 0.75 at 8. Their frame count is the virtual clock's (~5400 × 4/60 s ≈ 360 s); at ~250 fps they'd have ended
     at the ~60 s real-time bound like 8 (a 4 on 2026-11-13, `work/speed/game/vb4a.txt`: ~300 fps, 64 s). Not the
     speed's doing: the same ~48 fps showed in one of the three `bench/b_battle.nut` game launches at speed 1 (109 s
     against 48.5 and 49.5) and at 8 on 2026-11-13 (`work/speed/game/vb8_js.txt`, `vb8_nojs.txt`, ~48 and ~50 fps).
-    Open: what paces a launch's frames at ~20.6 ms. The logs keep no frame times; vblank is off (`session.sh`), the
-    runner doesn't sleep, and the dGPU wake below came later.
+    The ~20.6 ms frames were the kernel's split-lock mitigation (`docs/ORIGINAL_GAME.md`, Timing).
 - `--parity --speed 8` (same run, phase B, 242 s): all four battles draw-exact between engine and game;
   `vanilla_days` parts from draw 1, where at speed 1 it matched through draw 10.
 - The dGPU woke once during that run: `runtime_status` active 01:44:08–01:44:30, in phase B
