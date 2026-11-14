@@ -801,6 +801,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     t.state = {};
     ::BBTales.Skip = null;
     ::BBTales.Current = {test = _test, t = t, gen = null, wait = null, frames = 0};
+    // MSU makes its dummy player on first use, drawing; the original's UI uses it, the other envs may not.
+    if ("MSU" in getroottable() && "getDummyPlayer" in ::MSU) ::MSU.getDummyPlayer();
     // Each test draws from its own seed, so the ones before it don't shift its rolls.
     ::BBTales.Seed = ::BBTales.hash(_test.name);
     ::BBTales.Reseeds = 1;

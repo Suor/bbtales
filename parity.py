@@ -45,18 +45,18 @@ def main():
     failed = []
     print("== parity: engine against game")
     # The original's vanilla launch (two battles and days, every draw logged) took 200 s on a busy machine.
-    # Both from a fresh campaign: the game's default snapshot is not the engine's start (Reforged draws after a battle).
-    ok, run = bbtales(["--env", "engine,game", "--draws", "--timeout", "900", "--no-snapshot", *extra],
+    # Both from the same kind of start: the game's default snapshot differs from a fresh campaign.
+    ok, run = bbtales(["--env", "engine,game", "--draws", "--timeout", "900", "--snapshot", *extra],
                       sorted(f for f in PARITY.glob("*.nut") if f.stem not in ("settings", "start_state")))
     if not ok:
         failed.append("engine,game: a test failed")
     if run:
         envs = launches(run)
         eng, game = by_test(envs.get("engine", [])), by_test(envs.get("game", []))
-        names = [n for n in eng if n in game and (eng[n]["rng"] or game[n]["rng"])]
-        if not names:
-            failed.append("engine,game: no test with draws in both")
-        for name in names:
+        ran = {n.split("/", 1)[1] for st in json.loads((run / "statuses.json").read_text()).values() for n in st}
+        if set(eng) != ran or set(game) != ran:
+            failed.append(f"engine,game: tests logged {sorted(eng)} and {sorted(game)}, ran {sorted(ran)}")
+        for name in [n for n in sorted(ran & set(eng) & set(game)) if eng[n]["rng"] or game[n]["rng"]]:
             same, part = rngdiff.compare(name, eng[name], game[name])
             if name in DAYS:
                 if not same and part is not None and part < DAYS[name]:
