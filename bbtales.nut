@@ -1,9 +1,9 @@
-// bbtest prelude: test registry, scheduler and helpers. Loaded at the main menu before the
-// test files. The driver calls ::BBTest.tick() once a frame, outside any try, so an error
+// bbtales prelude: test registry, scheduler and helpers. Loaded at the main menu before the
+// test files. The driver calls ::BBTales.tick() once a frame, outside any try, so an error
 // in test code is an uncaught script error with its stack; the driver then calls
-// ::BBTest.tickFailed().
+// ::BBTales.tickFailed().
 
-::BBTest <- {
+::BBTales <- {
     Tests = []
     Setups = []
     Only = null          // run only tests whose full name contains this
@@ -22,6 +22,7 @@
     Seed = 0             // the current test's seed
     Reseeds = 0
     Rand0 = 1            // the state of Math.rand()'s stream, see stableRng()
+    Speed = {combat = 1.0, world = 1.0, js = null}  // --speed, see speedUp()
     Env = "engine"       // code | engine | jsdom | ui: what runs the scenarios, see bbtales.py --env
     Has = {}             // the `needs` this env satisfies, set by the driver
     Skip = null          // why the current test is skipped, set by Unsupported()
@@ -34,22 +35,22 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                   AlwaysHideTrees = true, DontAutoEndTurns = true, AutoPauseAfterCity = false, RestoreEquipment = true})
     ::Settings.getGameplaySettings()[k] = v;
 
-// What this env can't do: `throw ::BBTest.Unsupported("t.days")` ends the test as SKIP, not as a failure.
-::BBTest.Unsupported <- function (_what) {
-    ::BBTest.Skip = _what;
-    return "unsupported in env " + ::BBTest.Env + ": " + _what;
+// What this env can't do: `throw ::BBTales.Unsupported("t.days")` ends the test as SKIP, not as a failure.
+::BBTales.Unsupported <- function (_what) {
+    ::BBTales.Skip = _what;
+    return "unsupported in env " + ::BBTales.Env + ": " + _what;
 }
 
 // The RNG trace (README, "Determinism across envs"): 2-arg Math.rand draws of the current test, counted and
 // hashed (Enduriel's hash, below 2^31 for the original's 32-bit integers), a mark every 2000 draws; with `log` each
-// draw and reseed goes to BBTEST_DRAWS rows with its call site. The engine's scripted player logs `n` too.
+// draw and reseed goes to BBTALES_DRAWS rows with its call site. The engine's scripted player logs `n` too.
 ::__rng <- {n = 0, h = 0, marks = [], log = false, buf = [], pinned = null};
 {
     local rand = ::Math.rand, seed = ::Math.seedRandom;
     ::Math.rand = function (...) {
         if (vargv.len() == 0) return rand();
         local a = vargv[0], b = vargv[1], t = ::__rng;
-        // Draws of these callers (::BBTest.pinBattle) answer without drawing.
+        // Draws of these callers (::BBTales.pinBattle) answer without drawing.
         if (t.pinned != null) {
             local c = ::getstackinfos(2);
             if (c != null && c.func in t.pinned && (t.pinned[c.func] == true || t.pinned[c.func](c.locals))) return a;
@@ -59,17 +60,17 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         t.h = (t.h * 33 + (r.tointeger() % 65521) + (a.tointeger() % 65521) * 3 + (b.tointeger() % 65521) * 5) % 1000003;
         if (t.h < 0) t.h += 1000003;
         if (t.n % 2000 == 0) t.marks.push(t.n + ":" + t.h);
-        if (t.log && ::BBTest.Current != null) ::BBTest.logDraw(a + "," + b + "=" + r);
+        if (t.log && ::BBTales.Current != null) ::BBTales.logDraw(a + "," + b + "=" + r);
         return r;
     };
     ::Math.seedRandom = function (_s) {
-        if (::__rng.log && ::BBTest.Current != null) ::BBTest.logDraw("seed " + _s);
+        if (::__rng.log && ::BBTales.Current != null) ::BBTales.logDraw("seed " + _s);
         return seed(_s);
     };
 }
 
 // A draw with its call site (3 frames up from Math.rand), rows of 20.
-::BBTest.logDraw <- function (_what) {
+::BBTales.logDraw <- function (_what) {
     local t = ::__rng, site = "";
     for (local l = 3; l < 7; l++) {
         local i = ::getstackinfos(l);
@@ -82,62 +83,88 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     if (c != null && c.func == "pickBehavior" && "this" in c.locals) {
         local agent = c.locals["this"], scores = [];
         foreach (b in agent.m.SortedBehaviors) scores.push(b.getID() + "=" + b.getScore());
-        site += " " + agent.m.Actor.getName() + " [" + ::BBTest.join(scores, ",") + "]";
+        site += " " + agent.m.Actor.getName() + " [" + ::BBTales.join(scores, ",") + "]";
     }
     t.buf.push(t.n + " " + _what + " " + site);
-    if (t.buf.len() >= 20) ::BBTest.flushDraws();
+    if (t.buf.len() >= 20) ::BBTales.flushDraws();
 }
 
-::BBTest.flushDraws <- function () {
+::BBTales.flushDraws <- function () {
     local t = ::__rng;
     if (t.buf.len() == 0) return;
-    ::logInfo("BBTEST_DRAWS " + ::BBTest.join(t.buf, " ; "));
+    ::logInfo("BBTALES_DRAWS " + ::BBTales.join(t.buf, " ; "));
     t.buf = [];
 }
 
-// The trace's state as a wait ends: a BBTEST_RNG row.
-::BBTest.rngRow <- function (_what, _from) {
+// The trace's state as a wait ends: a BBTALES_RNG row.
+::BBTales.rngRow <- function (_what, _from) {
     local t = ::__rng;
-    ::BBTest.flushDraws();
+    ::BBTales.flushDraws();
     local marks = [];
     foreach (m in t.marks) if (m.slice(0, m.find(":")).tointeger() > _from) marks.push(m);
-    ::logInfo("BBTEST_RNG " + ::BBTest.Current.t.name + " | " + _what + ": draws " + _from + ".." + t.n + " hash " + t.h
-        + " marks " + ::BBTest.join(marks, " "));
+    ::logInfo("BBTALES_RNG " + ::BBTales.Current.t.name + " | " + _what + ": draws " + _from + ".." + t.n + " hash " + t.h
+        + " marks " + ::BBTales.join(marks, " "));
 }
 
 // --- Registration (called at the top level of a test file) ---
 
 // _opts.needs: what the test needs beyond the API (e.g. ["worldgen"]), skipped where the env lacks it.
-::BBTest.test <- function (_name, _fn, _opts = null) {
-    local name = ::BBTest.File + "::" + _name;
-    if (::BBTest.Only != null && name.find(::BBTest.Only) == null) return;
-    ::BBTest.Tests.push({name = name, fn = _fn, needs = _opts != null && "needs" in _opts ? _opts.needs : []});
+::BBTales.test <- function (_name, _fn, _opts = null) {
+    local name = ::BBTales.File + "::" + _name;
+    if (::BBTales.Only != null && name.find(::BBTales.Only) == null) return;
+    ::BBTales.Tests.push({name = name, fn = _fn, needs = _opts != null && "needs" in _opts ? _opts.needs : []});
 }
 
-// Runs at the main menu before New Campaign: set MSU settings, Const tweaks, ::BBTest.Campaign.
-::BBTest.beforeCampaign <- function (_fn) {
-    ::BBTest.Setups.push(_fn);
+// Runs at the main menu before New Campaign: set MSU settings, Const tweaks, ::BBTales.Campaign.
+::BBTales.beforeCampaign <- function (_fn) {
+    ::BBTales.Setups.push(_fn);
+}
+
+// A mod's smoke tests, "<_prefix>: <_mod> is loaded" and "<_prefix>: battle, days, save/load" (bbtales.py finds
+// their names in the call).
+::BBTales.smokeTests <- function (_mod, _prefix = "smoke") {
+    ::BBTales.test(_prefix + ": " + _mod + " is loaded", @(t) t.eq(::BBT.hasMod(_mod), true, _mod + " registered"));
+    ::BBTales.test(_prefix + ": battle, days, save/load", ::BBTales.smokeLoop());
+}
+
+// The core loop of a smoke test: an AI battle won with nobody lost, 2 days, a save loaded.
+::BBTales.smokeLoop <- function (_spawn = "BanditRaiders") {
+    return function (t) {
+        ::BBT.toughen();
+        local n = t.roster().len();
+        local restore = ::BBT.tolerateRfAI();
+        yield t.battle({spawn = _spawn, resources = 60});
+        restore();
+        t.probe("result", t.result);
+        t.eq(t.result.survivors.enemies, 0, "won");
+        t.eq(t.roster().len(), n, "nobody died");
+        yield t.days(2);
+        local saved = t.roster().len();  // the days may bring a recruit (Legends)
+        t.save("smoke");
+        yield t.load("smoke");
+        t.eq(t.roster().len(), saved, "roster after load");
+    };
 }
 
 // --- Value printing and comparison ---
 
-::BBTest.repr <- function (_v, _depth = 0) {
+::BBTales.repr <- function (_v, _depth = 0) {
     switch (typeof _v) {
         case "string": return "\"" + _v + "\"";
         case "null": return "null";
         case "array":
             if (_depth > 4) return "[...]";
             local parts = [];
-            foreach (x in _v) parts.push(::BBTest.repr(x, _depth + 1));
-            return "[" + ::BBTest.join(parts, ", ") + "]";
+            foreach (x in _v) parts.push(::BBTales.repr(x, _depth + 1));
+            return "[" + ::BBTales.join(parts, ", ") + "]";
         case "table":
             if (_depth > 4) return "{...}";
             local keys = [];
             foreach (k, _ in _v) keys.push(k);
             keys.sort(@(a, b) a.tostring() <=> b.tostring());
             local parts = [];
-            foreach (k in keys) parts.push(k + " = " + ::BBTest.repr(_v[k], _depth + 1));
-            return "{" + ::BBTest.join(parts, ", ") + "}";
+            foreach (k in keys) parts.push(k + " = " + ::BBTales.repr(_v[k], _depth + 1));
+            return "{" + ::BBTales.join(parts, ", ") + "}";
         case "instance":
             try { if (_v.isNull()) return "instance:null"; } catch (e) {}
             try { if ("ClassName" in _v) return "instance:" + _v.ClassName; } catch (e) {}
@@ -146,28 +173,28 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     }
 }
 
-::BBTest.join <- function (_arr, _sep) {
+::BBTales.join <- function (_arr, _sep) {
     local s = "";
     foreach (i, x in _arr) s += (i > 0 ? _sep : "") + x;
     return s;
 }
 
-::BBTest.equal <- function (_a, _b) {
+::BBTales.equal <- function (_a, _b) {
     local ta = typeof _a, tb = typeof _b;
     if (ta == "array" && tb == "array") {
         if (_a.len() != _b.len()) return false;
-        foreach (i, x in _a) if (!::BBTest.equal(x, _b[i])) return false;
+        foreach (i, x in _a) if (!::BBTales.equal(x, _b[i])) return false;
         return true;
     }
     if (ta == "table" && tb == "table") {
         if (_a.len() != _b.len()) return false;
-        foreach (k, x in _a) if (!(k in _b) || !::BBTest.equal(x, _b[k])) return false;
+        foreach (k, x in _a) if (!(k in _b) || !::BBTales.equal(x, _b[k])) return false;
         return true;
     }
     return _a == _b;
 }
 
-::BBTest.hash <- function (_s) {
+::BBTales.hash <- function (_s) {
     local h = 5381;
     foreach (c in _s) h = (h * 33 + c) & 0x7fffffff;
     return h;
@@ -175,16 +202,16 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
 // --- The test context ---
 
-::BBTest.Context <- {
+::BBTales.Context <- {
     name = null
     fails = 0
     result = null      // what the last wait produced: the battle's outcome
-    env = null         // ::BBTest.Env
+    env = null         // ::BBTales.Env
     state = null       // a table of the test's own, for its callbacks (README, pitfalls)
 
     // End the test as SKIP: what it needs this env can't do.
     function skip(_what) {
-        throw ::BBTest.Unsupported(_what);
+        throw ::BBTales.Unsupported(_what);
     }
 
     function where(_level = 3) {
@@ -194,28 +221,28 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
     function fail(_msg) {
         this.fails++;
-        ::logInfo("BBTEST_ASSERT " + this.name + " | " + _msg + " | " + this.where());
+        ::logInfo("BBTALES_ASSERT " + this.name + " | " + _msg + " | " + this.where());
     }
 
     function ok(_cond, _msg = "expected true") {
         if (_cond) return true;
         this.fails++;
-        ::logInfo("BBTEST_ASSERT " + this.name + " | " + _msg + " | " + this.where());
+        ::logInfo("BBTALES_ASSERT " + this.name + " | " + _msg + " | " + this.where());
         return false;
     }
 
     function eq(_actual, _expected, _msg = null) {
-        if (::BBTest.equal(_actual, _expected)) return true;
+        if (::BBTales.equal(_actual, _expected)) return true;
         this.fails++;
-        ::logInfo("BBTEST_ASSERT " + this.name + " | " + (_msg == null ? "" : _msg + ": ")
-            + "expected " + ::BBTest.repr(_expected) + ", got " + ::BBTest.repr(_actual) + " | " + this.where());
+        ::logInfo("BBTALES_ASSERT " + this.name + " | " + (_msg == null ? "" : _msg + ": ")
+            + "expected " + ::BBTales.repr(_expected) + ", got " + ::BBTales.repr(_actual) + " | " + this.where());
         return false;
     }
 
     function near(_actual, _expected, _eps = 0.001, _msg = null) {
         if (::fabs(_actual - _expected) <= _eps) return true;
         this.fails++;
-        ::logInfo("BBTEST_ASSERT " + this.name + " | " + (_msg == null ? "" : _msg + ": ")
+        ::logInfo("BBTALES_ASSERT " + this.name + " | " + (_msg == null ? "" : _msg + ": ")
             + "expected " + _expected + " +- " + _eps + ", got " + _actual + " | " + this.where());
         return false;
     }
@@ -225,20 +252,20 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         try { _fn(); } catch (e) {
             if (_match == null || (typeof e == "string" && e.find(_match) != null)) return true;
             this.fails++;
-            ::logInfo("BBTEST_ASSERT " + this.name + " | threw " + ::BBTest.repr(e) + ", wanted " + _match + " | " + this.where());
+            ::logInfo("BBTALES_ASSERT " + this.name + " | threw " + ::BBTales.repr(e) + ", wanted " + _match + " | " + this.where());
             return false;
         }
         this.fails++;
-        ::logInfo("BBTEST_ASSERT " + this.name + " | did not throw | " + this.where());
+        ::logInfo("BBTALES_ASSERT " + this.name + " | did not throw | " + this.where());
         return false;
     }
 
     function probe(_key, _value) {
-        ::logInfo("BBTEST_PROBE " + this.name + " | " + _key + " = " + ::BBTest.repr(_value));
+        ::logInfo("BBTALES_PROBE " + this.name + " | " + _key + " = " + ::BBTales.repr(_value));
     }
 
     function log(_msg) {
-        ::logInfo("BBTEST_LOG " + this.name + " | " + _msg);
+        ::logInfo("BBTALES_LOG " + this.name + " | " + _msg);
     }
 
     // --- Waits: `yield t.frames(10);` inside a test makes it a generator ---
@@ -249,7 +276,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
     // _cond may take the test's `t`.
     function until(_cond, _maxFrames = 600, _desc = "a condition") {
-        return {desc = _desc, max = _maxFrames, check = @(w) ::BBTest.callWith(_cond, [::BBTest.ctx()])};
+        return {desc = _desc, max = _maxFrames, check = @(w) ::BBTales.callWith(_cond, [::BBTales.ctx()])};
     }
 
     // Run the world map for _n days (fractions fine). Quiet by default: the company can't be
@@ -257,6 +284,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     function days(_n, _opts = null) {
         local opts = {quiet = true, speed = 4.0};
         if (_opts != null) foreach (k, v in _opts) opts[k] <- v;
+        opts.speed *= ::BBTales.Speed.world;
         local player = ::World.State.getPlayer();
         local wasAttackable = player.isAttackable();
         if (opts.quiet) player.setAttackable(false);
@@ -269,7 +297,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             desc = _n + " days", max = (_n * ::World.getTime().SecondsPerDay * 120 / opts.speed).tointeger() + 600,
             check = function (w) {
                 local ws = ::World.State;
-                if (ws.isPaused() && !ws.getEventScreen().isVisible() && !::BBTest.inBattle()) {
+                if (ws.isPaused() && !ws.getEventScreen().isVisible() && !::BBTales.inBattle()) {
                     ws.setAutoPause(false);
                     ws.setPause(false);
                 }
@@ -289,7 +317,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             }
             done = function () {
                 ::World.State.setPause(true);
-                ::BBTest.rngRow(_n + " days", from);
+                ::BBTales.rngRow(_n + " days", from);
                 if (opts.quiet) ::World.State.getPlayer().setAttackable(wasAttackable);
             }
         };
@@ -313,14 +341,14 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         local opts = {spawn = "BanditRaiders", resources = 100, entities = null, faction = "Bandits",
             terrain = "tactical.plains", fight = true, retreat = false, enemyRetreat = "end", player = null, setup = null, maxFrames = 36000};
         if (_opts != null) foreach (k, v in _opts) opts[k] <- v;
-        local from = ::__rng.n, unpin = ::BBTest.StableRng ? ::BBTest.pinBattle() : null;
+        local from = ::__rng.n, unpin = ::BBTales.StableRng ? ::BBTales.pinBattle() : null;
         local st = ::World.State;
         st.m.IsAutosaving = false;
         local p = st.getLocalCombatProperties(st.getPlayer().getPos(), true);
         p.Entities = [];
         p.Parties = [];
         p.TerrainTemplate = opts.terrain;
-        p.CombatID = "BBTest";
+        p.CombatID = "BBTales";
         local faction = ::World.FactionManager.getFactionOfType(::Const.FactionType[opts.faction]).getID();
         if (opts.entities != null) {
             foreach (e in opts.entities) {
@@ -335,7 +363,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         ::__autoplayEngage = true;
         ::__autoplayFight = opts.fight && opts.player == null;
         ::__autoplayDieAsPlayers = true;
-        ::__autoplayPlayer = opts.player == null ? null : @() ::BBTest.callWith(opts.player, [::BBTest.ctx()]);
+        ::__autoplayPlayer = opts.player == null ? null : @() ::BBTales.callWith(opts.player, [::BBTales.ctx()]);
         // Not Math.rand(): its stream moves with the UI's setDirty calls.
         if (unpin != null && st.m.CombatSeed == 0) st.m.CombatSeed = ::Math.rand(1, 32767);
         st.startScriptedCombat(p, true, true, true);
@@ -343,19 +371,19 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         return {
             desc = "the battle to end", max = opts.maxFrames,
             check = function (w) {
-                if (unpin != null && ::BBTest.inBattle()) ::BBTest.pinBar();
-                if (!opts.retreat && ::BBTest.inBattle()) ::BBTest.noRetreat();
-                if (::BBTest.inBattle()) ::BBTest.answerEnemyRetreat(opts.enemyRetreat == "end");
-                if (::BBTest.inBattle() && ::Tactical.State.isBattleEnded() && !("survivors" in w))
-                    w.survivors <- ::BBTest.survivors();
+                if (unpin != null && ::BBTales.inBattle()) ::BBTales.pinBar();
+                if (!opts.retreat && ::BBTales.inBattle()) ::BBTales.noRetreat();
+                if (::BBTales.inBattle()) ::BBTales.answerEnemyRetreat(opts.enemyRetreat == "end");
+                if (::BBTales.inBattle() && ::Tactical.State.isBattleEnded() && !("survivors" in w))
+                    w.survivors <- ::BBTales.survivors();
                 if (!("__lastCombatResult" in ::getroottable())) return false;
                 // Not RootState.get("TacticalFromWorldState"): the original logs an error for a state that is gone.
-                if (::BBTest.inBattle()) return false;
+                if (::BBTales.inBattle()) return false;
                 return ::World.State.isVisible() && !::LoadingScreen.isVisible();
             }
             status = function () {
-                if (!::BBTest.inBattle()) return "not in battle";
-                return "round " + ::Time.getRound() + ", alive " + ::BBTest.repr(::BBTest.survivors())
+                if (!::BBTales.inBattle()) return "not in battle";
+                return "round " + ::Time.getRound() + ", alive " + ::BBTales.repr(::BBTales.survivors())
                     + ", ended " + ::Tactical.State.isBattleEnded();
             }
             done = function () {
@@ -363,7 +391,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                 ::__autoplayFight = false;
                 ::__autoplayPlayer = null;
                 if (unpin != null) unpin();
-                ::BBTest.rngRow("battle", from);
+                ::BBTales.rngRow("battle", from);
                 ctx.result = {result = "__lastCombatResult" in ::getroottable() ? ::__lastCombatResult : null, frames = this.frames,
                     survivors = "survivors" in this ? this.survivors : null};
             }
@@ -376,25 +404,23 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     }
 
     // Load a save made by t.save(): back on the world map, paused, when it yields. Root-table
-    // globals survive, as in the game. Waits 260 frames first: the world ignores a load
-    // within 4 s of the last one.
+    // globals survive, as in the game.
     function load(_name) {
         local st = {loading = false, at = 0};
         return {
             desc = "loading " + _name, max = 6600,
             check = function (w) {
                 if (!st.loading) {
-                    if (w.frames < 260) return false;
-                    ::World.State.campaign_menu_module_onLoadPressed(_name);
+                    if (!::BBTales.startLoad(_name, w.frames)) return false;
                     st.loading = true;
                     st.at = w.frames;
                     return false;
                 }
-                return w.frames - st.at >= 10 && ::BBTest.inWorld() && !::LoadingScreen.isVisible()
+                return w.frames - st.at >= 10 && ::BBTales.inWorld() && !::LoadingScreen.isVisible()
                     && ::World.State.m.CampaignToLoadFileName == null;
             }
             done = function () {
-                if (::BBTest.inWorld()) ::World.State.setPause(true);
+                if (::BBTales.inWorld()) ::World.State.setPause(true);
             }
         };
     }
@@ -404,8 +430,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     // The value of the JS expression _code in the page (objects and arrays as tables and
     // arrays); a JS exception raises. Calls the page makes into the scripts run inline.
     function js(_code) {
-        if (!("BBTest_js" in ::getroottable())) throw ::BBTest.Unsupported("t.js: no UI page (--env ui or jsdom)");
-        return ::BBTest_js(_code).v;
+        if (!("BBTales_js" in ::getroottable())) throw ::BBTales.Unsupported("t.js: no UI page (--env ui or jsdom)");
+        return ::BBTales_js(_code).v;
     }
 
     // A wait: until the JS expression _code is truthy in the page.
@@ -415,9 +441,9 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
     // A PNG of the page as last painted, <run dir>/logs/<_name>.png; its path. null in jsdom (nothing is drawn).
     function shot(_name) {
-        if ("BBTest_shot" in ::getroottable()) return ::BBTest_shot(_name);
-        if ("BBTest_js" in ::getroottable()) return null;
-        throw ::BBTest.Unsupported("t.shot: no UI page (--env ui or jsdom)");
+        if ("BBTales_shot" in ::getroottable()) return ::BBTales_shot(_name);
+        if ("BBTales_js" in ::getroottable()) return null;
+        throw ::BBTales.Unsupported("t.shot: no UI page (--env ui or jsdom)");
     }
 
     // A wait: quits the campaign to the main menu and starts a new one through it, as a launch starts its
@@ -425,7 +451,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     function newCampaign(_opts = null) {
         local opts = {origin = "scenario.early_access", seed = "bbtest-new"};
         if (_opts != null) foreach (k, v in _opts) opts[k] <- v;
-        if (::BBTest.Env == "code") {
+        if (::BBTales.Env == "code") {
             // codetest starts it at once, and drops the saves on the way
             local saves = clone ::__CT.saves;
             ::CT.startCampaign(opts.origin, opts.seed);
@@ -441,17 +467,17 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                 switch (st.phase) {
                     case "quit":
                         local mm = ::RootState.get("MainMenuState").m.MainMenuScreen;
-                        if (::BBTest.inWorld() || ::LoadingScreen.isVisible() || !mm.isVisible() || mm.isAnimating()) return false;
-                        ::BBTest.newCampaign();
+                        if (::BBTales.inWorld() || ::LoadingScreen.isVisible() || !mm.isVisible() || mm.isAnimating()) return false;
+                        ::BBTales.newCampaign();
                         st.phase = "new";
                         return false;
                     case "new":
-                        ::BBTest.startCampaign(opts.seed, opts.origin);
+                        ::BBTales.startCampaign(opts.seed, opts.origin);
                         st.phase = "starting";
                         return false;
                     case "starting":
                         if (("MSU" in ::getroottable()) && ::MSU.SettingsScreen.isVisible()) ::MSU.SettingsScreen.onSaveButtonPressed({});
-                        if (!::BBTest.inWorld() || ::LoadingScreen.isVisible()) return false;
+                        if (!::BBTales.inWorld() || ::LoadingScreen.isVisible()) return false;
                         st.phase = "intro";
                         st.at = w.frames;
                         return false;
@@ -462,15 +488,15 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             }
             status = @() "phase " + st.phase
             done = function () {
-                if (::BBTest.inWorld()) ::World.State.setPause(true);
+                if (::BBTales.inWorld()) ::World.State.setPause(true);
             }
         };
     }
 
     // Hovers the page's first element matching the jQuery selector _sel, as the mouse does (its tooltip
     // shows after the delay); t.unhover(_sel) leaves it.
-    function hover(_sel) { this.js("$(" + ::BBTest.jsString(_sel) + ").first().trigger('mouseenter')"); }
-    function unhover(_sel) { this.js("$(" + ::BBTest.jsString(_sel) + ").first().trigger('mouseleave')"); }
+    function hover(_sel) { this.js("$(" + ::BBTales.jsString(_sel) + ").first().trigger('mouseenter')"); }
+    function unhover(_sel) { this.js("$(" + ::BBTales.jsString(_sel) + ").first().trigger('mouseleave')"); }
 
     // --- World shortcuts ---
 
@@ -478,7 +504,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 }
 
 // Units alive on the battlefield: the player's faction and every hostile one.
-::BBTest.survivors <- function () {
+::BBTales.survivors <- function () {
     local out = {player = 0, enemies = 0};
     foreach (faction, units in ::Tactical.Entities.getAllInstances()) {
         foreach (u in units) {
@@ -491,7 +517,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 }
 
 // The brothers the autoplay handed to the AI never pick the Retreat behaviour.
-::BBTest.noRetreat <- function () {
+::BBTales.noRetreat <- function () {
     foreach (bro in ::Tactical.Entities.getInstancesOfFaction(::Const.Faction.Player)) {
         if (!("__autoplayHanded" in bro.m)) continue;
         bro.getAIAgent().getProperties().BehaviorMult[::Const.AI.Behavior.ID.Retreat] = 0.0;
@@ -499,118 +525,144 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 }
 
 // Vanilla's "The Enemy Retreats" dialog, which holds the battle until answered.
-::BBTest.answerEnemyRetreat <- function (_end) {
+::BBTales.answerEnemyRetreat <- function (_end) {
     local st = ::Tactical.State, dialog = st.m.TacticalDialogScreen;
     if (!st.m.IsEnemyRetreatDialogShown || !dialog.isVisible() || dialog.isAnimating()) return;
     if (_end) st.tactical_retreat_screen_onYesPressed();
     else st.tactical_retreat_screen_onNoPressed();
 }
 
-::BBTest.inBattle <- function () {
+::BBTales.inBattle <- function () {
     return ("State" in ::Tactical) && ::Tactical.State != null;
 }
 
 // --- Driver hooks ---
 
-::BBTest.runBeforeCampaign <- function () {
-    foreach (fn in ::BBTest.Setups) fn();
+::BBTales.runBeforeCampaign <- function () {
+    foreach (fn in ::BBTales.Setups) fn();
 }
 
-::BBTest.newCampaign <- function () {
+::BBTales.newCampaign <- function () {
     ::RootState.get("MainMenuState").m.MainMenuScreen.getMainMenuModule().onNewCampaignButtonPressed();
 }
 
-::BBTest.startCampaign <- function (_seed, _origin) {
-    local s = {companyName = "BBTest Company", banner = "banner_04", combatDifficulty = 1,
+::BBTales.startCampaign <- function (_seed, _origin) {
+    local s = {companyName = "BBTales Company", banner = "banner_04", combatDifficulty = 1,
         economicDifficulty = 1, budgetDifficulty = 1, ironman = false, explorationDifficulty = false,
         lateGameCrisis = ::Const.World.GreaterEvilType.Random, permanentDestruction = false,
         seed = _seed, origin = _origin};
-    foreach (k, v in ::BBTest.Campaign) s[k] <- v;
+    foreach (k, v in ::BBTales.Campaign) s[k] <- v;
     ::RootState.get("MainMenuState").m.MainMenuScreen.getNewCampaignMenuModule().onStartButtonPressed(s);
 }
 
 // A save doesn't keep these, and they decide whether and which faction updates (drawing from the RNG) while
 // paused: a new campaign runs them until the first unpause, a loaded one doesn't.
-::BBTest.unsaved <- function () {
+::BBTales.unsaved <- function () {
     return {updatesWhilePaused = ::World.State.m.IsRunningUpdatesWhilePaused,
         nextFaction = ::World.FactionManager.m.NextFactionToUpdate};
 }
 
-::BBTest.onCampaignStarted <- function () {
+::BBTales.onCampaignStarted <- function () {
     ::World.State.setPause(true);
-    local u = ::BBTest.Unsaved;
-    if (u == null) ::logInfo("BBTEST_UNSAVED " + ::BBTest.repr(::BBTest.unsaved()));
+    local u = ::BBTales.Unsaved;
+    if (u == null) ::logInfo("BBTALES_UNSAVED " + ::BBTales.repr(::BBTales.unsaved()));
     else {
         ::World.State.m.IsRunningUpdatesWhilePaused = u.updatesWhilePaused;
         ::World.FactionManager.m.NextFactionToUpdate = u.nextFaction;
+        // Loaded from the start save already: the first test's reload would load it again.
+        ::BBTales.Reloaded = 0;
     }
-    if (::BBTest.Fresh) ::World.State.saveCampaign("bbtest_fresh");
+    if (::BBTales.Fresh) ::World.State.saveCampaign("bbtales_fresh");
+}
+
+// Loads _name once the world can take it (or after 260 frames, whatever it's in); true once started.
+// The world ignores a load within 4 s of real time after the last one: that clock is reset first.
+::BBTales.startLoad <- function (_name, _frames) {
+    if (_frames < 260 && (!::BBTales.inWorld() || ::BBTales.inBattle() || ::World.State.isInLoadingScreen())) return false;
+    ::World.State.m.CampaignLoadTime = -100.0;
+    ::World.State.campaign_menu_module_onLoadPressed(_name);
+    return true;
 }
 
 // Fresh mode: load the save made at campaign start. Returns true while it's under way.
-// The world ignores a load within 4 s of real time after the last one, hence the wait.
-::BBTest.reloading <- function () {
-    if (!::BBTest.Fresh || ::BBTest.Reloaded >= ::BBTest.Index) return false;
-    local r = ::BBTest.Reload;
-    if (r == null) r = ::BBTest.Reload = {phase = "wait", frames = 0};
+::BBTales.reloading <- function () {
+    if (!::BBTales.Fresh || ::BBTales.Reloaded >= ::BBTales.Index) return false;
+    local r = ::BBTales.Reload;
+    if (r == null) r = ::BBTales.Reload = {phase = "wait", frames = 0};
     r.frames++;
     if (r.phase == "wait") {
-        if (r.frames < 260) return true;
-        ::World.State.campaign_menu_module_onLoadPressed("bbtest_fresh");
+        if (!::BBTales.startLoad("bbtales_fresh", r.frames)) return true;
         r.phase = "loading";
         r.frames = 0;
         return true;
     }
     // With the UI page the load waits for the loading screen's fade-in first.
-    if (r.frames < 10 || !::BBTest.inWorld() || ::LoadingScreen.isVisible()
+    if (r.frames < 10 || !::BBTales.inWorld() || ::LoadingScreen.isVisible()
         || ::World.State.m.CampaignToLoadFileName != null) {
-        if (r.frames > 6000) throw "bbtest: reloading the fresh campaign took over 6000 frames";
+        if (r.frames > 6000) throw "bbtales: reloading the fresh campaign took over 6000 frames";
         return true;
     }
     ::World.State.setPause(true);
-    ::BBTest.Reload = null;
-    ::BBTest.Reloaded = ::BBTest.Index;
+    ::BBTales.Reload = null;
+    ::BBTales.Reloaded = ::BBTales.Index;
     return false;
 }
 
-::BBTest.start <- function () {
-    ::logInfo("BBTEST_START " + ::BBTest.Tests.len() + " tests");
-    ::BBTest.Started = true;
-    if (::BBTest.StableRng) {
-        ::BBTest.stableRng();
-        ::BBTest.pinMSU();
+::BBTales.start <- function () {
+    ::logInfo("BBTALES_START " + ::BBTales.Tests.len() + " tests");
+    ::BBTales.Started = true;
+    if (::BBTales.StableRng) {
+        ::BBTales.stableRng();
+        ::BBTales.pinMSU();
     }
-    if (::BBTest.Tests.len() == 0) ::BBTest.finish();
+    if (::BBTales.Speed.combat != 1.0) ::BBTales.speedUp(::BBTales.Speed.combat);
+    if (::BBTales.Tests.len() == 0) ::BBTales.finish();
 }
 
-::BBTest.finish <- function () {
-    ::logInfo("BBTEST_FINISH");
-    ::BBTest.Finished = true;
+// Battles at Swifter's combat speed: the virtual clock where tactical_state sets it (1 unpaused, 1.5 fleeing), the
+// AI's turn and evaluation delays and the turn bar's slides. Only tactical_state sets Time's speed; the engine's
+// World.setSpeedMult sets it too, through the root table, and keeps its own.
+::BBTales.speedUp <- function (_k) {
+    foreach (key in ["NewTurnDelayWithFasterMovement", "NewTurnDelay", "NewEvaluationDelay", "CameraAdditionalDelay"])
+        ::Const.AI.Agent[key] = ::Math.round(::Const.AI.Agent[key] / _k);
+    local setV = ::Time.setVirtualSpeed, setW = ::World.setSpeedMult, world = {on = false};
+    ::Time.setVirtualSpeed = @(_v) setV.call(::Time, world.on ? _v : _v * _k);
+    ::World.setSpeedMult = function (_v) {
+        world.on = true;
+        setW.call(::World, _v);
+        world.on = false;
+    };
+    if ("BBTales_js" in ::getroottable()) ::BBTales_js(::BBTales.Speed.js);
+}
+
+::BBTales.finish <- function () {
+    ::logInfo("BBTALES_FINISH");
+    ::BBTales.Finished = true;
 }
 
 // Draws the per-test seed doesn't cover depend on the frames since the launch's start and on every draw before:
 // the game reseeds from the real time when a battle's units are spawned and when it ends, and Math.rand() (a battle's
 // seed among others) is the C runtime's stream, which seedRandom doesn't reset. These make both follow the test's seed.
-::BBTest.stableRng <- function () {
+::BBTales.stableRng <- function () {
     local seed = ::Math.seedRandom;
     ::Math.seedRandom = function (_s) {
-        if (_s == ::Time.getRealTime()) _s = ::BBTest.Seed + ::BBTest.Reseeds++;
+        if (_s == ::Time.getRealTime()) _s = ::BBTales.Seed + ::BBTales.Reseeds++;
         return seed(_s);
     };
     // A stream of its own, as the C runtime's is: UI-driven draws (setDirty's ContentID) don't shift the 2-arg ones.
     // MINSTD by Schrage's method, below 2^31 for the original's 32-bit integers.
     if ("__sqrat_ol_ rand_0" in ::Math) ::Math["__sqrat_ol_ rand_0"] = function () {
-        local x = ::BBTest.Rand0;
+        local x = ::BBTales.Rand0;
         x = 16807 * (x % 127773) - 2836 * (x / 127773);
         if (x <= 0) x += 2147483647;
-        ::BBTest.Rand0 = x;
+        ::BBTales.Rand0 = x;
         return x % 32768;
     };
 }
 
 // What a battle draws on frame timing or the wall clock, pinned (README, "Determinism across envs"); returns the
 // function undoing it. With StableRng, which pins the combat seed and the wall-clock reseeds.
-::BBTest.pinBattle <- function () {
+::BBTales.pinBattle <- function () {
     local s = ::Const.Sound, ai = ::Const.AI, ws = ::World.State, mapGen = ::MapGen.get;
     local old = [s.IdleSoundBaseDelay, s.IdleSoundMinDelay, ai.AllottedTimePerEvaluationRun, ws.m.IsRunningUpdatesWhilePaused];
     // Idle sounds pick a unit on gaps of virtual time between turns.
@@ -626,7 +678,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     ::MapGen.get <- function (_t) {
         if (!seeded.done) {
             seeded.done = true;
-            ::Math.seedRandom(::BBTest.Seed + ::BBTest.Reseeds++);
+            ::Math.seedRandom(::BBTales.Seed + ::BBTales.Reseeds++);
         }
         return mapGen.call(this, _t);
     };
@@ -648,7 +700,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
 // The turn bar learns of the battle's end at once, not on a 50 ms real-time event that lets the frame rate decide
 // whether another round starts (a draw).
-::BBTest.pinBar <- function () {
+::BBTales.pinBar <- function () {
     local screen = ::Tactical.State.m.TacticalScreen;
     if (screen == null) return;
     local bar = screen.m.TurnSequenceBar;
@@ -663,7 +715,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
 // Keys of _t in an order both envs share: the table's own, unless a key is an object (iterated by its address in the
 // original, by its creation serial in the engine): then by content.
-::BBTest.keys <- function (_t) {
+::BBTales.keys <- function (_t) {
     local keys = [], objects = false;
     foreach (k, _ in _t) {
         keys.push(k);
@@ -672,7 +724,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     }
     if (!objects) return keys;
     local tagged = [];
-    foreach (k in keys) tagged.push([::BBTest.canon(k), k]);
+    foreach (k in keys) tagged.push([::BBTales.canon(k), k]);
     tagged.sort(@(a, b) a[0] <=> b[0]);
     keys = [];
     foreach (p in tagged) keys.push(p[1]);
@@ -681,18 +733,18 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
 // What _v is, as a string free of addresses: a game object by its class and ID, a data table by its ID or its plain
 // fields.
-::BBTest.canon <- function (_v, _depth = 0) {
+::BBTales.canon <- function (_v, _depth = 0) {
     local ty = typeof _v;
     if (ty == "string" || ty == "integer" || ty == "float" || ty == "bool") return ty[0].tochar() + _v;
     if (ty == "array") {
         local parts = [];
-        if (_depth < 3) foreach (x in _v) parts.push(::BBTest.canon(x, _depth + 1));
-        return "[" + ::BBTest.join(parts, ",") + "]";
+        if (_depth < 3) foreach (x in _v) parts.push(::BBTales.canon(x, _depth + 1));
+        return "[" + ::BBTales.join(parts, ",") + "]";
     }
     if (ty != "table" && ty != "instance") return ty;
     try {
         if ("ClassName" in _v) return "o" + _v.ClassName + ("getID" in _v ? ":" + _v.getID() : "");
-        if ("ID" in _v) return "t" + ::BBTest.canon(_v.ID, 3) + ("Script" in _v ? _v.Script : "");
+        if ("ID" in _v) return "t" + ::BBTales.canon(_v.ID, 3) + ("Script" in _v ? _v.Script : "");
     } catch (e) {}
     if (ty == "instance") return ty;
     local keys = [];
@@ -703,20 +755,20 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         local x = _v[k], tx = typeof x;
         parts.push(k + "=" + (tx == "string" || tx == "integer" || tx == "float" || tx == "bool" ? x : tx));
     }
-    return "{" + ::BBTest.join(parts, ",") + "}";
+    return "{" + ::BBTales.join(parts, ",") + "}";
 }
 
-// MSU's random picks from tables keyed by objects (WeightedContainer: injuries, troops) as if in ::BBTest.keys order.
+// MSU's random picks from tables keyed by objects (WeightedContainer: injuries, troops) as if in ::BBTales.keys order.
 // Its class can't be changed once instantiated: roll()'s draw is answered with a value that lands on the item the
 // draw picks in that order.
-::BBTest.pinMSU <- function () {
+::BBTales.pinMSU <- function () {
     if (!("MSU" in ::getroottable())) return;
     ::MSU.Table.randKey = function (_table) {
-        local i = ::Math.rand(0, _table.len() - 1), keys = ::BBTest.keys(_table);
+        local i = ::Math.rand(0, _table.len() - 1), keys = ::BBTales.keys(_table);
         return i < keys.len() ? keys[i] : null;
     };
     ::MSU.Table.randValue = function (_table) {
-        local i = ::Math.rand(0, _table.len() - 1), keys = ::BBTest.keys(_table);
+        local i = ::Math.rand(0, _table.len() - 1), keys = ::BBTales.keys(_table);
         return i < keys.len() ? _table[keys[i]] : null;
     };
     local randf = ::MSU.Math.randf;
@@ -725,7 +777,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         if (c == null || c.func != "roll" || !("this" in c.locals) || !(c.locals["this"] instanceof ::MSU.Class.WeightedContainer))
             return r;
         local table = c.locals["this"].Table, ex = "_exclude" in c.locals ? c.locals._exclude : null, pick = null, left = r;
-        foreach (item in ::BBTest.keys(table)) {
+        foreach (item in ::BBTales.keys(table)) {
             local w = table[item];
             if (ex != null && ex.find(item) != null) continue;
             if (left <= w && w != 0.0) { pick = item; break; }
@@ -742,60 +794,60 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     };
 }
 
-::BBTest.begin <- function (_test) {
-    local t = clone ::BBTest.Context;
+::BBTales.begin <- function (_test) {
+    local t = clone ::BBTales.Context;
     t.name = _test.name;
-    t.env = ::BBTest.Env;
+    t.env = ::BBTales.Env;
     t.state = {};
-    ::BBTest.Skip = null;
-    ::BBTest.Current = {test = _test, t = t, gen = null, wait = null, frames = 0};
+    ::BBTales.Skip = null;
+    ::BBTales.Current = {test = _test, t = t, gen = null, wait = null, frames = 0};
     // Each test draws from its own seed, so the ones before it don't shift its rolls.
-    ::BBTest.Seed = ::BBTest.hash(_test.name);
-    ::BBTest.Reseeds = 1;
-    ::BBTest.Rand0 = ::BBTest.Seed % 2147483646 + 1;
+    ::BBTales.Seed = ::BBTales.hash(_test.name);
+    ::BBTales.Reseeds = 1;
+    ::BBTales.Rand0 = ::BBTales.Seed % 2147483646 + 1;
     ::__rng.n = 0; ::__rng.h = 0; ::__rng.marks = []; ::__rng.buf = [];
-    ::Math.seedRandom(::BBTest.Seed);
+    ::Math.seedRandom(::BBTales.Seed);
     // A new campaign's factions update one a frame while paused, and the frames since its start are the env's own (the
     // original shows the origin's intro after a second of real time): which one is next, from the first.
-    if (::BBTest.StableRng && ::BBTest.inWorld()) ::World.FactionManager.m.NextFactionToUpdate = 2;
-    if (::BBTest.inWorld() && !::BBTest.inBattle()) ::World.State.setPause(true);
-    ::logInfo("BBTEST_BEGIN " + _test.name);
+    if (::BBTales.StableRng && ::BBTales.inWorld()) ::World.FactionManager.m.NextFactionToUpdate = 2;
+    if (::BBTales.inWorld() && !::BBTales.inBattle()) ::World.State.setPause(true);
+    ::logInfo("BBTALES_BEGIN " + _test.name);
     foreach (n in _test.needs) {
-        if (n in ::BBTest.Has) continue;
-        ::BBTest.Skip = "needs " + n;
+        if (n in ::BBTales.Has) continue;
+        ::BBTales.Skip = "needs " + n;
         return;
     }
     local r = _test.fn(t);
-    if (typeof r == "generator") ::BBTest.Current.gen = r;
+    if (typeof r == "generator") ::BBTales.Current.gen = r;
 }
 
-::BBTest.inWorld <- function () {
+::BBTales.inWorld <- function () {
     return ("State" in ::World) && ::World.State != null && ::World.State.getPlayer() != null;
 }
 
-::BBTest.end <- function (_error = null) {
-    local c = ::BBTest.Current;
-    ::BBTest.Current = null;
-    ::BBTest.flushDraws();
+::BBTales.end <- function (_error = null) {
+    local c = ::BBTales.Current;
+    ::BBTales.Current = null;
+    ::BBTales.flushDraws();
     ::__autoplayEngage = false;
     ::__autoplayFight = false;
     ::__autoplayPlayer = null;
     // A failed assert before the unsupported part is still a failure.
-    local skip = ::BBTest.Skip;
+    local skip = ::BBTales.Skip;
     local status = skip != null ? (c.t.fails > 0 ? "FAIL" : "SKIP") : _error != null ? "ERROR" : c.t.fails > 0 ? "FAIL" : "PASS";
-    if (skip != null) ::logInfo("BBTEST_SKIP " + c.t.name + " | " + skip);
-    else if (_error != null) ::logInfo("BBTEST_ASSERT " + c.t.name + " | " + _error + " | -");
-    ::logInfo("BBTEST_END " + c.t.name + " " + status + " frames=" + c.frames);
+    if (skip != null) ::logInfo("BBTALES_SKIP " + c.t.name + " | " + skip);
+    else if (_error != null) ::logInfo("BBTALES_ASSERT " + c.t.name + " | " + _error + " | -");
+    ::logInfo("BBTALES_END " + c.t.name + " " + status + " frames=" + c.frames);
 }
 
 // One step of the current test per frame. Not wrapped in try: see the top.
-::BBTest.tick <- function () {
-    if (!::BBTest.Started || ::BBTest.Finished) return;
-    local c = ::BBTest.Current;
+::BBTales.tick <- function () {
+    if (!::BBTales.Started || ::BBTales.Finished) return;
+    local c = ::BBTales.Current;
     if (c == null) {
-        if (::BBTest.Index >= ::BBTest.Tests.len()) return ::BBTest.finish();
-        if (::BBTest.reloading()) return;
-        return ::BBTest.begin(::BBTest.Tests[::BBTest.Index++]);
+        if (::BBTales.Index >= ::BBTales.Tests.len()) return ::BBTales.finish();
+        if (::BBTales.reloading()) return;
+        return ::BBTales.begin(::BBTales.Tests[::BBTales.Index++]);
     }
     c.frames++;
     if (c.wait != null) {
@@ -807,12 +859,12 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                 local why = "status" in w ? " (" + w.status() + ")" : "";
                 if ("done" in w) w.done();
                 // With the UI page: what it showed then.
-                if ("BBTest_shot" in ::getroottable()) {
-                    why += ", page: " + ::BBTest_shot("timeout_" + ::BBTest.Index) + ", shown: " + ::BBTest.repr(::BBTest_js(
+                if ("BBTales_shot" in ::getroottable()) {
+                    why += ", page: " + ::BBTales_shot("timeout_" + ::BBTales.Index) + ", shown: " + ::BBTales.repr(::BBTales_js(
                         "Array.prototype.filter.call(document.querySelectorAll('body > div > div'), function (e) { return e.offsetParent !== null; })"
                         + ".map(function (e) { return e.className.split(' ')[0]; })").v);
                 }
-                ::BBTest.end("timed out after " + w.frames + " frames waiting for " + w.desc
+                ::BBTales.end("timed out after " + w.frames + " frames waiting for " + w.desc
                     + why);
             }
             return;
@@ -820,47 +872,47 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         c.wait = null;
         if ("done" in w) w.done();
     }
-    if (c.gen == null || c.gen.getstatus() == "dead") return ::BBTest.end();
+    if (c.gen == null || c.gen.getstatus() == "dead") return ::BBTales.end();
     local w = resume c.gen;
-    if (c.gen.getstatus() == "dead") return ::BBTest.end();
-    if (typeof w != "table" || !("check" in w)) return ::BBTest.end("yielded " + ::BBTest.repr(w) + ", not a wait (t.frames/until/days/battle)");
+    if (c.gen.getstatus() == "dead") return ::BBTales.end();
+    if (typeof w != "table" || !("check" in w)) return ::BBTales.end("yielded " + ::BBTales.repr(w) + ", not a wait (t.frames/until/days/battle)");
     w.frames <- 0;
     c.wait = w;
 }
 
 // The current test raised an uncaught error (logged above it with its stack).
-::BBTest.tickFailed <- function (_msg) {
-    if (::BBTest.Current == null) {
-        ::logInfo("BBTEST_INTERNAL " + _msg);
-        ::BBTest.finish();
+::BBTales.tickFailed <- function (_msg) {
+    if (::BBTales.Current == null) {
+        ::logInfo("BBTALES_INTERNAL " + _msg);
+        ::BBTales.finish();
         return;
     }
-    ::BBTest.end("uncaught error: " + _msg);
+    ::BBTales.end("uncaught error: " + _msg);
 }
 
 // The engine's scripted player (harness AUTOPLAY): plays battles as set up by t.battle() and
-// answers world events with their first button unless ::BBTest.Autoplay is false.
+// answers world events with their first button unless ::BBTales.Autoplay is false.
 {
     local autoplay = ::__autoplay;
     ::__autoplay = function () {
-        if (::BBTest.Autoplay || ::BBTest.inBattle()) autoplay();
+        if (::BBTales.Autoplay || ::BBTales.inBattle()) autoplay();
     };
 }
 
 // _s as a JS string literal.
-::BBTest.jsString <- function (_s) {
+::BBTales.jsString <- function (_s) {
     local out = "\"";
     foreach (c in _s) out += c == '"' ? "\\\"" : c == '\\' ? "\\\\" : c.tochar();
     return out + "\"";
 }
 
 // The current test's context: for callbacks, which mustn't capture the test's locals (README, pitfalls).
-::BBTest.ctx <- function () {
-    return ::BBTest.Current == null ? null : ::BBTest.Current.t;
+::BBTales.ctx <- function () {
+    return ::BBTales.Current == null ? null : ::BBTales.Current.t;
 }
 
 // Calls _fn with as many of _args as it declares (a callback may take the test's `t` or not).
-::BBTest.callWith <- function (_fn, _args) {
+::BBTales.callWith <- function (_fn, _args) {
     local infos = _fn.getinfos();
     local n = "parameters" in infos ? infos.parameters.len() - 1 : 0;
     // Squirrel 3.0's extend() returns null, not the array.
@@ -906,10 +958,24 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     return bro;
 }
 
+// ::BBT.hire, toughened: a bro to fight in a test's battle.
+::BBT.hireTough <- function (_background = "farmhand_background", _place = null, _name = null, _repair = false) {
+    local bro = ::BBT.hire(_background, _place, _name);
+    ::BBT.toughen([bro], _repair);
+    return bro;
+}
+
+// How many of the bro's attributes have talent stars.
+::BBT.talentCount <- function (_bro) {
+    local n = 0;
+    foreach (t in _bro.m.Talents) if (t > 0) n++;
+    return n;
+}
+
 // A recruit outside the company (a roster of its own), to inspect what a background rolls.
 // A roster of the test's own: after a fresh=1 reload the original crashed in create() on an earlier test's.
 ::BBT.recruit <- function (_background = "farmhand_background") {
-    local id = 9999 + ::BBTest.Index, roster = null;
+    local id = 9999 + ::BBTales.Index, roster = null;
     // The original raises for a roster id it doesn't have; the engine returns null.
     try { roster = ::World.getRoster(id); } catch (e) {}
     // Then through getRoster, as a settlement makes its recruits: mod_hooks wraps its rosters' create() with the
@@ -944,6 +1010,23 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     local out = [];
     for (local i = 0; i < _n; i++) out.push(::BBT.unit("BanditThug", "enemies/bandit_thug", _row));
     return out;
+}
+
+// --- World ---
+
+// The first enterable settlement with the building _id, or null.
+::BBT.townWith <- function (_id) {
+    foreach (s in ::World.EntityManager.getSettlements())
+        if (s.isEnterable() && s.hasBuilding(_id)) return s;
+    return null;
+}
+
+// Enters _town and opens its building _id, as a click on it does; returns the town screen.
+::BBT.visit <- function (_town, _id) {
+    ::World.State.enterLocation(_town);
+    local screen = ::World.State.getTownScreen();
+    _town.getBuilding(_id).onClicked(screen);
+    return screen;
 }
 
 // --- In battle ---
@@ -1015,19 +1098,19 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     if (typeof _steps == "function") _steps = [_steps];
     local st = {i = 0, done = false};
     return function () {
-        if (!::BBTest.inBattle() || st.done) return;
+        if (!::BBTales.inBattle() || st.done) return;
         local ts = ::Tactical.State;
         if (ts.isBattleEnded() || ::LoadingScreen.isVisible()) return;
         local bar = ::Tactical.TurnSequenceBar, e = bar.getActiveEntity();
         if (e == null || !e.isPlayerControlled() || !e.isTurnStarted()) return;
-        local t = [::BBTest.ctx()];
+        local t = [::BBTales.ctx()];
         if (st.i < _steps.len()) {
-            if (::BBTest.callWith(_steps[st.i], t) != false) st.i++;
+            if (::BBTales.callWith(_steps[st.i], t) != false) st.i++;
             return;
         }
-        if (_killer != null && (_until == null || ::BBTest.callWith(_until, t))) {
+        if (_killer != null && (_until == null || ::BBTales.callWith(_until, t))) {
             st.done = true;
-            ::BBT.killAll(::BBTest.callWith(_killer, t));
+            ::BBT.killAll(::BBTales.callWith(_killer, t));
             return;
         }
         if (!ts.isInputLocked() && !::Time.hasEventScheduled(::TimeUnit.Virtual) && !bar.m.IsLocked)
@@ -1083,3 +1166,27 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
 // Reforged's experimental AI logs this in some AI battles headless (README, Engine issues).
 ::BBT.tolerateRfAI <- @() ::BBT.dropErrors("onRemovedFromMap activeEntity null");
+
+// _errors (from ::BBT.catchErrors) without that Reforged noise.
+::BBT.withoutRfAI <- @(_errors) _errors.filter(@(_, e) e.find("onRemovedFromMap activeEntity null") == null);
+
+// What _fn() throws, or null.
+::BBT.tryCall <- function (_fn) {
+    try { _fn(); return null; } catch (e) { return e; }
+}
+
+// --- Misc ---
+
+// The mod _id is registered, through Modern Hooks or mod_hooks.
+::BBT.hasMod <- function (_id) {
+    if ("Hooks" in ::getroottable() && ::Hooks.hasMod(_id)) return true;
+    return "mods_isRegistered" in ::getroottable() && ::mods_isRegistered(_id);
+}
+
+// The distinct elements of _arr in their first order; _sort: sorted.
+::BBT.uniq <- function (_arr, _sort = false) {
+    local out = [];
+    foreach (x in _arr) if (out.find(x) == null) out.push(x);
+    if (_sort) out.sort();
+    return out;
+}

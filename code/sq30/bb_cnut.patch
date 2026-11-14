@@ -1,0 +1,45 @@
+--- a/sqstdlib/sqstdio.cpp	2026-11-13 17:07:02.384048373 +0700
++++ b/sqstdlib/sqstdio.cpp	2026-11-13 17:07:07.105507524 +0700
+@@ -283,6 +283,33 @@
+ 	return -1;
+ }
+ 
++// Battle Brothers' .cnut: every write of 8+ bytes is XXTEA-encrypted, so each read is decrypted alike.
++static void bb_decrypt(SQUserPointer buf,SQInteger size)
++{
++	static const unsigned int key[4] = {238473842u, 20047425u, 14005u, 978629342u};
++	unsigned int n = (unsigned int)(size / 4), *v = (unsigned int *)buf, y, z, sum, p, e;
++	if(n < 2) return;
++	sum = (6 + 52 / n) * 0x9e3779b9u;
++	y = v[0];
++	while(sum) {
++		e = (sum >> 2) & 3;
++		for(p = n - 1; p > 0; p--) {
++			z = v[p - 1];
++			y = v[p] -= (((z >> 5) ^ (y << 2)) + ((y >> 3) ^ (z << 4))) ^ ((sum ^ y) + (key[(p & 3) ^ e] ^ z));
++		}
++		z = v[n - 1];
++		y = v[0] -= (((z >> 5) ^ (y << 2)) + ((y >> 3) ^ (z << 4))) ^ ((sum ^ y) + (key[(p & 3) ^ e] ^ z));
++		sum -= 0x9e3779b9u;
++	}
++}
++
++static SQInteger bb_cnut_read(SQUserPointer file,SQUserPointer buf,SQInteger size)
++{
++	SQInteger ret = file_read(file,buf,size);
++	if(ret == size) bb_decrypt(buf,size);
++	return ret;
++}
++
+ SQInteger file_write(SQUserPointer file,SQUserPointer p,SQInteger size)
+ {
+ 	return sqstd_fwrite(p,1,size,(SQFILE)file);
+@@ -303,7 +330,7 @@
+ 		}
+ 		if(us == SQ_BYTECODE_STREAM_TAG) { //BYTECODE
+ 			sqstd_fseek(file,0,SQ_SEEK_SET);
+-			if(SQ_SUCCEEDED(sq_readclosure(v,file_read,file))) {
++			if(SQ_SUCCEEDED(sq_readclosure(v,bb_cnut_read,file))) {
+ 				sqstd_fclose(file);
+ 				return SQ_OK;
+ 			}

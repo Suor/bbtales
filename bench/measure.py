@@ -50,7 +50,7 @@ def mem(pid):
                     pss = int(line.split()[1]) * 1024
         with open(f"/proc/{pid}/comm") as f:
             comm = f.read().strip()
-        if comm == "bbtest":  # which launch: its run dir
+        if comm == "bbtales":  # which launch: its run dir
             with open(f"/proc/{pid}/cmdline") as f:
                 args = f.read().split("\0")
             if "--out" in args:

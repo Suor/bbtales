@@ -85,7 +85,7 @@ local Tile = {
 // The original's tiles are instances of the native (Sqrat) class ::TacticalTile: their methods are its
 // slots and their computed properties getters in its __getTable (setters in __setTable), read through its
 // _get, so mods that replace either (Reforged 0.9) change every tile. Tiles here are tables delegating to
-// it, with those properties' values kept in __p.
+// it (typeof "instance" all the same), with those properties' values kept in __p.
 foreach (k, v in Tile) ::TacticalTile[k] <- v;
 ::TacticalTile.__getTable <- {
     function IsEmpty() { return this.__p.IsEmpty; }
@@ -103,6 +103,7 @@ foreach (k, v in Tile) ::TacticalTile[k] <- v;
     if (_k in ::TacticalTile.__setTable) return ::TacticalTile.__setTable[_k].call(this, _v);
     throw null;
 };
+::TacticalTile._typeof <- @() "instance";
 
 // As the engine's: the tile's IsCorpseSpawned follows the "Corpse" key.
 local Properties = {
@@ -217,7 +218,7 @@ T.getEntityByID <- function (_id) {
 // (onInit's skills may read the tile, e.g. serpent_racial).
 T.spawnEntity <- function (_script, _x = null, _y = null, _parent = null) {
     // A part of a multi-tile entity (a lindwurm's tail) isn't modelled.
-    if (_parent != null) throw "Unsupported" in ::BBTest ? ::BBTest.Unsupported("multi-tile entities (" + _script + ")") : "Tactical.spawnEntity: multi-tile entities aren't modelled";
+    if (_parent != null) throw "Unsupported" in ::BBTales ? ::BBTales.Unsupported("multi-tile entities (" + _script + ")") : "Tactical.spawnEntity: multi-tile entities aren't modelled";
     if (typeof _x == "table") { _y = _x.Y; _x = _x.X; }
     local e = CT.newInstance(_script);
     local data = ::__ctInjectEntityNatives(e);
@@ -255,9 +256,23 @@ T.getCasualtyRoster <- @() CT.battle.casualty;
 T.getSurvivorRoster <- @() CT.battle.survivor;
 T.getRetreatRoster <- @() CT.battle.retreat;
 T.getTemporaryRoster <- @() CT.battle.temporary;
-local camera = ::__ctStub("Tactical.camera", {Zoom = 1.0, Level = 0, getPos = @() ::createVec(0, 0),
-    getBestLevelForTile = @(_t) 0, isCenteredOn = @(...) true, isCenteredOnTile = @(...) true,
-    isMovingToTile = @(...) false, isInsideScreen = @(...) true, isMoving = @() false});
+// The camera, an instance of the native ::TacticalCameraBridge as the tiles are of ::TacticalTile: its
+// properties are read and written through the class's __getTable/__setTable (Hardened proxies them).
+local Cam = ::TacticalCameraBridge;
+foreach (k, v in {getPos = @() ::createVec(0, 0), getBestLevelForTile = @(_t) 0, isCenteredOn = @(...) true,
+                  isCenteredOnTile = @(...) true, isMovingToTile = @(...) false, isInsideScreen = @(...) true,
+                  isMoving = @() false})
+    Cam[k] <- v;
+Cam.__getTable <- {};
+Cam.__setTable <- {};
+foreach (k in ["Zoom", "Level", "IsFlipped"])
+    Cam.__getTable[k] <- (function (k) { return function () { return this.__p[k]; }; })(k);
+foreach (k in ["Zoom", "Level"])
+    Cam.__setTable[k] <- (function (k) { return function (_v) { this.__p[k] = _v; }; })(k);
+Cam._get <- function (_k) { if (_k in Cam.__getTable) return Cam.__getTable[_k].call(this); throw null; };
+Cam._set <- function (_k, _v) { if (_k in Cam.__setTable) return Cam.__setTable[_k].call(this, _v); throw null; };
+Cam._typeof <- @() "instance";
+local camera = {__p = {Zoom = 1.0, Level = 0, IsFlipped = false}}.setdelegate(Cam);
 T.getCamera <- @() camera;
 // A navigator for a flat open map: shortest paths over empty tiles (breadth first, not the
 // original's A* with its costs and tie-breaks); travel moves at once, step by step through

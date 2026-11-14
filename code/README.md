@@ -3,15 +3,15 @@
 Runs a mod's tests against the real game scripts (the game's compiled `.cnut` from the archives
 `../work/gamedata/data_*.dat`, or with `--nut` the decompiled `~/projects/bbm/base/scripts-base/`)
 in a plain Squirrel interpreter, with real Modern Hooks, MSU, stdlib and
-other mods loaded the way the game loads them (their `.nut`, and their `.cnut` transcoded as vanilla's).
+other mods loaded the way the game loads them (their `.nut` and `.cnut`).
 Only what the exe provides natively is stubbed: the module system (`include`/`inherit`/`new`/`isKindOf`/`IO`),
 the state machine (root state, `add`/`show`/`finish`), `::Math`, `::Time`, `::World`'s and `::Tactical`'s
 natives, rosters, entity natives (sprites, tiles, ids), JS handles and the JS side's answers, settings.
-A third way between hand-written mocks (`make test`) and the engine (bbtest's other envs); see
+A third way between hand-written mocks (`make test`) and the engine (bbtales's other envs); see
 the mods' `_scripts/TEST_APPROACHES.md` for when to use which.
 
-The mods' scenario files (`<mod>/tales/`) run here as bbtest's `code` env: the same files, header and `t`
-API as on the engine, reported by bbtales.py (bbtest README, "Envs"):
+The mods' scenario files (`<mod>/tales/`) run here as bbtales's `code` env: the same files, header and `t`
+API as on the engine, reported by bbtales.py (bbtales README, "Envs"):
 
 ```bash
 cd ~/projects/bbm/mods
@@ -19,15 +19,15 @@ bbtales --env code nicknames/tales/tale_*.nut         # seconds
 bbtales --env code,engine nicknames/tales/tale_*.nut  # both, and where they diverge
 ```
 
-`scenario.nut` is that env's driver: after the boot (below) it loads bbtest's own `bbtest.nut`, the launch's head
+`scenario.nut` is that env's driver: after the boot (below) it loads bbtales's own `bbtales.nut`, the launch's head
 and the scenario files, starts the campaign (`::CT.startCampaign`) or a new world, and runs frames as the engine's
-runner does, calling `::BBTest.tick()` after each; its log rows and script errors (with their stacks) come out in
-the engine's `events.log` format. bbtest's world-map waits are redone on the stubs: `t.battle` on the flat map
+runner does, calling `::BBTales.tick()` after each; its log rows and script errors (with their stacks) come out in
+the engine's `events.log` format. bbtales's world-map waits are redone on the stubs: `t.battle` on the flat map
 (`::CT.startBattle`, the engine's scripted player ported, the battle left as the results screen's Leave does:
 `exitTactical`, the world's `onReturnedFromTactical`, `onFinish`), `t.load` at once, the fresh reload from memory;
 `t.days`, battles off `tactical.plains`, main-menu scenario battles, multi-tile entities (a lindwurm) and the
-settlements' unmodelled parts raise `::BBTest.Unsupported` (SKIP). Legends and Hardened don't boot here
-(`isCamping` at the campaign start): bbtest skips their files. Reforged 0.8.18 and 0.9.3 boot without errors.
+settlements' unmodelled parts raise `::BBTales.Unsupported` (SKIP). Legends 19.4.23, Hardened 1.26.3, Reforged 0.8.18
+and 0.9.3 boot without errors.
 
 ## Status (2026-11-12)
 
@@ -54,7 +54,7 @@ engine's status (an engine run on their files, 2026-11-12), the new FAILs with t
 ## `::CT`, codetest's own helpers (the `ct` need)
 
 - `::CT.startCampaign(origin = "scenario.early_access", seed = "codetest")` — a new campaign as the
-  main menu starts it (the new-campaign module's Start, as bbtest does on the engine; a running world
+  main menu starts it (the new-campaign module's Start, as bbtales does on the engine; a running world
   quits to the menu first): the real, hooked `world_state.onInit` (managers, UI, `init`,
   `startNewCampaign`, `show`) without the map: no worldgen, no settlements (three named stand-ins,
   `m` the settlement class's defaults), the factions that need none (noble houses, bandits, ...),
@@ -69,31 +69,26 @@ engine's status (an engine run on their files, 2026-11-12), the new FAILs with t
   `props.Entities`, the first round); entities without `Faction` are the bandits'.
   `::CT.battleFrame(n = 1)` runs frames: the turn bar, the AI (vanilla's and mods'), the end of the
   battle (`onBattleEnded`, `gatherBrothers`). The test presses for the player
-  (`Tactical.TurnSequenceBar.onNextTurnButtonPressed()`, or bbtest's player functions, e.g.
+  (`Tactical.TurnSequenceBar.onNextTurnButtonPressed()`, or bbtales's player functions, e.g.
   autopilot's `::APT.pilot().fn` once a frame).
 - `::__CT.jsCalls` — every Squirrel→JS call (`asyncCall`/`call` on a screen's handle):
   `{handle, fn, args}`. `::__CT.log` — log rows; `::__CT.stubCalls` — calls of unmodelled natives.
 
 ## How it works
 
-Vanilla comes from the game's bytecode: `transcode_scripts` of `engine/` (built on demand
-against the engine checkout) decrypts every `*.cnut` of the archives (a later archive wins)
-and rewrites it for this interpreter (64-bit ints, 4-byte floats) into
-`work/cnut/<hash of the transcoder and archives>/`, ~0.3 s, 38 MB. A mod zip's `.cnut` (Sato's Balance,
-Settlement Prices Tooltip, mod_hooks_hackflow's `root_state`) go the same way, cached per zip hash. Of a
-script's `.nut` and `.cnut` (each the last layer's) the newer one by its time in the archive is loaded, a tie
-going to the `.cnut`, as the game (the engine's `docs/modding.md`, "Which copy of a file is used"): vanilla's
-are dated 2026-06, so a mod's older `.nut` override of a vanilla script is ignored, as there. Zips with `\`
-separators are unpacked with `/`.
-`--nut` takes scripts-base instead: readable text to step through, but its line numbers are the
-decompiler's (`player.nut:1952` where the bytecode says the original's `1641`) and it carries the
+Vanilla comes from the game's bytecode, read from the archives as the interpreter loads it (below), as do mods'
+`.cnut` (Sato's Balance, Settlement Prices Tooltip, mod_hooks_hackflow's `root_state`). Of a script's `.nut` and
+`.cnut` (each the last layer's) the newer one by its time in the archive is loaded, a tie going to the `.cnut`, as
+the game (the engine's `docs/modding.md`, "Which copy of a file is used"): vanilla's are dated 2026-06, so a mod's
+older `.nut` override of a vanilla script is ignored, as there. Zip entries with `\` separators are read with `/`.
+`--nut` (`build_vfs(..., cnut=False)`) takes scripts-base instead: readable text to step through, but its line
+numbers are the decompiler's (`player.nut:1952` where the bytecode says the original's `1641`) and it carries the
 decompiler's damage (below). Both modes gave the same statuses on every suite (2026-11-12).
 
-`codetest.py` builds a symlink tree per mod set and mode (`work/vfs/<hash>/`): vanilla under
-`scripts/` (a `.cnut` linked as `.nut`: `loadfile` tells bytecode by its tag), then each mod in the given order (a later file wins), and an index of all
-paths (`IO.enumerateFiles`, a directory's files at a path segment boundary, as the engine's; plus
-`data/<zip>` names for mods that look for other mods' files).
-Then per test file one interpreter, cwd at that tree:
+`codetest.py` writes per mod set `work/sqbb/vfs/<hash>/vfs.layers`: vanilla, then each mod in the given order (a
+later file wins), then `data/<zip>` names for mods that look for other mods' files. Then per test file one
+interpreter, cwd there, serving those layers merged (`IO.enumerateFiles` lists a directory's files at a path segment
+boundary, as the engine's):
 
 - `loader.nut` — the module system as the engine's `squirrel-bb` (`class.rs`, `module.rs`)
   builds it: a script runs with a fresh table as `this`; `inherit` gives a class its own copy
@@ -140,18 +135,33 @@ Then per test file one interpreter, cwd at that tree:
   (`connectBackend` of the main menu module, which connects MSU's screens), a screen's show/hide a pump
   later.
 
-The interpreter is the engine's Squirrel fork (`modern-bb-engine/squirrel-sys/squirrel`, 3.2
-with the original 3.0's string hashing, so table iteration order, `split`, `format` and compiler
-fixes restored), built once into `work/sq/` with 32-bit floats as the original's.
-`CODETEST_SQ=squirrel --nut` runs with the system's plain 3.2 instead, which differs: it can't compile
-`if (c) a = {};\nelse ...` (the mod_hooks shim, so every `::mods_*` mod, fails to load) and
-iterates tables in another order (N6 lists different pairs; KB4 on 0.7.0 throws
-`the index '1'` where users saw `'0'`). Ints are 64-bit in both (the original's are 32-bit).
+The interpreter is the original's own VM: the exe says `Squirrel 3.0.4 stable`, 32-bit ints and floats; 3.0.4's
+source is gone, so `sq30/build.sh` builds 3.0.5 (compiler and GC fixes over 3.0.4, the same bytecode) with `-m32`
+into `work/sq30/`, and `sqbb/build.sh` links its libs and miniz (pinned zip) into `work/sqbb/sqbb`: `sq` with the
+game's file system. It mounts `vfs.layers` of its cwd — the `.dat`, mod zips and dirs in mount order (with `--nut`
+scripts-base standing in for the `.dat`'s scripts at their times, the decompiler's `$[stack offset 0]` read as
+`this`); its `loadfile` serves a merged path as the game picks it (bytecode XXTEA-decrypted per read as the exe
+does, `.nut` compiled, errors naming the path as given), other paths from disk; it sets `::__CT_FILES`. The game's
+and mods' `.cnut` load as they are, no transcoding. What 3.0 lacks or does otherwise
+fails here as in `--env game`: `extend`/`push` return null, tables have no `keys`/`values`/`filter`, `reduce` takes
+no initial value, `if (c) { ... } return;` doesn't compile, a closure made in a test reads the test's locals as null
+after a `yield`, ints overflow at 2^31; `typeof x = y` compiles. Statuses on all suites equal the 3.2 fork's
+(2026-11-13); a launch takes ~1.3–1.4× its CPU, while preparing all suites' 87 mod sets takes 0.05s instead of ~34s
+cold, 6–9s warm.
+
+`bbtales.py --env code --sq32` runs the same `sqbb.cpp` on the engine's Squirrel fork instead
+(`modern-bb-engine/squirrel-sys/squirrel`, 3.2 with the original 3.0's string hashing, so table iteration order,
+`split`, `format` and compiler fixes restored), built as the engine's `squirrel-sys` builds it (`-O3`, `SQUSEDOUBLE`:
+64-bit ints and floats; its libs rebuilt when the fork's sources change) into `work/sqbb32/sqbb`. A `.cnut` is
+transcoded as it loads, by the engine's own `transcode_cnut` (`bb-engine/src/transcode.rs`, `crypt.rs`) linked in as
+a static lib (`../engine/sqbb_transcode/`), as the engine does without its script cache (all of vanilla's 3109
+took 0.17 s in `transcode_scripts`, files written included, 2026-11-13). `CODETEST_SQ` replaces the interpreter
+(a wrapper around an sqbb: a plain `squirrel` can't read the layers).
 
 ## Fidelity limits
 
 - Vanilla is the installed game's (`CODETEST_GAMEDATA=dir` for other archives), all DLCs but
-  Fangshire, as bbtest's install.
+  Fangshire, as bbtales's install.
 - `--nut` only: **scripts-base matches the game as of 1.5.2.3** (decompiled 2026-11-12); after a
   game update `base/reextract_data_001.sh` refreshes it; `CODETEST_VANILLA=dir` points elsewhere.
   Decompiler damage: 6 vanilla files have `$[stack offset 0]` (read as `this`, patched on the
@@ -172,8 +182,10 @@ iterates tables in another order (N6 lists different pairs; KB4 on 0.7.0 throws
 - No world map, settlements' buildings, world simulation or UI (town screens unreachable).
 - Native (Sqrat) classes: `::TacticalTile` is the tiles' live delegate (a hook on a method changes every
   tile), its `IsEmpty` and `IsOccupiedByActor` are read and written through `__getTable`/`__setTable`, the
-  rest of a tile's properties are plain fields (a getter a mod replaces for them has no effect).
-  `::TacticalNavigator` is a class (`instanceof` works), `teleport` dispatches to `__sqrat_ol_ teleport_5`/`_6`.
+  rest of a tile's properties are plain fields (a getter a mod replaces for them has no effect); `typeof` a tile
+  is `"instance"`. The tactical camera is made the same way over `::TacticalCameraBridge` (`Zoom`, `Level`,
+  `IsFlipped`). `World.getTime()` is one live instance whose class's `__getTable` lists its fields (Hardened copies
+  them). `::TacticalNavigator` is a class (`instanceof` works), `teleport` dispatches to `__sqrat_ol_ teleport_5`/`_6`.
   Other native classes are tables of noting stubs; other overloads aren't split.
 - Tail calls free a frame before the callee runs, as in the game: `return b.onEvaluate(x)`
   drops locals that only a `WeakTableRef` holds (autopilot's agent in a test).
@@ -181,8 +193,8 @@ iterates tables in another order (N6 lists different pairs; KB4 on 0.7.0 throws
 ## Layout
 
 `codetest.py`, `loader.nut`, `natives.nut`, `saves.nut`, `tactical.nut`, `harness.nut`, `scenario.nut`;
-`work/` (not in git): `sq/` (the interpreter), `cnut/` (transcoded vanilla), `vfs/`,
-`unzip/`, `patched/`. Test suites: the mods' `tales/` through bbtest (`<mod>/codetests/` were merged into them
+`sq30/`, `sqbb/`; `work/` (not in git): `sq30/`, `sqbb/` (the interpreter, `vfs/` its layer lists),
+`sqbb32/`. Test suites: the mods' `tales/` through bbtales (`<mod>/codetests/` were merged into them
 on 2026-11-12).
 
 ## Saves and battles: verdict (2026-11-12)

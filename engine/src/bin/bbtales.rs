@@ -1,34 +1,24 @@
-//! Headless scenario runner for mod tests (driven by the bbtest runner's `bbtales.py`).
+//! Headless scenario runner for mod tests (driven by the bbtales runner's `bbtales.py`).
 //!
 //! ```text
-//! bbtest --data DIR --out events.log [--logs DIR] [--saves DIR] [--mod a.zip]...
+//! bbtales --data DIR --out events.log [--logs DIR] [--saves DIR] [--mod a.zip]...
 //!        [--script file.nut]... [--mode menu|campaign] [--seed S] [--origin scenario.x]
 //!        [--timeout SECS] [--fps 60] [--max-frames N] [--load SAVE | --snapshot SAVE]
-//!        [--ui-js]
 //! ```
 //!
 //! Mounts only the `data_*.dat` of `--data` plus the given mod zips, boots the main menu,
 //! runs every `--script` there (each compiled on its own, with the game's f32 math), then,
-//! in campaign mode, starts a campaign through the menu (`::BBTest.newCampaign()` /
-//! `::BBTest.startCampaign()`), runs past the origin's intro and calls
-//! `::BBTest.onCampaignStarted()`. `--load SAVE` loads that save through the main menu instead
+//! in campaign mode, starts a campaign through the menu (`::BBTales.newCampaign()` /
+//! `::BBTales.startCampaign()`), runs past the origin's intro and calls
+//! `::BBTales.onCampaignStarted()`. `--load SAVE` loads that save through the main menu instead
 //! of starting a campaign; `--snapshot SAVE` saves the campaign as started (paused, past the
-//! intro). Then `::BBTest.start()` and frames until `::BBTest.Finished`, calling
-//! `::BBTest.tick()` after each (and `::BBTest.tickFailed(msg)` when it raises).
+//! intro). Then `::BBTales.start()` and frames until `::BBTales.Finished`, calling
+//! `::BBTales.tick()` after each (and `::BBTales.tickFailed(msg)` when it raises).
 //!
 //! Every log row goes to `--out` as `ROW <class> <tag> <text>`, every uncaught script
 //! error as `SCRIPT_ERROR <message>` followed by `  at` lines; runner lines start with
 //! `RUNNER`. Exit codes: 0 the scripts finished, 2 a script failed to load or the game to
 //! boot, 3 a frame failed, 124 timeout.
-//!
-//! `--ui-js` (this file is built as `bb-ui`'s example `bbtest_js` with its `jsdom`
-//! feature, see `bbtales.py`): the game's real UI page runs in jsdom under Node in place
-//! of the headless UI client, its clock ticked by each frame's time. `::BBTest_js(code)`
-//! evaluates JS in it and returns `{v = value}` (raises what the JS threw);
-//! `::BBTest_mouseOverUI(bool)` says whether the mouse is over the page. The page's
-//! console errors and uncaught exceptions go to `--out` as `ROW Error JS <text>`, its
-//! warnings, what jsdom doesn't implement and the bridge's complaints as `ROW Warning JS`,
-//! the rest as `JS_LOG <level> <text>`.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -58,7 +48,6 @@ struct Options {
 	max_frames: u64,
 	load: Option<String>,
 	snapshot: Option<String>,
-	ui_js: bool,
 }
 
 fn options() -> Result<Options, String> {
@@ -77,7 +66,6 @@ fn options() -> Result<Options, String> {
 		max_frames: 2_000_000,
 		load: None,
 		snapshot: None,
-		ui_js: false,
 	};
 	let mut args = std::env::args().skip(1);
 	while let Some(a) = args.next() {
@@ -103,7 +91,6 @@ fn options() -> Result<Options, String> {
 			"--max-frames" => o.max_frames = v()?.parse().map_err(|e| format!("--max-frames: {e}"))?,
 			"--load" => o.load = Some(v()?),
 			"--snapshot" => o.snapshot = Some(v()?),
-			"--ui-js" => o.ui_js = true,
 			_ => return Err(format!("unknown argument {a}")),
 		}
 	}
@@ -159,7 +146,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	archives.extend(o.mods.iter().cloned());
 	if let Some(logs) = &o.logs {
 		std::fs::create_dir_all(logs).map_err(io)?;
-		html_log::open(&logs.join("log.html"), "bbtest").map_err(io)?;
+		html_log::open(&logs.join("log.html"), "bbtales").map_err(io)?;
 	}
 	{
 		let out = out.clone();
@@ -168,7 +155,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			say(&out, &format!("ROW {} {} {}", class.name(), if tag.is_empty() { "-" } else { tag }, text));
 		})));
 	}
-	let mut engine = harness::open_mounted(&o.data, archives.clone(), |_| {}).map_err(io)?;
+	let mut engine = harness::open_mounted(&o.data, archives, |_| {}).map_err(io)?;
 	if let Some(saves) = &o.saves {
 		std::fs::create_dir_all(saves).map_err(io)?;
 		engine.saves().set_directory(saves.clone());
@@ -223,25 +210,17 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		});
 	}
 	let frame_ms = 1000.0 / o.fps;
-	let page = if o.ui_js { Some(page::open(&mut engine, &o.data, &archives, out).map_err(boot)?) } else { None };
-	let tick = |ms: f64| page.as_ref().map_or(Ok(()), |p| p.tick(&engine, ms));
 	let step = || -> Result<(), (u8, String)> {
 		if timed_out.load(Ordering::Relaxed) {
 			return Err((124, "timed out".into()));
 		}
-		harness::run_frame(&engine, frame_ms).map_err(|e| (3, e))?;
-		tick(frame_ms).map_err(|e| (3, e))
+		harness::run_frame(&engine, frame_ms).map_err(|e| (3, e))
 	};
 	let eval = |expr: &str| tactical_player::eval_i64(&engine, &format!("({expr}) ? 1 : 0")).ok().flatten() == Some(1);
 	let script = |src: &str, name: &str| engine.run_script(src, name).map_err(|e| (3u8, format!("{name}: {e}")));
 	let mark = |what: &str| say(out, &format!("RUNNER TIME {what} {:.3}", started.elapsed().as_secs_f64()));
 
-	if page.is_some() {
-		// Modern Hooks' handshake: the page loads the mods' JS, then resumes the boot.
-		harness::boot_menu_with(&engine, 600, || tick(frame_ms)).map_err(boot)?;
-	} else {
-		harness::boot_menu(&engine).map_err(boot)?;
-	}
+	harness::boot_menu(&engine).map_err(boot)?;
 	harness::install_autoplay(&engine).map_err(boot)?;
 	for _ in 0..30 {
 		step()?;
@@ -262,7 +241,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		}
 	}
 	if let (true, Some(save)) = (o.campaign, &o.load) {
-		script("::BBTest.runBeforeCampaign();", "beforeCampaign")?;
+		script("::BBTales.runBeforeCampaign();", "beforeCampaign")?;
 		// world_state ignores a load within 4 s of real time after the last one, the game's start included.
 		for _ in 0..600 {
 			if eval("::Time.getRealTimeF() > 4.1") {
@@ -283,13 +262,13 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			return Err((2, format!("{save} didn't load in 6000 frames")));
 		}
 		mark("campaign");
-		script("::World.State.setPause(true); ::BBTest.onCampaignStarted();", "campaign loaded")?;
+		script("::World.State.setPause(true); ::BBTales.onCampaignStarted();", "campaign loaded")?;
 	} else if o.campaign {
-		script("::BBTest.runBeforeCampaign();", "beforeCampaign")?;
-		script("::BBTest.newCampaign();", "new campaign")?;
+		script("::BBTales.runBeforeCampaign();", "beforeCampaign")?;
+		script("::BBTales.newCampaign();", "new campaign")?;
 		step()?;
 		script(
-			&format!("::BBTest.startCampaign({:?}, {:?});", o.seed, o.origin),
+			&format!("::BBTales.startCampaign({:?}, {:?});", o.seed, o.origin),
 			"start campaign",
 		)?;
 		let mut in_world = false;
@@ -318,125 +297,22 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		if let Some(save) = &o.snapshot {
 			script(&format!("::World.State.setPause(true); ::World.State.saveCampaign({save:?});"), "snapshot")?;
 		}
-		script("::BBTest.onCampaignStarted();", "campaign started")?;
+		script("::BBTales.onCampaignStarted();", "campaign started")?;
 	}
-	script("::BBTest.start();", "start")?;
+	script("::BBTales.start();", "start")?;
 	let mut frames = 0u64;
-	while !eval("::BBTest.Finished") {
+	while !eval("::BBTales.Finished") {
 		if frames >= o.max_frames {
 			return Err((124, format!("not finished after {frames} frames")));
 		}
 		step()?;
 		frames += 1;
 		// Outside any try, so a test's error reaches the error handler with its stack.
-		if let Err(e) = engine.run_script("::BBTest.tick();", "tick") {
-			script(&format!("::BBTest.tickFailed({:?});", one_line(&e)), "tick failed")?;
+		if let Err(e) = engine.run_script("::BBTales.tick();", "tick") {
+			script(&format!("::BBTales.tickFailed({:?});", one_line(&e)), "tick failed")?;
 		}
 	}
 	mark("done");
 	say(out, &format!("RUNNER FRAMES {frames}"));
-	if let Some(page) = &page {
-		page.close();
-	}
 	Ok(())
-}
-
-mod page {
-	use std::path::{Path, PathBuf};
-	use std::rc::Rc;
-	use std::sync::Arc;
-
-	use bb_engine::harness::GameEngine;
-	use bb_ui::bridge::UiProtocol;
-	use bb_ui::coui::UiFiles;
-	use bb_ui::jsdom::NodePage;
-	use bb_ui::json::Json;
-	use squirrel::{SQVM, SqArray, SqRef, SqStrongRef, SqTable};
-	use squirrel_bb::UiBridge;
-
-	use super::{Out, one_line, say};
-
-	pub struct Page {
-		protocol: Rc<UiProtocol<NodePage>>,
-	}
-
-	/// The page for `archives`, loaded, joined to the engine's UI bridge, with
-	/// `::BBTest_js` installed.
-	pub fn open(engine: &mut GameEngine, data: &Path, archives: &[PathBuf], out: &Out) -> Result<Page, String> {
-		let files = Arc::new(UiFiles::open(archives, Some(data.to_path_buf())).map_err(|e| format!("ui files: {e}"))?);
-		let sink = out.clone();
-		let node = NodePage::start(files, move |level, text| {
-			let text = one_line(text);
-			say(&sink, &match level {
-				"error" | "uncaught" => format!("ROW Error JS {level}: {text}"),
-				"warn" | "jsdom" => format!("ROW Warning JS {level}: {text}"),
-				_ => format!("JS_LOG {level} {text}"),
-			});
-		})?;
-		let sink = out.clone();
-		let protocol = UiProtocol::new(node, move |text| say(&sink, &format!("ROW Warning JS bridge: {}", one_line(text))));
-		protocol.attach(engine.ui());
-		let page = Page { protocol };
-		page.protocol.transport().load(&mut page.serve(engine.vm(), engine.ui()))?;
-		// The engine outlives every script call, and so the closure's use of its bridge.
-		let bridge: *const UiBridge = engine.ui();
-		let protocol = page.protocol.clone();
-		let eval = engine.vm_mut().make_closure(move |vm: &SQVM, code: String| -> Result<SqStrongRef, String> {
-			let bridge = unsafe { &*bridge };
-			let mut serve = |m: &Json| protocol.handle_message(vm, bridge, m);
-			let value = protocol.transport().eval(&code, &mut serve)??;
-			let mut result = SqTable::new(vm);
-			result.set("v", to_sq(vm, &value));
-			Ok(result.to_strong())
-		});
-		SqTable::root(engine.vm()).set("BBTest_js", eval);
-		// Whether the mouse is over the page, which a browser host tells from what's under
-		// it and jsdom can't (no layout): the scripts' `Cursor.isOverUI()`.
-		let over_ui = engine.vm_mut().make_closure(move |over: bool| {
-			let bridge = unsafe { &*bridge };
-			let (x, y) = bridge.cursor();
-			bridge.set_cursor(x, y, over);
-		});
-		SqTable::root(engine.vm()).set("BBTest_mouseOverUI", over_ui);
-		Ok(page)
-	}
-
-	impl Page {
-		fn serve<'a>(&'a self, vm: &'a SQVM, bridge: &'a UiBridge) -> impl FnMut(&Json) -> bb_ui::bridge::Reply + 'a {
-			move |m| self.protocol.handle_message(vm, bridge, m)
-		}
-
-		pub fn tick(&self, engine: &GameEngine, ms: f64) -> Result<(), String> {
-			self.protocol.transport().tick(ms, &mut self.serve(engine.vm(), engine.ui()))
-		}
-
-		pub fn close(&self) {
-			self.protocol.transport().close();
-		}
-	}
-
-	/// A JS value as Squirrel's, numbers with a fraction kept as floats.
-	fn to_sq<'vm>(vm: &'vm SQVM, json: &Json) -> SqRef<'vm> {
-		match json {
-			Json::Null => SqRef::Null,
-			Json::Bool(b) => SqRef::Bool(*b),
-			Json::Int(n) => SqRef::Integer(*n),
-			Json::Float(f) => SqRef::Float(*f),
-			Json::Str(s) => SqRef::String(s.clone()),
-			Json::Array(items) => {
-				let mut array = SqArray::new(vm);
-				for item in items {
-					array.push(to_sq(vm, item));
-				}
-				SqRef::Array(array)
-			}
-			Json::Object(entries) => {
-				let mut table = SqTable::new(vm);
-				for (key, value) in entries {
-					table.set(key.as_str(), to_sq(vm, value));
-				}
-				SqRef::Table(table)
-			}
-		}
-	}
 }

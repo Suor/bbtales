@@ -4,7 +4,7 @@
 # (CPUs 2-3), suites on the P-cores (0-11). JSON lines (measure.py) to $OUT (default work/cef/bench.jsonl).
 cd "$(dirname "$0")/.."
 OUT=${OUT:-work/cef/bench.jsonl}
-MODS=${BBTEST_MODS:-$HOME/projects/bbm/mods}
+MODS=${BBTALES_MODS:-$HOME/projects/bbm/mods}
 m() { local label=$1 cpus=$2; shift 2; bench/measure.py -n 1 --label "$label cpus=$cpus" -- taskset -c "$cpus" "$@" >> "$OUT"; }
 for b in menu campaign battle; do
     for i in 1 2 3; do

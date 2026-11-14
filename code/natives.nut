@@ -80,7 +80,7 @@ root.createColor <- function (_s) {
     // R/G/B as the exe's color has them, 0-255 from "#rrggbb" (hex_skill rolls until they sum over 150)
     local c = {Hex = _s, r = 0, g = 0, b = 0, a = 1, R = 0, G = 0, B = 0, A = 255, varyRGB = function (...) {}};
     if (typeof _s == "string" && _s.len() >= 7 && _s[0] == '#')
-        foreach (i, k in ["R", "G", "B"]) c[k] = _s.slice(1 + i * 2, 3 + i * 2).tointeger(16);
+        foreach (i, k in ["R", "G", "B"]) c[k] = ::hexStringToInt(_s.slice(1 + i * 2, 3 + i * 2));
     return c;
 };
 root.createColorRGB <- function (_r, _g, _b) { return {r = _r, g = _g, b = _b, a = 1}; };
@@ -110,35 +110,40 @@ local rng = {state = 2463534242};
 local function next32() {
     local x = rng.state;
     x = x ^ ((x << 13) & 0xFFFFFFFF);
-    x = x ^ (x >> 17);
+    x = x ^ (x >>> 17);
     x = x ^ ((x << 5) & 0xFFFFFFFF);
     rng.state = x & 0xFFFFFFFF;
     return rng.state;
 }
+local function num(_v) { local t = typeof _v; return t == "integer" || t == "float" ? _v : 0; }
 root.Math <- {
     function rand(_min = null, _max = null) {
         // The exe's overload dispatcher finds the arity's native on `this`
         if (this != ::Math) throw "No overload matching this argument list found";
-        local r = next32();
-        if (_min == null) return r & 0x7FFFFFFF;
+        if (_min == null) return next32() & 0x7FFFFFFF;
         // the exe takes integer bounds: float ones truncate
         _min = _min.tointeger(); _max = _max.tointeger();
-        if (_max < _min) { local t = _min; _min = _max; _max = t; }
-        return _min + r % (_max - _min + 1);
+        // as the exe's: an empty or inverted range gives its min, without a roll
+        if (_max <= _min) return _min;
+        // next32() and the span as unsigned: 3.0's 32-bit ints read their upper half as negative
+        local r = next32(), n = _max - _min + 1;
+        if (n <= 0) return _min + ((r ^ 0x80000000) >= (n ^ 0x80000000) ? r - n : r);
+        return _min + (r >= 0 ? r % n : ((r >>> 1) % n * 2 + (r & 1)) % n);
     }
     function seedRandom(_seed) { rng.state = (_seed & 0xFFFFFFFF) || 1; }
     function seedRandomString(_s) { this.seedRandom(::__CT.classHash(_s)); }
     // As the exe's: abs/min/max are integer functions (floats truncate first), floor/ceil
     // return floats (vanilla divides by Math.floor(...) results that may be 0).
-    function abs(_v) { _v = _v.tointeger(); return _v < 0 ? -_v : _v; }
-    function absf(_v) { return ::fabs(_v); }
-    function floor(_v) { return ::floor(_v); }
-    function ceil(_v) { return ::ceil(_v); }
-    function round(_v) { return (_v < 0 ? _v - 0.5 : _v + 0.5).tointeger(); }
-    function max(_a, _b) { _a = _a.tointeger(); _b = _b.tointeger(); return _a > _b ? _a : _b; }
-    function min(_a, _b) { _a = _a.tointeger(); _b = _b.tointeger(); return _a < _b ? _a : _b; }
-    function maxf(_a, _b) { return (_a > _b ? _a : _b).tofloat(); }
-    function minf(_a, _b) { return (_a < _b ? _a : _b).tofloat(); }
+    // A non-number argument reads as 0, as the exe's Sqrat bindings (Legends passes null to min).
+    function abs(_v) { _v = num(_v).tointeger(); return _v < 0 ? -_v : _v; }
+    function absf(_v) { return ::fabs(num(_v)); }
+    function floor(_v) { return ::floor(num(_v)); }
+    function ceil(_v) { return ::ceil(num(_v)); }
+    function round(_v) { _v = num(_v); return (_v < 0 ? _v - 0.5 : _v + 0.5).tointeger(); }
+    function max(_a, _b) { _a = num(_a).tointeger(); _b = num(_b).tointeger(); return _a > _b ? _a : _b; }
+    function min(_a, _b) { _a = num(_a).tointeger(); _b = num(_b).tointeger(); return _a < _b ? _a : _b; }
+    function maxf(_a, _b) { _a = num(_a); _b = num(_b); return (_a > _b ? _a : _b).tofloat(); }
+    function minf(_a, _b) { _a = num(_a); _b = num(_b); return (_a < _b ? _a : _b).tofloat(); }
     function pow(_a, _b) { return ::pow(_a, _b); }
     function getAngleTo(_a, _b) { return ::atan2(_b.Y - _a.Y, _b.X - _a.X); }
 };
@@ -194,7 +199,7 @@ root.Settings <- ::__ctStub("Settings", {
     function getVideoMode() { return {UIScale = 1.0, Width = 1920, Height = 1080}; }  // tooltip.mouseHoverTile divides by UIScale
 });
 CT.gameplay <- ::__ctBag();
-// As the original's executable starts them; bbtest.nut pins the gameplay ones.
+// As the original's executable starts them; bbtales.nut pins the gameplay ones.
 CT.tempGameplay <- {FasterAIMovement = false, FasterPlayerMovement = false, HideTrees = false,
                     HighlightBlockedTiles = false, ShowOverlayStats = false, CameraLocked = false, ShowTracking = true};
 CT.controls <- {UseHardwareCursor = false, UseDragStyleScrolling = true};
@@ -333,14 +338,24 @@ CT.makeRoster <- makeRoster;
 
 // ── ::World: rosters, time, flags; the script-made parts (Assets, State) come from the
 // harness's world setup ───────────────────────────────────────────────────────
-CT.world <- {rosters = {}};
+CT.world <- {rosters = {}, paused = false};
+local function clockNow() {
+    local t = CT.time.virtual, spd = 105.0, sod = t % spd;
+    return {Time = t, SecondsPerDay = spd, SecondsPerHour = spd / 24, SecondsPerMinute = spd / 1440,
+            SecondsOfDay = sod, Days = (t / spd).tointeger(), Hours = (sod / (spd / 24)).tointeger(),
+            Minutes = 0, IsDaytime = true, TimeOfDay = 2, IsPaused = CT.world.paused};
+}
+// As the original's: one native (Sqrat) instance, a live view of the clock; its properties are
+// getters in the class's __getTable (mods enumerate it), only IsPaused is writable.
+local WorldTime = class {
+    __getTable = {}
+    function _get(_k) { if (_k in this.__getTable) return this.__getTable[_k](); throw null; }
+    function _set(_k, _v) { if (_k != "IsPaused") throw null; CT.world.paused = _v; }
+};
+foreach (k, _ in clockNow()) WorldTime.__getTable[k] <- (function (k) { return @() clockNow()[k]; })(k);
+local worldTime = WorldTime();
 root.World <- ::__ctStub("World", {
-    function getTime() {
-        local t = CT.time.virtual, spd = 105.0, sod = t % spd;
-        return {Time = t, SecondsPerDay = spd, SecondsPerHour = spd / 24, SecondsPerMinute = spd / 1440,
-                SecondsOfDay = sod, Days = (t / spd).tointeger(), Hours = (sod / (spd / 24)).tointeger(),
-                Minutes = 0, IsDaytime = true, TimeOfDay = 2, IsPaused = false};
-    }
+    function getTime() { return worldTime; }
     function getPlayerRoster() { return this.getRoster(1); }
     function getTemporaryRoster() { return this.getRoster(2); }
     function getGuestRoster() { return this.getRoster(3); }
@@ -350,7 +365,11 @@ root.World <- ::__ctStub("World", {
     }
     function createRoster(_id) { return this.getRoster(_id); }
     function deleteRoster(_id) { if (_id in CT.world.rosters) delete CT.world.rosters[_id]; }
-    function getAllRosters() { return CT.world.rosters.values(); }
+    function getAllRosters() {
+        local out = [];
+        foreach (r in CT.world.rosters) out.push(r);
+        return out;
+    }
     function isDaytime() { return true; }
     function getMapSize() { return {X = 140, Y = 140}; }
     function getEntityByID(_id) { return null; }
@@ -375,6 +394,10 @@ local function fillNatives(_obj, _name, _names) {
         if (!_obj.rawin(n)) _obj[n] <- (function (full) { return function (...) { noteStub(full); return null; } })(_name + "." + n);
 }
 fillNatives(::World, "World", "canLoad clearScene clearTiles createRoster deleteRoster findNextRegion findNextTileOfType getAllEntitiesAndOneLocationAtPos getAllEntitiesAtPos getAllEntitiesVisibleAtPos getAllFootprintsAtPos getAllRosters getAllTilesOfRegion getCamera getDirection getEntityAtPos getEntityAtTile getEntityByID getGlobalVisibilityMult getGuestRoster getMapSize getNavigator getNumOfTilesWithType getPlayerEntity getPlayerPos getPlayerRoster getPlayerVisionRadius getRoster getSpeedMult getTemporaryRoster getTile getTileSquare getTime getWeather isDaytime isUsingFogOfWar isValidTile isValidTileSquare isVisible load move prepareRender presave queryTilesInRange render resizeScene save screenToTile setAmbientColor setFogOfWar setOnBeforeLoadCallback setOnBeforeSaveCallback setOnLoadCallback setOnSaveCallback setPlayerPos setPlayerVisionRadius setSpeedMult setVisible spawnEntity spawnFootprint spawnLocation spawnParticleEffect spawnRegionText spawnWaveSprite tileToWorld uncoverFogOfWar update updateTilesWithHeat worldToTile");
+fillNatives(::Sound, "Sound", "play setAmbience setAmbienceVolume stopAmbience update");
+fillNatives(::Music, "Music", "isPlaying setTrackList");
+fillNatives(::Settings, "Settings", "getSoundVolume isHardwareSound load queryResolutionByIndex queryResolutionIndexByVideoMode queryResolutions save saveWithCustomVideoMode setHardwareSound setSoundVolume setVideoMode");
+fillNatives(::UI, "UI", "getCursorOffsets getCursorPosition getCursorSize isCursorHardware isMouseOver setCursor setCursorHardware setCursorPosition");
 fillNatives(::Tactical, "Tactical", "addEntityToMap addResource calculateTacticalValuesForTerrain clearBlockedTileHighlights clearHeat clearScene clearVisibility createBlockedTileHighlights fillHeat fillVisibility getCamera getCasualtyRoster getEntityByID getHighlighter getMapSize getNavigator getRetreatRoster getShaker getSurvivorRoster getTemporaryRoster getTile getTileSquare getWeather isActive isValidTile isValidTileSquare isVisible loadResources queryActorsInRange queryTilesInRange render resizeScene screenToTile setActive setAmbientColor setBlockedTileHighlightsVisibility setTransitions setVisible spawnAttackEffect spawnEntity spawnHeadEffect spawnIconEffect spawnParticleEffect spawnPoolEffect spawnProjectileEffect spawnSpriteEffect tileToWorld update worldToTile");
 
 // The native classes the original exposes as root globals (mods hook their methods), as

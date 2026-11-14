@@ -1,33 +1,33 @@
-//! Headless scenario runner for mod tests (driven by the bbtest runner's `bbtales.py`).
+//! `bbtales` with the game's real UI page: the same scenario runner (see `bbtales.rs`, driven
+//! by `bbtales.py --env ui`), with the install's and mods' `ui/`
+//! running in Chromium instead of the engine's stub UI client. Headless: no display, no
+//! GPU (`HostConfig::headless`, software compositing into memory), frames as fast as they
+//! run.
+//!
+//! The page's clock follows the game's: after the menu boots, each frame's time advances
+//! the page's timers, animation frames, `performance.now()` and `Date.now()`
+//! (`virtual_time.js`), so a timer of 500 ms fires 30 frames later however fast frames
+//! run. CSS animations and transitions stay on Chromium's real clock; page frames (paints,
+//! CSS animation steps) begin at most `BBTALES_UI_FPS` (default 30) times a real second.
+//!
+//! Scripts get `::BBTales_js(code)` (evaluates JS in the page, returns `{v = value}`; a JS
+//! exception raises) and `::BBTales_shot(name)` (a PNG of the page, `<logs>/<name>.png`). Page errors
+//! (`console.error`, uncaught exceptions) reach the log as `ROW error UI ...`.
 //!
 //! ```text
-//! bbtest --data DIR --out events.log [--logs DIR] [--saves DIR] [--mod a.zip]...
-//!        [--script file.nut]... [--mode menu|campaign] [--seed S] [--origin scenario.x]
-//!        [--timeout SECS] [--fps 60] [--max-frames N] [--load SAVE | --snapshot SAVE]
+//! bbtales_ui <bbtales's arguments>
 //! ```
-//!
-//! Mounts only the `data_*.dat` of `--data` plus the given mod zips, boots the main menu,
-//! runs every `--script` there (each compiled on its own, with the game's f32 math), then,
-//! in campaign mode, starts a campaign through the menu (`::BBTest.newCampaign()` /
-//! `::BBTest.startCampaign()`), runs past the origin's intro and calls
-//! `::BBTest.onCampaignStarted()`. `--load SAVE` loads that save through the main menu instead
-//! of starting a campaign; `--snapshot SAVE` saves the campaign as started (paused, past the
-//! intro). Then `::BBTest.start()` and frames until `::BBTest.Finished`, calling
-//! `::BBTest.tick()` after each (and `::BBTest.tickFailed(msg)` when it raises).
-//!
-//! Every log row goes to `--out` as `ROW <class> <tag> <text>`, every uncaught script
-//! error as `SCRIPT_ERROR <message>` followed by `  at` lines; runner lines start with
-//! `RUNNER`. Exit codes: 0 the scripts finished, 2 a script failed to load or the game to
-//! boot, 3 a frame failed, 124 timeout.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bb_engine::{harness, tactical_player};
-use squirrel::ErrorValue;
+use bb_ui::host::{Echo, HostConfig, PageFrames, UiSession};
+use bb_ui::json::Json;
+use squirrel::{ErrorValue, SQVM, SqArray, SqRef, SqStrongRef, SqTable};
 use squirrel_bb::html_log;
 
 const IN_WORLD: &str = "(\"State\" in ::World) && ::World.State != null && ::World.State.getPlayer() != null && !::LoadingScreen.isVisible()";
@@ -106,12 +106,15 @@ fn say(out: &Out, s: &str) {
 	let _ = writeln!(out.lock().unwrap(), "{s}");
 }
 
-/// A row's text on one line: the log's `<br>` stays as is.
 fn one_line(s: &str) -> String {
 	s.replace('\n', "<br>").replace('\r', "")
 }
 
 fn main() -> std::process::ExitCode {
+	// Chromium runs this binary again for its child processes.
+	if let Some(code) = bb_ui::host::run_subprocess() {
+		std::process::exit(code);
+	}
 	let o = match options() {
 		Ok(o) => o,
 		Err(e) => {
@@ -131,22 +134,59 @@ fn main() -> std::process::ExitCode {
 	let code = if timed_out.load(Ordering::Relaxed) { 124 } else { code };
 	say(&out, &format!("RUNNER EXIT {code}"));
 	html_log::close();
-	// Skip the engine's teardown: a run's state is thrown away anyway.
+	// Chromium's processes go with this one (no teardown: a run's state is thrown away).
 	std::process::exit(code.into())
+}
+
+/// A JS value as Squirrel's: numbers keep their fractions.
+fn to_sq<'vm>(vm: &'vm SQVM, json: &Json) -> SqRef<'vm> {
+	match json {
+		Json::Null => SqRef::Null,
+		Json::Bool(b) => SqRef::Bool(*b),
+		Json::Int(n) => SqRef::Integer(*n),
+		Json::Float(f) if f.fract() == 0.0 && f.abs() < 9e15 => SqRef::Integer(*f as i64),
+		Json::Float(f) => SqRef::Float(*f),
+		Json::Str(s) => SqRef::String(s.clone()),
+		Json::Array(items) => {
+			let mut array = SqArray::new(vm);
+			for item in items {
+				array.push(to_sq(vm, item));
+			}
+			SqRef::Array(array)
+		}
+		Json::Object(entries) => {
+			let mut table = SqTable::new(vm);
+			for (key, value) in entries {
+				table.set(key.as_str(), to_sq(vm, value));
+			}
+			SqRef::Table(table)
+		}
+	}
+}
+
+/// Let the page paint what changed (page frames for 200 ms of real time), then save the
+/// latest paint as a PNG.
+fn screenshot(session: &UiSession, path: &Path) -> Result<(), String> {
+	session.pump_until(Duration::from_millis(200), |s| {
+		s.host().begin_frame();
+		false
+	});
+	match session.screenshot(path)? {
+		Some(_) => Ok(()),
+		None => Err("the page never painted".into()),
+	}
 }
 
 fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, String)> {
 	let started = Instant::now();
 	let boot = |e: String| (2u8, e);
 	let io = |e: std::io::Error| (2u8, e.to_string());
-	let mut archives = harness::data_archives(&o.data).map_err(io)?;
 	for m in &o.mods {
 		say(out, &format!("RUNNER MOD {}", m.display()));
 	}
-	archives.extend(o.mods.iter().cloned());
 	if let Some(logs) = &o.logs {
 		std::fs::create_dir_all(logs).map_err(io)?;
-		html_log::open(&logs.join("log.html"), "bbtest").map_err(io)?;
+		html_log::open(&logs.join("log.html"), "bbtales").map_err(io)?;
 	}
 	{
 		let out = out.clone();
@@ -155,7 +195,18 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			say(&out, &format!("ROW {} {} {}", class.name(), if tag.is_empty() { "-" } else { tag }, text));
 		})));
 	}
-	let mut engine = harness::open_mounted(&o.data, archives, |_| {}).map_err(io)?;
+	let config = HostConfig {
+		headless: true,
+		frames: PageFrames::Game { waiting_rate: 60 },
+		extra_mods: o.mods.clone(),
+		cef_log: o.logs.as_ref().map(|l| l.join("cef.log")),
+		..HostConfig::default()
+	};
+	// Boxed: the natives below hold its address.
+	let mut session = Box::new(UiSession::open(&o.data, config, Echo::Off).map_err(boot)?);
+	mark_time(out, started, "page opened");
+	let page: *const UiSession = &*session;
+	let engine = session.engine_mut();
 	if let Some(saves) = &o.saves {
 		std::fs::create_dir_all(saves).map_err(io)?;
 		engine.saves().set_directory(saves.clone());
@@ -193,7 +244,23 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			say(&out, &s);
 		});
 	}
-	// Watchdog: interrupt the scripts at their next native call, then give up.
+	// SAFETY: the session is boxed and lives until the process exits; the natives run on
+	// this thread, inside its scripts.
+	let page = move || unsafe { &*page };
+	engine.vm_mut().register("BBTales_js", move |vm: &SQVM, code: String| -> Result<SqStrongRef, String> {
+		let value = page().eval(&code)?;
+		let mut result = SqTable::new(vm);
+		result.set("v", to_sq(vm, &value));
+		Ok(result.to_strong())
+	});
+	let shots = o.logs.clone().unwrap_or_else(|| PathBuf::from("."));
+	engine.vm_mut().register("BBTales_shot", move |name: String| -> Result<String, String> {
+		let path = shots.join(format!("{name}.png"));
+		screenshot(page(), &path)?;
+		Ok(path.to_string_lossy().into_owned())
+	});
+	let session = &*session;
+	let engine = session.engine();
 	{
 		let (out, timed_out) = (out.clone(), timed_out.clone());
 		let interrupter = engine.vm().interrupter();
@@ -210,18 +277,55 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		});
 	}
 	let frame_ms = 1000.0 / o.fps;
+	let page_frame = Duration::from_secs_f64(1.0 / std::env::var("BBTALES_UI_FPS").ok().and_then(|v| v.parse().ok()).unwrap_or(30.0));
+	// The game's time (ms), and when the page's next timer is due on it; none before the
+	// page goes on the game's clock.
+	let clock = std::cell::Cell::new((0.0f64, f64::INFINITY));
+	let page_clock = std::cell::Cell::new(false);
+	let clock_calls = std::cell::Cell::new(0u64);
+	let last_page_frame = std::cell::Cell::new(Instant::now());
+	// A game frame, the page's timers due by its time, then the scripted player (the page
+	// parked: scripts may run).
 	let step = || -> Result<(), (u8, String)> {
 		if timed_out.load(Ordering::Relaxed) {
 			return Err((124, "timed out".into()));
 		}
-		harness::run_frame(&engine, frame_ms).map_err(|e| (3, e))
+		session.step_unparked(frame_ms).map_err(|e| (3, e))?;
+		let (now, due) = clock.get();
+		let now = now + frame_ms;
+		let mut due = due;
+		session.park();
+		// A page that didn't rest may have set timers since the last call.
+		if page_clock.get() && (now >= due || !session.host().is_resting()) {
+			clock_calls.set(clock_calls.get() + 1);
+			let reply = session.eval(&format!("__bbClock({now})")).map_err(|e| (3, format!("the page's clock: {e}")))?;
+			let number = |i: usize| reply.as_array().and_then(|a| a.get(i)).and_then(|v| v.as_f64()).unwrap_or(-1.0);
+			due = if number(0) >= 0.0 { number(0) } else { f64::INFINITY };
+			// Pictures load in real time: wait for them here, so their load events land in
+			// this frame however fast frames run.
+			if number(1) > 0.0 {
+				session.pump_until(Duration::from_secs(2), |s| s.eval("__bbPictures()").ok().and_then(|n| n.as_f64()) == Some(0.0));
+			}
+		}
+		clock.set((now, due));
+		// The scripted player (harness::install_autoplay), as harness::run_frame runs it.
+		if let Some(autoplay) = SqTable::root(engine.vm()).get::<SqStrongRef>("__autoplay") {
+			autoplay.call(engine.vm(), ()).map_err(|e| (3, format!("autoplay: {e}")))?;
+		}
+		if last_page_frame.get().elapsed() >= page_frame {
+			session.host().begin_frame();
+			last_page_frame.set(Instant::now());
+		}
+		Ok(())
 	};
-	let eval = |expr: &str| tactical_player::eval_i64(&engine, &format!("({expr}) ? 1 : 0")).ok().flatten() == Some(1);
+	let eval = |expr: &str| tactical_player::eval_i64(engine, &format!("({expr}) ? 1 : 0")).ok().flatten() == Some(1);
 	let script = |src: &str, name: &str| engine.run_script(src, name).map_err(|e| (3u8, format!("{name}: {e}")));
-	let mark = |what: &str| say(out, &format!("RUNNER TIME {what} {:.3}", started.elapsed().as_secs_f64()));
+	let mark = |what: &str| mark_time(out, started, what);
 
-	harness::boot_menu(&engine).map_err(boot)?;
-	harness::install_autoplay(&engine).map_err(boot)?;
+	session.boot_menu().map_err(boot)?;
+	harness::install_autoplay(engine).map_err(boot)?;
+	// From here the page runs on the game's clock.
+	page_clock.set(true);
 	for _ in 0..30 {
 		step()?;
 	}
@@ -241,8 +345,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		}
 	}
 	if let (true, Some(save)) = (o.campaign, &o.load) {
-		script("::BBTest.runBeforeCampaign();", "beforeCampaign")?;
-		// world_state ignores a load within 4 s of real time after the last one, the game's start included.
+		script("::BBTales.runBeforeCampaign();", "beforeCampaign")?;
 		for _ in 0..600 {
 			if eval("::Time.getRealTimeF() > 4.1") {
 				break;
@@ -262,15 +365,12 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			return Err((2, format!("{save} didn't load in 6000 frames")));
 		}
 		mark("campaign");
-		script("::World.State.setPause(true); ::BBTest.onCampaignStarted();", "campaign loaded")?;
+		script("::World.State.setPause(true); ::BBTales.onCampaignStarted();", "campaign loaded")?;
 	} else if o.campaign {
-		script("::BBTest.runBeforeCampaign();", "beforeCampaign")?;
-		script("::BBTest.newCampaign();", "new campaign")?;
+		script("::BBTales.runBeforeCampaign();", "beforeCampaign")?;
+		script("::BBTales.newCampaign();", "new campaign")?;
 		step()?;
-		script(
-			&format!("::BBTest.startCampaign({:?}, {:?});", o.seed, o.origin),
-			"start campaign",
-		)?;
+		script(&format!("::BBTales.startCampaign({:?}, {:?});", o.seed, o.origin), "start campaign")?;
 		let mut in_world = false;
 		for _ in 0..6000 {
 			if eval(IN_WORLD) {
@@ -283,10 +383,10 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			step()?;
 		}
 		if !in_world {
+			// What the page showed then.
+			let _ = screenshot(session, &o.logs.clone().unwrap_or_default().join("campaign_failure.png"));
 			return Err((2, "the campaign didn't start in 6000 frames".into()));
 		}
-		// Past the origin's intro event (shown 1 s of real time in), answered by the
-		// autoplay. Not harness::run_past_intro: mods keep real-time events pending.
 		for i in 0..600 {
 			if i >= 90 && !eval("::World.State.getEventScreen().isVisible()") {
 				break;
@@ -297,22 +397,26 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		if let Some(save) = &o.snapshot {
 			script(&format!("::World.State.setPause(true); ::World.State.saveCampaign({save:?});"), "snapshot")?;
 		}
-		script("::BBTest.onCampaignStarted();", "campaign started")?;
+		script("::BBTales.onCampaignStarted();", "campaign started")?;
 	}
-	script("::BBTest.start();", "start")?;
+	script("::BBTales.start();", "start")?;
 	let mut frames = 0u64;
-	while !eval("::BBTest.Finished") {
+	while !eval("::BBTales.Finished") {
 		if frames >= o.max_frames {
 			return Err((124, format!("not finished after {frames} frames")));
 		}
 		step()?;
 		frames += 1;
-		// Outside any try, so a test's error reaches the error handler with its stack.
-		if let Err(e) = engine.run_script("::BBTest.tick();", "tick") {
-			script(&format!("::BBTest.tickFailed({:?});", one_line(&e)), "tick failed")?;
+		if let Err(e) = engine.run_script("::BBTales.tick();", "tick") {
+			script(&format!("::BBTales.tickFailed({:?});", one_line(&e)), "tick failed")?;
 		}
 	}
 	mark("done");
 	say(out, &format!("RUNNER FRAMES {frames}"));
+	say(out, &format!("RUNNER PAGE clock calls {}, rested frames {}, paints {}", clock_calls.get(), session.host().rested_frames(), session.host().paints()));
 	Ok(())
+}
+
+fn mark_time(out: &Out, started: Instant, what: &str) {
+	say(out, &format!("RUNNER TIME {what} {:.3}", started.elapsed().as_secs_f64()));
 }

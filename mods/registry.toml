@@ -1,4 +1,4 @@
-# What bbtest's resolver can't read from the mod zips (README, "Mods").
+# What bbtales's resolver can't read from the mod zips (README, "Mods").
 # Ids and versions come from each zip's preload registration, requirements from its `require`/`mods_queue`.
 
 # File name regex -> variant, for every mod a file registers; such files are picked only by `id[variant]`.

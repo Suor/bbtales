@@ -1,0 +1,15 @@
+# The engine's .cnut transcoder (bb-engine's transcode.rs, crypt.rs, nothing else of it) as a static lib
+# for code/sqbb on the engine's VM: a .cnut is transcoded in memory as it's loaded, as the engine does.
+[package]
+name = "sqbb-transcode"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+path = "lib.rs"
+
+[profile.release]
+panic = "abort"

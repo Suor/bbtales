@@ -1,4 +1,44 @@
-# CPU, RAM and disk of the four test approaches; speeding up bbtest and bbui
+# CPU, RAM and disk of the four test approaches; speeding up bbtales and bbui
+
+## Idle-machine matrix (2026-11-14)
+
+The comparable matrix below re-measured on an idle machine, with the original game added and its CPU and memory now
+counted. `work/speed/idle/run.py` (`cgmeasure.py` per sample, `results.jsonl`, `run.out`), suor-p1, 2026-11-14
+01:45–04:18:
+
+- Load average (1 min) under 2 for 10 minutes before the start; under `nice 10`. One launch and `-j 1` suites on
+  CPUs 2-3, `-j 8` on 0-11.
+- Each command runs in a systemd scope of its own: CPU = the scope's `cpu.stat` usage (Wine's reparented processes
+  included); PSS = the peak of its processes' sum, sampled every 0.2 s. A sample was retried (after 3 idle minutes) when
+  CPU outside the scope averaged over 1.5 cores or the load passed 4 beyond its own cores.
+- 3 rounds, the ways rotating; the game's suites once, at `-j 1` (nicknames: 63 pass, 2 fail, Legends KB4; fun_facts:
+  71 pass, 3 skip). The game's AI battle took 48.5, 49.5 and 109 s: the last at ~48 frames a second, the slow mode of
+  README, Speed.
+- ui: CPU and PSS not measured ("—"): Chromium's processes leave the scope (the battle: 0.57 s CPU for 7.4 s wall),
+  and every `-j 8` sample was rejected because its own Chromium counted as foreign CPU; its `-j 8` walls are the
+  medians of those 9 rejected samples each.
+- Mocks: nicknames' `make test` only (0.07 s: no PSS); KWin + bb wasn't re-measured (the matrix below).
+
+### One launch, CPUs 2-3: wall s median (min–max) / CPU s median (min); peak PSS MB median (max)
+
+| Way | menu wall / CPU | campaign start wall / CPU | save + load wall / CPU | AI battle wall / CPU | menu PSS | campaign start PSS | save + load PSS | AI battle PSS |
+|---|---|---|---|---|---|---|---|---|
+| code | 0.50 (0.50–0.51) / 0.49 (0.48) | 0.61 (0.60–0.62) / 0.59 (0.59) | 0.67 (0.65–0.67) / 0.65 (0.64) | 4.66 (4.59–4.70) / 4.65 (4.58) | 91 (91) | 92 (93) | 114 (115) | 119 (119) |
+| engine | 0.44 (0.44–0.44) / 0.41 (0.41) | 2.94 (2.94–3.02) / 2.90 (2.89) | 3.21 (3.20–3.24) / 3.14 (3.13) | 3.56 (3.50–3.61) / 3.51 (3.46) | 117 (118) | 184 (184) | 187 (188) | 185 (185) |
+| ui | 0.89 (0.88–0.91) / — | 3.81 (3.77–3.87) / — | 4.16 (4.15–4.30) / — | 7.35 (7.31–7.39) / — | — | — | — | — |
+| jsdom | 1.18 (1.18–1.19) / 1.40 (1.39) | 4.16 (4.15–4.26) / 4.61 (4.57) | 4.48 (4.47–4.55) / 4.93 (4.92) | 7.15 (7.05–7.21) / 8.00 (7.89) | 313 (322) | 410 (411) | 412 (414) | 415 (425) |
+| game | 6.30 (5.96–6.92) / 7.37 (7.24) | 21.1 (20.9–24.3) / 20.8 (19.5) | 23.2 (22.8–23.4) / 23.1 (22.9) | 49.5 (48.5–109) / 38.1 (37.4) | 798 (816) | 971 (981) | 988 (995) | 986 (1021) |
+
+### Suites: wall s median (min–max) / CPU s median (min); peak PSS MB median (max); -j 1 on CPUs 2-3, -j 8 on 0-11
+
+| Way | Nicknames -j 1 wall / CPU | Nicknames -j 1 PSS | Nicknames -j 8 wall / CPU | Nicknames -j 8 PSS | Fun Facts -j 1 wall / CPU | Fun Facts -j 1 PSS | Fun Facts -j 8 wall / CPU | Fun Facts -j 8 PSS |
+|---|---|---|---|---|---|---|---|---|
+| mocks | 0.07 (0.07–0.07) / 0.05 (0.05) | — | — | — | — | — | — | — |
+| code | 17.6 (17.6–17.8) / 17.6 (17.6) | 340 (342) | 5.97 (5.92–6.14) / 20.0 (19.9) | 655 (657) | 22.8 (22.8–22.9) / 22.9 (22.9) | 226 (227) | 7.40 (6.82–7.44) / 29.0 (28.8) | 799 (803) |
+| engine | 81.3 (81.0–81.5) / 81.2 (80.9) | 303 (305) | 26.7 (24.9–26.7) / 102 (101) | 1144 (1173) | 67.5 (67.3–67.8) / 66.9 (66.8) | 305 (312) | 14.1 (13.9–14.9) / 90.6 (90.0) | 1306 (1321) |
+| ui | 103 (102–103) / — | — | 33.4 (33.2–36.4) / — | — | 130 (130–130) / — | — | 27.3 (26.8–27.8) / — | — |
+| jsdom | 109 (107–109) / 115 (113) | 644 (644) | 34.9 (34.0–35.0) / 142 (142) | 2651 (2672) | 128 (128–128) / 139 (139) | 583 (584) | 29.0 (29.0–29.4) / 201 (200) | 3011 (3024) |
+| game | 589 / 538 (n=1) | 1409 (n=1) | — | — | 1228 / 745 (n=1) | 1394 (n=1) | — | — |
 
 ## Comparable matrix (2026-11-12)
 
@@ -20,7 +60,7 @@ The same workloads in every way that runs them, measured the same way, so rows a
   mocks' rounds 1-2 at 17:30–17:50, round 3 at 18:55 (their binaries didn't change in between).
 - Wall; CPU = user+sys of the command and every child (Node, Chromium's processes; KWin's from `/proc`, as a tree not
   ours); peak RSS and PSS of the whole tree's sum, sampled every 0.2 s (bbtales.py's own ~25-34 MB Python included in
-  every bbtest way). Where the sampler missed the largest process's peak (its `ru_maxrss` 25 % higher: the mocks and
+  every bbtales way). Where the sampler missed the largest process's peak (its `ru_maxrss` 25 % higher: the mocks and
   code's launches under 0.5 s) the memory cells are "—"; `ru_maxrss` there: mocks 13 MB, code menu 76, campaign 89,
   save + load 94 MB (the interpreter alone).
 - "—" otherwise: the way doesn't do it (mocks run no game, the KWin demos run no suites, mocks are one process so `-j`
@@ -40,7 +80,7 @@ What it shows:
 3. `-j 8` on the P-cores: nicknames 5.3 s code, 22.5 s engine, 33–34 s for either page; total PSS 0.66 GB code, 1.2 GB
    engine, 2.7 GB jsdom, 3.2 GB Chromium (fun_facts the same order, 0.9 / 1.5 / 2.8 / 3.6 GB).
 4. The ui battle's wall (13.3 s) is well above its CPU (7.5 s): probably the runner waiting on the page (pictures loading, page
-   frames at most `BBTEST_UI_FPS` = 30 a second; UI_VARIANTS.md); not profiled further.
+   frames at most `BBTALES_UI_FPS` = 30 a second; UI_VARIANTS.md); not profiled further.
 5. Earlier figures in this file (below) were taken under other conditions (other CPU sets, `-j`, engine builds,
    the code env before its changes): don't compare them with these.
 
@@ -94,7 +134,7 @@ What it shows:
 
 The same `bench/b_menu.nut`, `b_campaign.nut`, `b_battle.nut` in the original (README, "The original game"), 3 runs
 each, menu, campaign and battle alternating, everything (Python, KWin, Xwayland, Wine, the game) pinned to CPU 2:
-one P-core thread, not the matrix's 2-3, as the game runs on one CPU. Wall is bbtest's, from the start of `launch.sh`
+one P-core thread, not the matrix's 2-3, as the game runs on one CPU. Wall is bbtales's, from the start of `launch.sh`
 to its end (the game quits by itself); "menu" and "campaign" are the runner's marks, the game's real time since its
 VM started (`Time.getRealTimeF`). CPU and memory weren't measured: Wine's processes leave the launched tree.
 Load average (1 min) at the starts 1.7–3.8, Steam's client and other agents' work on the other CPUs.
@@ -109,7 +149,7 @@ Load average (1 min) at the starts 1.7–3.8, Steam's client and other agents' w
   its frame count varies run to run (the engine's is 6051 every time).
 - The first `b_battle` runs (226–233 s) failed only on `[Error State] Invalid game state "TacticalFromWorldState"`
   rows: the original logs an error for `RootState.get()` of a state that's gone, where the engine returns null.
-  `bbtest.nut`'s battle wait now checks `::Tactical.State` instead; the engine's runs are unchanged (6051 frames).
+  `bbtales.nut`'s battle wait now checks `::Tactical.State` instead; the engine's runs are unchanged (6051 frames).
 - On the E-cores (12-19, functional runs, not timed the same way) a nicknames-seed campaign launch took 43–60 s, and
   the nicknames suite's 13 launches about 21 minutes, against the engine's 44 s at `-j 6`.
 
@@ -147,7 +187,7 @@ a stack depth of 33–34 frames.
 | | µs a call | how |
 |---|---|---|
 | original, CPU 2 | 72 median (69–79), 9 rounds of 3 launches | the game's live clock around the loop, minus an empty-function control loop alternating with it (0.04–0.09 µs a call) |
-| engine, CPU 4 (another P-core) | 57.8 median (57.6–60.5), 3 launch pairs | bbtest's launch wall, 200k-call launch minus the 0-call one (0.39–0.44 s) over 600k calls, alternating; the engine's clock counts frames, so the control loops (600k empty calls) are inside this figure |
+| engine, CPU 4 (another P-core) | 57.8 median (57.6–60.5), 3 launch pairs | bbtales's launch wall, 200k-call launch minus the 0-call one (0.39–0.44 s) over 600k calls, alternating; the engine's clock counts frames, so the control loops (600k empty calls) are inside this figure |
  (2026-11-12): rows not comparable with each other
 
 Measured on suor-p1 (i9-13900H: 6 P-cores with 2 threads each + 8 E-cores = 20 threads, 64 GB) on 2026-11-12
@@ -282,29 +322,9 @@ don't matter. Adopted: the condition waits (both examples PASS, also with `SHOT=
 old fixed frame) and `kwin.sh` waiting for the socket instead of 3 s. Not adopted: 240 Hz and VSync off (no gain on
 top).
 
-## Headless engine vs UI: what each can do
+## Headless engine vs UI: resources
 
-Headless (`bbtest`): the game's own scripts run unchanged on the installed `.dat`s and the mods' zips; the UI is
-squirrel-bb's headless client (`squirrel-bb/src/ui_client/`, `native/ui_bridge.rs`).
-
-1. World: campaign start (worldgen, factions, origins and their intro events), world days at any speed, settlements,
-   parties moving and attacking, contracts and events (answered with their first button, or by the test).
-2. Battles: real tactical maps (terrain, heights, line of sight, pathfinding, ZOC), vanilla's and mods' AI on both
-   sides, the engine's scripted player through the real input paths, deaths, injuries, the battle's end and return to
-   the world.
-3. Saves: `saveCampaign`/`loadCampaign` with the mods' serialization hooks, through the world's menu or the main menu.
-4. Squirrel→JS calls (`JSHandle.asyncCall`/`call`): recorded in an ordered log and answered as the vanilla JS would
-   for the generic lifecycle (`onScreenConnected`, `onScreenShown`/`Hidden`, `onModuleShown`/`Hidden` on the next
-   pump); both return `null`, as in the original. bbtest's scenarios can't read that log (codetest's `::__CT.jsCalls`
-   can).
-5. JS→Squirrel callbacks the scripts depend on are emulated: the turn sequence bar's three first-slot callbacks (what
-   starts a turn, `ui_client/turn_sequence_bar.rs`; the code approach had to emulate the same JS in Squirrel), Modern
-   Hooks' loader handshake (`queryData`, `resumeOnInit`), MSU's `connectBackend` late JS. Any other callback (a button,
-   a tooltip query, a settings save) a test calls by hand on the screen's Squirrel object.
-6. Tooltips' Squirrel side: `TooltipEvents` and the mods' hooks on it return the tooltip data (called by the test).
-7. Not there: the mods' JS and CSS, anything the page computes or decides (KNOWN_BUGS #4 of Autopilot, stale status
-   icons; button visibility; DOM bindings such as Fun Facts' per-row tooltips; layout, images, fonts, text fitting),
-   screenshots, input that only the page routes (keys handled in JS: the wait-all popup's Enter/Esc).
+What each env can do: README, "Envs"; what the headless stub client answers: `docs/ENGINE_ISSUES.md`, "The engine".
 
 Resources: a headless launch to a campaign is 2.2 s, 1 core, 115–260 MB; the UI run of the same is ~4.6 s, ~1 core
 on average, 1.07 GB RSS (0.73 GB PSS) with KWin and CEF, plus the GPU, and one at a time per KWin (bb locks its

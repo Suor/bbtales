@@ -5,7 +5,7 @@
 # (measure.py) to $OUT (default work/jsdom_dev/bench.jsonl).
 cd "$(dirname "$0")/.."
 OUT=${OUT:-work/jsdom_dev/bench.jsonl}
-MODS=${BBTEST_MODS:-$HOME/projects/bbm/mods}
+MODS=${BBTALES_MODS:-$HOME/projects/bbm/mods}
 FF=$(ls $MODS/fun_facts/tales/tale_*.nut | grep -v /ui_)
 AP=$(ls $MODS/autopilot/tales/tale_*.nut | grep -v /ui_)
 m() { local label=$1 cpus=$2; shift 2; bench/measure.py -n 1 --label "$label cpus=$cpus" -- taskset -c "$cpus" "$@" >> "$OUT"; }

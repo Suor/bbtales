@@ -177,7 +177,11 @@ CT.world.settlements <- [];
 local function labels() {
     local all = {};
     return {
-        function addLabel(_n) { all[_n] <- {Visible = true, Text = "", Offset = null, Color = null}; return all[_n]; }
+        function addLabel(_n) {
+            all[_n] <- {Visible = true, Text = "", Offset = null, Color = null, BackgroundColor = null,
+                        BackgroundVisible = false, HAlign = 0, VAlign = 0, Size = 0, Z = 0};
+            return all[_n];
+        }
         function getLabel(_n) { return all[_n]; }
         function hasLabel(_n) { return _n in all; }
         function removeLabel(_n) { if (_n in all) delete all[_n]; }
@@ -190,15 +194,21 @@ local function labels() {
     local e = CT.newInstance(_script);
     local bottom = e;
     while (bottom.getdelegate() != null) bottom = bottom.getdelegate();
-    local fog = {visible = false};
+    local fog = {visible = false, ignoreCollision = false};
     local extra = labels();
     extra.isVisibleInFogOfWar <- @() fog.visible;
     extra.setVisibleInFogOfWar <- function (_v) { fog.visible = _v; };
+    extra.isIgnoringCollision <- @() fog.ignoreCollision;
+    extra.setIgnoreCollision <- function (_v) { fog.ignoreCollision = _v; };
     extra.isActor <- @() false;
     foreach (k, v in extra) if (!bottom.rawin(k)) bottom[k] <- v;
     local stub = ::__ctStub("world_entity");
     foreach (k in ["registerThinker", "unregisterThinker", "setVisibility", "setAttackable", "setMovementSpeed",
-                   "setDestination", "setPath", "setOrigin", "spawnParticleEffect", "getVisibility", "onUpdateTick"])
+                   "setDestination", "setPath", "setOrigin", "spawnParticleEffect", "getVisibility", "onUpdateTick",
+                   "move", "fadeAndDie", "getDirection8To", "getDirectionTo", "getDirectionToPos", "getDistanceTo",
+                   "getRelativePos", "getZOffset", "setZOffset", "isImportant", "setImportant", "isOutOfRange",
+                   "isRenderedTop", "setRenderedTop", "isVisible", "setVisible", "isVisibleToEntity",
+                   "isStoringColor", "moveSpriteScale", "removeAllLabels"])
         if (!bottom.rawin(k)) bottom[k] <- stub[k];
     local data = ::__ctInjectEntityNatives(e, _faction, _id);
     data.tile = CT.world.tile;
@@ -229,7 +239,9 @@ local function savedRosters() {
     foreach (id, _ in CT.world.rosters) if (id != 1 && id != 2 && id != 3) ids.push(id);
     // Mods pass string ids too (Clever Recruiter its mod id)
     ids.sort(@(a, b) typeof a == typeof b ? a <=> b : typeof a <=> typeof b);
-    return [1, 3].extend(ids);
+    local out = [1, 3];
+    out.extend(ids);
+    return out;
 }
 
 // The order of the original's World.save (the engine's `save/original/export.rs`): metadata,

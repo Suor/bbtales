@@ -1,17 +1,17 @@
-# UI variants for mod tests: the mods' JS in bbtest
+# UI variants for mod tests: the mods' JS in bbtales
 
-bbtest's default UI is a stub client (README, "Engine issues"): the mods' `ui/` JS never runs. Two ways to run it.
+bbtales's default UI is a stub client (README, "Engine issues"): the mods' `ui/` JS never runs. Two ways to run it.
 
 ## Variant 1: jsdom
 
 The game's real UI page — vanilla `ui/` from the archives (~51k lines of JS with jQuery, jQuery UI, Velocity) and
 every mod's registered JS and CSS — in jsdom 30.1.3 under Node 26, joined to the engine by the Coherent protocol.
 `./bbtales.py --env jsdom` (the runner's README, "The UI page in jsdom"). Engine branch
-`bbtest` (`~/projects/bbm/3rdparty/modern-bb-engine`), commits `edf69c6`, `531ef89`, `43d3086`.
+`bbtales` (`~/projects/bbm/3rdparty/modern-bb-engine`), commits `edf69c6`, `531ef89`, `43d3086`.
 
 ### How it works
 
-- **Rust side** (`bb-ui/src/jsdom.rs`, feature `jsdom`): `NodePage` starts `node bb-ui/jsdom/page.js` and is a
+- **Rust side** (`engine/src/jsdom.rs`, feature `jsdom`): `NodePage` starts `node engine/jsdom/page.js` and is a
   `Transport` of `bridge.rs`'s `UiProtocol`, so the protocol, the JSON wire values and the Squirrel side are those of
   the CEF host. One JSON object per line over the child's stdin/stdout; the game always drives:
   `{"load"}`, `{"tick": ms}`, `{"eval": code}`, `{"run": ["t", event, args...]}` (an SQ→JS call), each answered by
@@ -19,7 +19,7 @@ every mod's registered JS and CSS — in jsdom 30.1.3 under Node 26, joined to t
   `{"reply": ...}`, or first by a nested `{"run"}` when the script calls back into the page — nesting either way,
   as deep as it goes, as in the original; `{"file": url}` (a `coui://` file, from `coui.rs`'s `UiFiles` over the
   launch's archives, so mods shadow vanilla); `{"console": [level, text]}`.
-- **Node side** (`bb-ui/jsdom/page.js`): blocks on stdin between messages (`fs.readSync`), so no page task runs
+- **Node side** (`engine/jsdom/page.js`): blocks on stdin between messages (`fs.readSync`), so no page task runs
   except inside one of the game's messages, as the original's UI ran on the game's thread. Promise callbacks run
   after each outermost message (`setImmediate` before `done`), not inside nested ones.
 - **Coherent's native half**: `window.engine` with `SendMessage`/`BindingsReady`/… before `coherent.js` runs, as
@@ -31,9 +31,9 @@ every mod's registered JS and CSS — in jsdom 30.1.3 under Node 26, joined to t
   code, in insertion order, then fire `load` (Modern Hooks resumes the boot on the last one's), with Coherent's rule
   for a URL inserted again while its first copy waits (it runs right after that copy: Nested Tooltips' `setup.js`,
   `host/script_order.js`). Inserted stylesheet links become `<style>`.
-- **Runner** (`engine/src/bin/bbtest_js.rs`): bbtest with `--ui-js`; boots with
+- **Runner** (`engine/src/bin/bbtales_js.rs`): bbtales with `--ui-js`; boots with
   `boot_menu_with` ticking the page each try (Modern Hooks' handshake happens in the page), ticks the page by
-  1/60 s after every frame, installs `::BBTest_js(code)` (`t.js`) and `::BBTest_mouseOverUI(bool)`.
+  1/60 s after every frame, installs `::BBTales_js(code)` (`t.js`) and `::BBTales_mouseOverUI(bool)`.
 
 ### Time
 
@@ -58,7 +58,7 @@ Shimmed (`page.js`):
    ~150 µs, and the event log's scroll bar asks ~10 times a frame in a battle (`BB_UI_JS_CSS=full` restores it).
 4. `canvas.getContext` → `null`, `scrollTo`/`scrollIntoView` and media `play`/`pause`/`load` no-ops (jsdom's
    "not implemented" noise otherwise).
-5. Whether the mouse is over the page: a host input jsdom can't compute; `::BBTest_mouseOverUI(false)` before mouse
+5. Whether the mouse is over the page: a host input jsdom can't compute; `::BBTales_mouseOverUI(false)` before mouse
    input to the map (otherwise hovers over tiles do nothing, as the cursor counts as over the UI).
 
 Not shimmed (and why it didn't matter here): layout — every size and position is 0 (`offsetWidth`,
@@ -89,7 +89,7 @@ New page errors, triaged:
 | `Cannot read properties of undefined (reading 'css'/'velocity')` at `turnsequencebar_module.js:996/1011` | most battles | vanilla UI: a portrait leaves the turn bar while its first-slot resize animation runs; the animation's end reads the removed portrait's data. No mod on the stack, harmless; in `known_errors.txt` |
 
 Mods' own JS logged no error in either suite. Bugs found or confirmed in the page: Autopilot KNOWN_BUGS #4 (status
-bar shows the previous bro's effect icons after a cost preview; passes with `--swap autopilot=`) and Fun Facts KB8
+bar shows the previous bro's effect icons after a cost preview; passes with `-r '!mod_autopilot_new'`) and Fun Facts KB8
 (Career Stats' obituary tooltip lost to Fun Facts'), in the mods' `FOUND_BUGS.md` ("In the real UI page, jsdom"),
 tests `autopilot/tales/ui_js_kb4.nut`, `fun_facts/tales/ui_js_kb8.nut`; plus JS-level checks that pass:
 Autopilot's five turn-bar buttons and their hover tooltips (`ui_js_buttons.nut`), Fun Facts' obituary row tooltips
@@ -153,7 +153,7 @@ on one P-core (`taskset -c 2-3`, 3 runs each), suites on the 6 P-cores (`0-11`, 
 | fun_facts suite, `-j 4` | 0-11 | — | 31.2–31.8 s / 130–132 s / 1.88–1.89 GB (1.67–1.68) |
 | autopilot suite, `-j 8` | 0-11 | 25.1–25.6 s / 190–195 s / 1.47–1.49 GB (1.40–1.41) | 85.3–89.8 s / 551–582 s / 3.80–3.89 GB (3.35–3.44) |
 
-Per process: the engine (`bbtest_js`) as plain's `bbtest` (73–129 MB in these launches, up to ~260 MB in the
+Per process: the engine (`bbtales_js`) as plain's `bbtales` (73–129 MB in these launches, up to ~260 MB in the
 suites); the Node page 205–260 MB in a launch, up to ~420 MB in the suites. One plain menu run's RSS reads 24 MB:
 the 0.2 s sampler missed the 0.23 s engine. From that:
 
@@ -185,17 +185,17 @@ bbtales --env ui -j 8 fun_facts/tales/tale_*.nut      # any suite with the page
 bbtales --env ui autopilot/tales/tale_ui_page*.nut    # files with `// needs: ui` run only there
 ```
 
-Engine: branch `bbtest` of `~/projects/bbm/3rdparty/modern-bb-engine` (`BBTEST_ENGINE`); `bbtales.py` builds
-`engine/`'s `bbtest_ui` with the `cef` feature (CEF's ~1.8 GB distribution in `target/`). Scenario API (`t.js`, `t.untilJs`, `t.shot`) and
+Engine: branch `bbtales` of `~/projects/bbm/3rdparty/modern-bb-engine` (`BBTALES_ENGINE`); `bbtales.py` builds
+`engine/`'s `bbtales_ui` with the `cef` feature (CEF's ~1.8 GB distribution in `target/`). Scenario API (`t.js`, `t.untilJs`, `t.shot`) and
 pitfalls: README, "The real UI page".
 
-Commits on `bbtest`:
+Commits on `bbtales`:
 
 1. `feat(bb-ui): headless host, the page in software and on the game's clock` — `HostConfig::headless`
    (`host/mod.rs`, `paint_sink.rs`'s `MemoryFrame`, `client.rs`'s `on_paint`, `opening.rs`, `app.rs`), and
    `virtual_time.js` injected into the renderer.
 2. `feat(bb-ui): bbtest_ui example, the bbtest scenario runner with the real page` — the runner on a headless
-   `UiSession` (+ `UiSession::engine_mut`), natives `BBTest_js(code)`, `BBTest_shot(name)`.
+   `UiSession` (+ `UiSession::engine_mut`), natives `BBTales_js(code)`, `BBTales_shot(name)`.
 3. `fix(bb-ui): the page's game clock covers new Date() and reports pictures loading`.
 4. `fix(bb-ui): bbtest_ui runs the scripted player and keeps the page's clock going`.
 
@@ -204,7 +204,7 @@ Commits on `bbtest`:
 A frame is `UiSession::step_unparked` (park the page, the game's frame, let the page run if it has work — a page
 with nothing to do stays parked, no round trip), then the page's clock, then the scripted player (`__autoplay`), then
 the test's tick with the page parked. Page frames (layout, paint, CSS animation steps) are begun at most
-`BBTEST_UI_FPS` (30) times a real second.
+`BBTALES_UI_FPS` (30) times a real second.
 
 JS timers follow the game's time, not the wall clock (`bb-ui/src/host/virtual_time.js`): once the menu has booted,
 `setTimeout`/`setInterval`, `requestAnimationFrame`, `performance.now()`, `Date.now()` and `new Date()` advance only
@@ -252,7 +252,7 @@ that times out saves `timeout_<n>.png` and lists the shown screens.
    - **Fun Facts KB8 reproduced**: with Career Stats 1.0.2 (Reforged 0.9.3) the obituary row's tooltip shows only
      Fun Facts' "Died once", never Career Stats' "DMG Dealt …" (`fun_facts/tales/tale_ui_career_stats.nut`).
 4. Engine-side finds on the way, fixed in the runner: the `fresh=1` reload and `t.load` didn't wait for the load
-   itself (it starts after the loading screen's fade-in), so tests ran on the old world (README, Runner issues); the
+   itself (it starts after the loading screen's fade-in), so tests ran on the old world (docs/HISTORY.md, "Runner issues"); the
    scripted player (`__autoplay`) has to run after each frame, as `harness::run_frame` does.
 
 ### Resources
@@ -260,7 +260,7 @@ that times out saves `timeout_<n>.png` and lists the shown screens.
 Measured 2026-11-12 on suor-p1 with `bench/ui_page.sh` (`bench/measure.py`; A/B alternating run by run, each side
 pinned with `taskset`: one-launch rows on one P-core, CPUs 2-3; suites on the P-cores, 0-11; median of 3 (min),
 suites median of 2). CPU = user+sys of the whole tree incl. Chromium's processes (and KWin's for the KWin rows);
-RSS/PSS = peak of the tree's sum, sampled every 0.2 s. Another agent ran bbtest suites meanwhile: load average
+RSS/PSS = peak of the tree's sum, sampled every 0.2 s. Another agent ran bbtales suites meanwhile: load average
 7–15 at the starts, so absolute walls are noisy; compare rows of the same block.
 
 | Scenario | Variant | Wall s | CPU s | Peak RSS / PSS | Largest process |
@@ -282,7 +282,7 @@ RSS/PSS = peak of the tree's sum, sampled every 0.2 s. Another agent ran bbtest 
 | Autopilot buttons + tooltip check, CPUs 2-3 | KWin + `bb` (`autopilot_buttons.sh`) | 6.49 (6.48) | 5.5 | 1.12 / 0.74 GB | 517 MB |
 | | **page** (`autopilot/tales/tale_ui_page.nut -k buttons`) | 3.38 (3.36) | 2.8 | 836 / 596 MB | 407 MB |
 
-- A page launch is 3 processes (`bbtest_ui` with Chromium's browser, in-process GPU and network; the renderer; one
+- A page launch is 3 processes (`bbtales_ui` with Chromium's browser, in-process GPU and network; the renderer; one
   more Chromium child), ~0.4 GB PSS at the menu and ~0.55 GB in a battle against 0.08–0.14 GB headless; RSS sums double count
   the shared CEF library, PSS doesn't.
 - Boot costs +0.4 s, a campaign start +0.8 s; a battle ~2.8× the wall and ~3.2× the CPU: the page is busy all

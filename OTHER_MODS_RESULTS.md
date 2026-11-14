@@ -4,7 +4,7 @@ Headless game-scenario suites for hackflow's mods besides nicknames, fun_facts a
 modern-bb-engine through this runner (vanilla 1.5.2 + Modern Hooks 0.6.0 + MSU 1.8.0 + stdlib,
 hackflow's mod_hooks shim; Reforged 0.8.18 where the mod claims compatibility). Each mod's suite
 is `~/projects/bbm/mods/<mod>/tales/` with its `README.md` and, where something was found,
-`FOUND_BUGS.md`. Known-bug ids follow `KNOWN_BUGS_other_mods.md` (`CA-KB1` = camps_and_artifacts
+`FOUND_BUGS.md`. Known-bug ids follow the mod's `KNOWN_BUGS.md` (`CA-KB1` = camps_and_artifacts'
 #1); new bugs are `CA1`, `IW1`, …. A bug test fails while the bug is open.
 
 ```bash
@@ -19,36 +19,39 @@ Packed and `--isolate` give the same statuses for every bug test. `nicknames` (4
 
 ## Per mod
 
-| Mod | Tests | Pass | Fail | Bugs (fail now) | Known bugs: repro status |
-| --- | --- | --- | --- | --- | --- |
-| camps_and_artifacts | 24 | 18 | 6 | CA-KB1, CA-KB3, CA-KB6, CA-KB8 | #1 #3 #6 #8 reproduced (#3 after an arena fight); #9 #11 regressions pass; #2 not reproduced (also with Crock Pot 0.8.0, mechanism confirmed), #7 not reproduced; #4 #16 #17 Legends/SSU, #5 UI |
-| retinue_ups | 14 | 11 | 3 | RU-KB1, RU1, RU2 | #1 reproduced; #2 not reproduced in-session (restart/Legends untestable); #3 passes |
-| elite_few | 18 | 13 | 5 | EF-KB1 (stub), EF-KB2, EF-KB3 (partly), EF1, + 1 control | #1 #2 reproduced, #3 partly; #8 not reproduced in vanilla with Clever Recruiter 2.1.6 (Legends path, mechanism confirmed); #6 tutorial not tested; #4 #5 #9 #10 SSU/Legends |
-| bro_studio | 17 | 16 | 1 | BS1 (stdlib) | #1 (also with Gifted) #2 #3 not reproduced; #6 passes |
-| necro | 14 | 10 | 4 | NE-KB1, NE-KB2, NE1, NE2 | #1 #2 reproduced; #4 #5 pass; #3 maybe by design, #6 no report |
-| hackflows_perks | 12 | 10 | 2 | HP-KB2, HP1 | #2 reproduced with Sato's mod; #1 not reproduced; #3 passes |
-| AC | 11 | 9 | 2 | AC-KB1 (2 tests) | #1 reproduced (every type); #2 not reproduced w/o Hardened; #5 (tamed Alp) not reproduced; #3 passes |
-| druid | 10 | 10 | 0 | — | #1 not reproduced (vanilla and Reforged, every beast type) |
-| perma | 9 | 9 | 0 | — | #1 #2 regressions pass |
-| fix_reforged | 0 | – | boot | FR1 | (no known bugs) |
-| immortal_warriors | 20 | 18 | 2 | IW1, IW2 | #1 not reproduced on 13 vanilla origins (Legends-only) |
-| standout_enemies | 6 | 4 | 2 | SE-KB1, SE-KB2 | #1 #2 reproduced |
-| useful | 7 | 7 | 0 | — | #1 regression passes |
-| background_perks | 21 | 21 | 0 | — | #1 not reproduced (14 origins); #2 passes; #3 Legends |
-| fixes | 6 | 5 | 1 | FX1 | — |
-| more_blood | 4 | 3 | 1 | MB1 | — |
-| translations | 4 | 3 | 1 | TR1 | — |
-| challenges | 10 | 10 | 0 | — | Legends report untestable |
-| mod_beast_loot | 4 | 4 | 0 | — | "doesn't work in vanilla" not reproduced |
-| cheap_meat | 4 | 4 | 0 | — | — |
-| heal_repair_fix | 10 | 10 | 0 | — (README outdated, repair half a no-op on 1.5.2) | — |
-| events_delayed_fix | 4 | 4 | 0 | — | — |
-| renamer | 3 | 3 | 0 | — | — |
-| stupid_game | 6 | 6 | 0 | — | — |
-| random_perk | 2 | 2 | 0 | — (JS-only, smoke) | — |
+Which known bugs reproduce: each mod's `KNOWN_BUGS.md`, "Repro status".
+
+| Mod | Tests | Pass | Fail | Bugs (fail now) |
+| --- | --- | --- | --- | --- |
+| camps_and_artifacts | 24 | 18 | 6 | CA-KB1, CA-KB3, CA-KB6, CA-KB8 |
+| retinue_ups | 14 | 11 | 3 | RU-KB1, RU1, RU2 |
+| elite_few | 18 | 13 | 5 | EF-KB1 (stub), EF-KB2, EF-KB3 (partly), EF1, + 1 control |
+| bro_studio | 17 | 16 | 1 | BS1 (stdlib) |
+| necro | 14 | 10 | 4 | NE-KB1, NE-KB2, NE1, NE2 |
+| hackflows_perks | 12 | 10 | 2 | HP-KB2, HP1 |
+| AC | 11 | 9 | 2 | AC-KB1 (2 tests) |
+| druid | 10 | 10 | 0 | — |
+| perma | 9 | 9 | 0 | — |
+| fix_reforged | 0 | – | boot | FR1 |
+| immortal_warriors | 20 | 18 | 2 | IW1, IW2 |
+| standout_enemies | 6 | 4 | 2 | SE-KB1, SE-KB2 |
+| useful | 7 | 7 | 0 | — |
+| background_perks | 21 | 21 | 0 | — |
+| fixes | 6 | 5 | 1 | FX1 |
+| more_blood | 4 | 3 | 1 | MB1 |
+| translations | 4 | 3 | 1 | TR1 |
+| challenges | 10 | 10 | 0 | — |
+| mod_beast_loot | 4 | 4 | 0 | — |
+| cheap_meat | 4 | 4 | 0 | — |
+| heal_repair_fix | 10 | 10 | 0 | — (README outdated, repair half a no-op on 1.5.2) |
+| events_delayed_fix | 4 | 4 | 0 | — |
+| renamer | 3 | 3 | 0 | — |
+| stupid_game | 6 | 6 | 0 | — |
+| random_perk | 2 | 2 | 0 | — (JS-only, smoke) |
 
 Every mod has a `smoke.nut` (boot, mod registered, an AI battle won, 2 days, save/load); the 12
-claiming Reforged compatibility also `smoke_reforged.nut`. All pass except fix_reforged's.
+claiming Reforged compatibility also `smoke_reforged.nut`, each a `::BBTales.smokeTests` call (runner README).
+All pass except fix_reforged's.
 
 ## Bugs found (new) and reproduced (known), by severity
 
@@ -87,14 +90,9 @@ Low
 22. **MB1** More Blood overwrites `::EventsFix` (copy-paste of the global name).
 23. **TR1** price lines with nothing after "%" stay English (Rosetta's trailing `line` can't match empty at the end; unconfirmed that the mod prints such a line).
 
-## Engine divergences and runner notes (in the runner README)
+## Engine divergences and runner notes
 
-- `"2.6".tofloat()` keeps 64 bits while the literal is f32: `require("stdlib >= 2.6")` fails at boot
-  (Bro Studio). Worked around with `// allow-errors:`.
-- Same-named scenario files with the same header collide in one launch (one silently lost).
-- Errors through a native `acall` are logged even when caught; the loot screen is never taken;
-  `t.battle` entities with `Party` need a `WeakTableRef`; Reforged's `onRemovedFromMap activeEntity
-  null` still shows up in some AI battles (filtered in the Reforged smoke tests and AC/druid helpers).
+In the runner README: "Writing scenarios: pitfalls" and "Engine issues".
 
 ## Not tested, and why
 
@@ -112,14 +110,12 @@ Low
 ## Reforged 0.9.3 re-run (2026-11-12)
 
 The 27 scenario files whose header names Reforged 0.8.18 (12 mods' `smoke_reforged.nut` and `reforged*.nut`, plus
-autopilot's, fun_facts', nicknames' `reforged_bp.nut`, C&A's `discord_bugs_crock_pot.nut`), run unchanged with
-`--swap` onto the newest stack (`mods/VERSIONS.md`): Modern Hooks 0.7.0 + MSU 1.9.0 (`fw9`), Reforged 0.9.3 with its
-frameworks (`reforged9`), Crock Pot 0.10.6 for 0.8.0, Black Pyramid 1.4.4 for 0.4:
+autopilot's, fun_facts', nicknames' `reforged_bp.nut`, C&A's `discord_bugs_crock_pot.nut`), run unchanged on
+the newest stack (`mods/VERSIONS.md`): Modern Hooks 0.7.0 + MSU 1.9.0, Reforged 0.9.3 with its frameworks, Crock Pot
+0.10.6 for 0.8.0, Black Pyramid 1.4.4 for 0.4. With today's CLI (README, "Mods"):
 
 ```bash
-./bbtales.py -j 12 --swap fw=fw9 --swap mod_framework-0.8.17-russian.zip= \
-  --swap mod_reforged_core-0.8.18-russian.zip=reforged9 --swap mod_crock_pot-russian.zip=mod_crock_pot-0.10.6.zip \
-  --swap mod_Black_Pyramid_0.4_eng_0.4_Z3ILe0WK1.zip=mod_Black_Pyramid-1.4.4_eng.zip <those files>
+./bbtales.py -r mod_reforged==0.9.3 -r mod_modular_vanilla -r mod_crock_pot==0.10.6 -r mod_black_pyramid==1.4.4 <those files>
 ```
 
 61 tests either way; non-passing 12 on 0.8.18 → 11 on 0.9.3, plus fix_reforged's boot failure (FR1) on both.
@@ -136,22 +132,22 @@ So every bug reproduced on Reforged 0.8.18 is still there on 0.9.3 and nothing n
 
 The reports skipped before as needing Legends / Hardened / SSU / newer Reforged, now on the real mods
 (`mods/VERSIONS.md`): new files `<mod>/tales/tale_{legends,hardened,cr218,legacy}*.nut` (details in each mod's
-`FOUND_BUGS.md`, repro lines in `KNOWN_BUGS_other_mods.md` "Repro status (Discord section)" 8–9). Added tests only;
+`FOUND_BUGS.md`, repro lines in its `KNOWN_BUGS.md`, "Repro status (Discord section)"). Added tests only;
 the counts above are unchanged.
 
-| Mod | New tests | Pass | Fail | Bugs (fail now) | Known bugs: repro status |
-| --- | --- | --- | --- | --- | --- |
-| camps_and_artifacts | 6 | 4 | 2 | CA-KB16 ×2 | #2 not reproduced with real Hardened (+ Crock Pot 0.10.6); #16 reproduced; #4 #7 not reproduced on Legends 19.4; #17 SSU doesn't boot |
-| elite_few | 12 (2 controls) | 8 | 4 | EF-KB1 ×2 (real Hardened), EF-KB10, EF2 | #1 #10 reproduced; #5 #9 not reproduced; #8 not reproduced with CR 2.1.8; #4 SSU |
-| AC | 1 | 0 | 1 | AC-KB2 | #2 reproduced with real Hardened |
-| bro_studio | 4 | 4 | 0 | — | #2 not reproduced with Hardened; #4 regression passes on Legends |
-| retinue_ups | 3 | 1 | 2 | RU-KB2 (Legends), RU-L1 | #2 reproduced on Legends 19.4.23 |
-| immortal_warriors | 4 | 2 | 2 | IW-KB1 ×2 (Legends) | #1 reproduced on Legends (vanilla origins Legends re-hooks) |
-| background_perks | 7 | 3 | 4 | BP-KB4 ×2, BP-L1 ×2 | #3 not reproduced on Legends 19.4.23; #4 reproduced |
-| challenges | 3 | 2 | 1 | CH-L1 | Legends level-up: UI data fine, the button is JS |
-| useful | 1 | 1 | 0 | — | #2 not reproduced on Legends 19.4.23 |
-| perma | 4 | 4 | 0 | — | Legacy bridge not reproduced (Legacy 2.13) |
-| necro | 1 | 1 | 0 | — | Hardened 1.26.3: perks fine |
+| Mod | New tests | Pass | Fail | Bugs (fail now) |
+| --- | --- | --- | --- | --- |
+| camps_and_artifacts | 6 | 4 | 2 | CA-KB16 ×2 |
+| elite_few | 12 (2 controls) | 8 | 4 | EF-KB1 ×2 (real Hardened), EF-KB10, EF2 |
+| AC | 1 | 0 | 1 | AC-KB2 |
+| bro_studio | 4 | 4 | 0 | — |
+| retinue_ups | 3 | 1 | 2 | RU-KB2 (Legends), RU-L1 |
+| immortal_warriors | 4 | 2 | 2 | IW-KB1 ×2 (Legends) |
+| background_perks | 7 | 3 | 4 | BP-KB4 ×2, BP-L1 ×2 |
+| challenges | 3 | 2 | 1 | CH-L1 |
+| useful | 1 | 1 | 0 | — |
+| perma | 4 | 4 | 0 | — |
+| necro | 1 | 1 | 0 | — |
 
 New bugs: **EF2** (medium) Clever Recruiter 2.1.8 runs `buildAttributes` twice per recruit (first with rolls pinned to
 max), so Elite Few rolls and adds the master trait twice (vanilla; on Legends the hooks wrap in another order);
@@ -184,9 +180,45 @@ hash no script has: the stream is shifted). A real bug of Black Pyramid 0.4, not
   after a return to the main menu (`service/data/logs/Reforged/1545767305911210085/log.html`).
 - Without nicknames: the same (`thirdparty/bp_load.nut`, removed 2026-11-13: BP's bug, fixed in 1.x). Black Pyramid 1.4.4 + Reforged 0.9.3 (`bp_load_144.nut`): both
   loads pass, its `item_serialize.nut` reads the bool always ("symmetric with the writer").
-- Repro: `./bbtales.py thirdparty/bp_load.nut thirdparty/tale_bp_load_144.nut`: "load as from the main menu" swaps in new
-  empty flags before `t.load` (as a new `world_state` has); BP 0.4 ERROR (by design, until it's fixed), 1.4.4 PASS.
+- Repro: `./bbtales.py thirdparty/tale_bp_load_144.nut`: "load as from the main menu" swaps in new empty flags
+  before `t.load` (as a new `world_state` has); 1.4.4 PASS, BP 0.4 (the removed `bp_load.nut`) gave ERROR.
   The real main-menu path: `--snapshot` (after a `--snapshot -k running` run made the snapshot) fails the BP 0.4 launch
   at its start with the same error, and runs the 1.4.4 one.
 - The code approach (`code/`) can't tell: Reforged 0.8.18 boots there with 21 errors and its in-campaign
   load already fails (`RF_LastVisitSituations` in Reforged's `contract_manager` hook), and saves don't outlive a test.
+
+## Known bugs of mods without a file
+
+Collected 2026-11-11, Discord deep search 2026-11-12; sources and link formats as in any `mods/<mod>/tales/KNOWN_BUGS.md`.
+
+### mod_vap
+
+Nexus 648, dead. Game freezes at "run them down / it's over" when enemies flee: Nexus bug https://www.nexusmods.com/battlebrothers/mods/648?tab=bugs&issue_id=710967 (1.8, no log); 2.1 vanished from MSU settings: Nexus https://www.nexusmods.com/battlebrothers/mods/648?tab=posts&jump_to_comment=133098317. Unclear, superseded by Bro Studio.
+
+- Repro status (headless, 2026-11-12): reports untestable (Legends / UI).
+- Discord deep search: nothing new. Skipped: hackflow's own 2023 report that `!mod_vap` in a `mods_queue` string
+  fails under Modern Hooks — a Modern Hooks issue.
+
+### No known bugs
+
+cheap_meat, heal_repair_fix (item-loss reports were vanilla), more_blood (only a duplicate install), renamer, events_delayed_fix
+(the `mod_events_delayed_fix.nut : 22/64` frames in Legends logs come from Legends' own bundled copy `events_delayed_fix_legends`),
+fixes, fix_reforged, random_perk, stupid_game, translations.
+
+- Repro status (headless, 2026-11-12): smoke + core tests; new: FX1 (fixes, Reforged without mod_hooks),
+  MB1 (more_blood clobbers `::EventsFix`), TR1 (translations), FR1 (fix_reforged doesn't boot on Reforged 0.8.x).
+- Discord deep search: nothing new for events_delayed_fix, fixes, fix_reforged, heal_repair_fix, more_blood,
+  random_perk, renamer, translations, cheap_meat. Skipped:
+  - heal_repair_fix: Legends 16.4.3 save crash after 50 days (2023-11-20) — 6-month-old Legends + 2-year-old PTR, log has no script errors (`discord_logs/legends_1176098222758965248_log.html`).
+  - events_delayed_fix: Reforged devs say it is redundant since vanilla 1.5.1.4 (Darxo https://discord.com/channels/1006908336991645757/1283857645492502549/1353632468250656778, Lord Midas …/1300271663744680026/1381215793768960043) — consider marking it obsolete on Nexus; not a bug.
+
+### XBE / Rosetta (not in `mods/`, one line each)
+
+- XBE `gardener_provides_mysterious_herbs_event` broke (Reforged, 2025-05-08); fixed in battle-brothers-xbe `943ed66`:
+  https://discord.com/channels/1006908336991645757/1369635691516137514/1370231422480027660.
+- XBE falconer bug, test build `mod_backgrounds_and_events_0.7_FIX1.zip`:
+  https://discord.com/channels/1006908336991645757/1299045289574928396/1373917190939476028 (2025-05-19).
+- XBE event `candidates_town_watchman` error, likely an old version (Darxo, 2025-05-12):
+  https://discord.com/channels/1006908336991645757/1371424395486040124/1371430987841671240.
+- Rosetta: Russian translation changing `m.Categories` broke MSU `isWeaponType()` (Weapon Master, Sanguinary); fix
+  shipped in Rosetta: https://discord.com/channels/1006908336991645757/1323598180885073973/1326000474238746726 (2025-01-07).

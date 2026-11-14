@@ -1,10 +1,9 @@
-// Entry point, run by codetest.py with cwd = the run's vfs (vanilla under scripts/ + mods):
+// Entry point, run by codetest.py in sqbb with cwd = the run's vfs (its vfs.layers: vanilla + mods):
 //   squirrel loader.nut <codetest dir> <test file> <name filter> <verbose 0|1>
 // BB's module system (include/inherit/new/isKindOf/IO), the exe's natives as stubs, the
 // vanilla boot (scripts/preload), then the test file.
 local HERE = vargv[0], TEST = vargv[1], FILTER = vargv[2], VERBOSE = vargv[3] == "1";
 
-dofile("__index.nut", true);
 // Errors are reported where caught, with the stack they were raised at kept here.
 seterrorhandler(function (_e) {
     local stack = [];
@@ -44,9 +43,11 @@ local function basename(_path) {
 local function classHash(_path) {
     local h = 0;
     foreach (c in _path) {
-        h = (h * 37 + (c > 127 ? c - 256 : c)) & 0xFFFFFFFF;
+        h = h * 37 + (c > 127 ? c - 256 : c);
+        // 3.2's ints are 64-bit: wrap to 32 bits, sign-extended.
+        if (_intsize_ == 8) h = (h << 32) >> 32;
     }
-    return h >= 0x80000000 ? h - 0x100000000 : h;
+    return h;
 }
 CT.norm <- norm; CT.basename <- basename; CT.classHash <- classHash;
 
@@ -192,7 +193,10 @@ local function newInstance(_path) {
     CT.counts[n] <- (n in CT.counts ? CT.counts[n] : 0) + 1;
     levels[0].InstanceName <- basename(n) + "@" + CT.counts[n];
     inst.ClassNameHash <- classHash(n);
-    if ("create" in inst) inst.create();
+    // Through the levels: a class may inherit its create (`in` sees only the leaf's own slots)
+    local create = null;
+    try { create = inst.create; } catch (e) {}
+    if (create != null) create.call(inst);
     return inst;
 }
 

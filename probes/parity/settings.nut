@@ -1,5 +1,5 @@
 // mode: menu
-// The settings scripts read are the same in every env: bbtest.nut pins the gameplay ones (README, "Determinism
+// The settings scripts read are the same in every env: bbtales.nut pins the gameplay ones (README, "Determinism
 // across envs"), the rest start so.
 test("settings", function (t) {
     local pick = function (_obj, _keys) {

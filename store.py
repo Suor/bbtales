@@ -289,7 +289,7 @@ def read_all(paths):
         else:
             todo.append((p, key))
     if todo:
-        print(f"bbtest: reading {len(todo)} store zips (cached in {CACHE.relative_to(HERE)}) ...", file=sys.stderr)
+        print(f"bbtales: reading {len(todo)} store zips (cached in {CACHE.relative_to(HERE)}) ...", file=sys.stderr)
         with concurrent.futures.ThreadPoolExecutor(8) as ex:
             for p, key, data in ex.map(_read_one, todo):
                 out[p] = data
@@ -365,7 +365,7 @@ class Store:
         rows = []
         mods_dir = HERE / "mods"
         for p in sorted(mods_dir.glob("*.zip")):
-            rows.append(("bbtest", p, None))
+            rows.append(("bbtales", p, None))
         for src, index, d in INDICES:
             f = SOURCES / index
             if not f.exists():
@@ -391,7 +391,7 @@ class Store:
             sha = r.get("sha256") if r else None
             if not sha:  # mods/ and GitHub assets carry no hash in an index
                 sha = self._sha(p)
-            if src == "bbtest":
+            if src == "bbtales":
                 r = by_sha_row.get(sha)
             if sha in seen:
                 continue
@@ -434,7 +434,7 @@ class Store:
 
     def _is_release(self, id, src, name):
         """The user's own mods: a published file, or a local one named as `make zip` names a release."""
-        if src in ("nexus", "gh", "bbtest"):
+        if src in ("nexus", "gh", "bbtales"):
             return True
         prefix = self.dev[id][1]
         return src == "local" and re.fullmatch(rf"{re.escape(prefix)}_\d+(\.\d+)*\.zip", name) is not None
@@ -487,7 +487,7 @@ def dev_info(d):
 
 
 def dev_reqs(d, id):
-    """What a working copy requires, read as from its zip (a private one: bbtest runs in parallel)."""
+    """What a working copy requires, read as from its zip (a private one: bbtales runs in parallel)."""
     tmp = WORK / "store_dev"
     tmp.mkdir(parents=True, exist_ok=True)
     z = tmp / f"{d.name}.{os.getpid()}.{threading.get_ident()}.zip"
@@ -507,7 +507,7 @@ def dev_reqs(d, id):
 def best(cands, spec_text, latest=False):
     ok = [e for e in cands if match(e.version, spec_text) and (latest or not is_pre(e.version)
                                                                  or any(is_pre(c.split("=")[-1]) for c in spec_text.split(",") if "=" in c))]
-    order = {s: i for i, s in enumerate(["bbtest", "gh", "nexus", "local", "discord"])}
+    order = {s: i for i, s in enumerate(["bbtales", "gh", "nexus", "local", "discord"])}
     ok.sort(key=lambda e: (vkey(e.version) or ((), 0, ()), -len(e.provides), -order[e.source]), reverse=True)
     return ok[0] if ok else None
 
@@ -613,7 +613,7 @@ def build_dev(e, out_dir):
     """Zip a working copy as `make install` would, without its checks, as `<prefix>_<version>.zip`."""
     src = e.dir
     run = lambda *cmd: subprocess.run(cmd, cwd=src, capture_output=True, text=True)
-    sources = run("make", "-s", "--eval", "bbtest-vars: ; @echo $(SOURCES)", "bbtest-vars").stdout.split()
+    sources = run("make", "-s", "--eval", "bbtales-vars: ; @echo $(SOURCES)", "bbtales-vars").stdout.split()
     run("make", "-s", "include")  # generates i_* includes, where the mod has them
     files = set()
     git = run("git", "ls-files", "--cached", "--others", "--exclude-standard", "--", *sources)

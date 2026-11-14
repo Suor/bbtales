@@ -4,7 +4,7 @@
     ./rngdiff.py RUN_A RUN_B [-k NAME] [-C 5]
 
 A run is a launch dir (`work/runs/<stamp>/<n>/`, its events.log) or a run dir (its launches' logs read together).
-Without --draws in both runs only the BBTEST_RNG rows (count, hash, marks per battle and t.days) are compared.
+Without --draws in both runs only the BBTALES_RNG rows (count, hash, marks per battle and t.days) are compared.
 """
 import argparse, html, re
 from pathlib import Path
@@ -23,12 +23,12 @@ def load(path: Path):
             if not line.startswith("ROW "):
                 continue
             text = html.unescape(line.split(" ", 3)[3]) if line.count(" ") >= 3 else ""
-            if text.startswith("BBTEST_BEGIN "):
-                cur = tests.setdefault(text[13:], {"rng": [], "draws": []})
-            elif text.startswith("BBTEST_RNG ") and cur is not None:
+            if text.startswith("BBTALES_BEGIN "):
+                cur = tests.setdefault(text[len("BBTALES_BEGIN "):], {"rng": [], "draws": []})
+            elif text.startswith("BBTALES_RNG ") and cur is not None:
                 cur["rng"].append(text.split(" | ", 1)[1])
-            elif text.startswith("BBTEST_DRAWS ") and cur is not None:
-                for e in text[13:].split(" ; "):
+            elif text.startswith("BBTALES_DRAWS ") and cur is not None:
+                for e in text[len("BBTALES_DRAWS "):].split(" ; "):
                     if m := ENTRY.match(e):
                         cur["draws"].append((int(m[1]), m[2], m[3]))
     return tests

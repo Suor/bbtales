@@ -1,4 +1,4 @@
-// Test registry and asserts (the names and semantics of bbtest's `t`), the test world.
+// Test registry and asserts (the names and semantics of bbtales's `t`), the test world.
 local CT = ::__CT;
 local tests = [];
 ::test <- function (_name, _fn) { tests.push({name = _name, fn = _fn}); };
@@ -36,7 +36,7 @@ local function where() {
     for (local i = 2; i < 12; i++) {
         local info = ::getstackinfos(i);
         if (info == null) break;
-        if (info.src.find("bbtest/code/") == null && info.src != "NATIVE") return info.src + ":" + info.line;
+        if (info.src.find("bbtales/code/") == null && info.src != "NATIVE") return info.src + ":" + info.line;
     }
     return "?";
 }
@@ -72,12 +72,12 @@ local Ctx = class {
 
 // A new world for each test: world_state.onInit without the campaign start, the managers the
 // scripts reach through ::World on a real (hooked) world_state instance.
-// A stand-in for a part of the world map: under bbtest (--env code) what it doesn't model raises
-// ::BBTest.Unsupported, so the test is skipped rather than run on a null.
+// A stand-in for a part of the world map: under bbtales (--env code) what it doesn't model raises
+// ::BBTales.Unsupported, so the test is skipped rather than run on a null.
 ::__ctWorldStub <- function (_name, _fields) {
-    if (!("Unsupported" in ::BBTest)) return ::__ctStub(_name, _fields);
+    if (!("Unsupported" in ::BBTales)) return ::__ctStub(_name, _fields);
     return _fields.setdelegate({
-        function _get(_k) { throw ::BBTest.Unsupported(_name + "." + _k + ": no world map"); }
+        function _get(_k) { throw ::BBTales.Unsupported(_name + "." + _k + ": no world map"); }
     });
 }
 
@@ -177,8 +177,8 @@ CT.updateStates <- function () {
     foreach (id, r in CT.world.rosters) r.clear();
     CT.world.entities.clear();
     CT.world.player = null;
-    // Under bbtest a launch's saves (fresh=1's) outlive a new campaign, as on disk.
-    if (!("Unsupported" in ::BBTest)) CT.saves.clear();
+    // Under bbtales a launch's saves (fresh=1's) outlive a new campaign, as on disk.
+    if (!("Unsupported" in ::BBTales)) CT.saves.clear();
     CT.battle.active = false;
     CT.battle.entities.clear();
     foreach (r in [CT.battle.casualty, CT.battle.survivor, CT.battle.retreat, CT.battle.temporary]) r.clear();
@@ -289,7 +289,7 @@ local beforeEach = [];
 // Set the world clock to day `_d` (World.getTime().Days == _d).
 ::CT.setDay <- function (_d) { CT.time.virtual = _d * 105.0 + 1.0; };
 
-// A new campaign as the main menu starts it (its new-campaign module's Start, as bbtest.nut on the
+// A new campaign as the main menu starts it (its new-campaign module's Start, as bbtales.nut on the
 // engine): the menu's loading screen adds the world state, which gets the settings from the menu and
 // runs its real, hooked onInit (managers, UI, init: startNewCampaign, show). The map parts are
 // stubbed: no worldgen or settlements (named stand-ins), the player party on a stub tile, only the
@@ -306,6 +306,8 @@ local beforeEach = [];
                 "createNomads", "createOrcs", "createGoblins", "createUndead", "createZombies"]) {
             try { this[f](); } catch (e) { ::__ctReportError("campaign", "faction_manager." + f, e); }
         }
+        // No world simulation, with what mods add to it on the instance (mods_hookNewObject) too.
+        foreach (f in ["uncoverSettlements", "runSimulation"]) this[f] <- function (...) {};
     };
     foreach (f in ["uncoverSettlements", "runSimulation"]) fm[f] = function (...) {};
     CT.protos["scripts/entity/world/entity_manager"].buildRoadAmbushSpots = function (...) {};
@@ -320,15 +322,15 @@ local beforeEach = [];
     foreach (sc in ::Const.ScenarioManager.m.Scenarios) sc.onSpawnPlayer = function () {
         ::World.State.m.Player = ::World.spawnEntity("scripts/entity/world/player_party", 0, 0);
     };
-    if ("newCampaign" in ::BBTest) {
-        ::BBTest.newCampaign();
+    if ("newCampaign" in ::BBTales) {
+        ::BBTales.newCampaign();
         CT.uiPump();
-        ::BBTest.startCampaign(_seed, _origin);
+        ::BBTales.startCampaign(_seed, _origin);
     } else menu.m.MainMenuScreen.getNewCampaignMenuModule().onStartButtonPressed({companyName = "Codetest Company",
         banner = "banner_1", combatDifficulty = 1, economicDifficulty = 1, budgetDifficulty = 1, ironman = false,
         explorationDifficulty = false, lateGameCrisis = 0, permanentDestruction = false, seed = _seed, origin = _origin});
     // The loading screen's show is answered (onScreenShown) the pump after; its listener adds the world.
-    // MSU's new-campaign settings screen, if shown on the way, is saved as is (as bbtest on the engine).
+    // MSU's new-campaign settings screen, if shown on the way, is saved as is (as bbtales on the engine).
     for (local i = 0; i < 6 && CT.getState("WorldState") == null; i++) {
         if ("MSU" in getroottable() && ::MSU.SettingsScreen.isVisible()) ::MSU.SettingsScreen.onSaveButtonPressed({});
         CT.uiPump();
@@ -366,7 +368,7 @@ local beforeEach = [];
     p.IsWithoutAmbience = true;
     p.IsFleeingProhibited = true;
     foreach (k, v in _props) p[k] <- v;
-    // As bbtest's t.battle: entities without a faction are the bandits'.
+    // As bbtales's t.battle: entities without a faction are the bandits'.
     local bandits = ::World.FactionManager.getFactionOfType(::Const.FactionType.Bandits).getID();
     foreach (e in p.Entities) if (!("Faction" in e)) e.Faction <- bandits;
     if (_setup != null) _setup(p);
@@ -416,6 +418,6 @@ local beforeEach = [];
     }
 };
 
-// For helpers shared with bbtest scenarios.
-::BBTest <- {Autoplay = true, equal = @(a, b) ::__ctEqual(a, b), repr = @(v) ::__ctRepr(v),
+// For helpers shared with bbtales scenarios.
+::BBTales <- {Autoplay = true, equal = @(a, b) ::__ctEqual(a, b), repr = @(v) ::__ctRepr(v),
     inBattle = @() ::Tactical.isActive() && ::Tactical.State != null};

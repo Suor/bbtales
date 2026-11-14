@@ -2,7 +2,7 @@
 // mods: mod_nicknames==0.8.0 mod_msu stdlib@dev
 
 beforeCampaign(function () {
-    ::BBTest.Campaign.companyName <- "Nickname Probe";
+    ::BBTales.Campaign.companyName <- "Nickname Probe";
 });
 
 test("roster names", function (t) {

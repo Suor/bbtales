@@ -1,0 +1,115 @@
+# Determinism across envs (2026-11-13)
+
+A battle plays out draw for draw the same in the engine and the original game (`--env game`). So a divergence
+between them is a real difference, not AI or RNG noise. This doc is what it took and what is still left; the
+README's "Determinism across envs" has the short version and how to trace a run.
+
+## Pinned
+
+Pinned in every env by `bbtales.nut`, with the stable RNG, so `--no-stable-rng` drops them. Each is undone after the
+battle.
+
+- The combat seed: drawn from the test's stream (`World.State.m.CombatSeed`) as the battle is set up. `Math.rand()`
+  is a stream of its own (MINSTD from the test's seed): the UI's `setDirty` calls draw from it, at their own times.
+- The map: reseeded from the test's seed at the battle's template (`MapGen.get`), since the world's frames before it
+  differ.
+- The wall-clock reseeds (`seedRandom(Time.getRealTime())`, as the units spawn and the battle ends): from the test's
+  seed.
+- A new campaign's faction updates while paused (`IsRunningUpdatesWhilePaused`): off for the battle, whose start
+  takes the UI's frames.
+- Idle sounds (a unit picked on gaps of virtual time): never.
+- The AI's evaluation budget (5 ms of `Time.getExactTime`, then it yields to the next frame): unlimited.
+- The turn bar learns of the battle's end at once, not on a 50 ms real-time event (another round, a draw, or not).
+- Draws that answer without drawing (`a` of `rand(a, b)`):
+  - from `onRender`: ghosts redraw their jitter as a sprite animation ends;
+  - from `loading_screen_onQueryData`: its tip, when the page asks;
+  - a player's agent's pick while the player's input is awaited. Vanilla's `player_agent` thinks in the background,
+    its pick unused; the pick lands when the UI's popups let the player act.
+- MSU's random picks from tables keyed by objects (`WeightedContainer.roll`: injuries, troops; `MSU.Table.randKey`,
+  `randValue`) go by the keys' content (`::BBTales.keys`). The table's own order is by address in the original and by
+  creation serial in the engine, so the same draw picked another injury after any unrelated allocation. The class
+  can't be changed once instantiated, so `randf` called from `roll` answers the value that lands on the item the draw
+  picks in that order.
+- A test's start in the world: the next faction to update is the first. A new campaign's start takes the env's own
+  frames.
+
+In the original the runner also sets the virtual clock every frame of the tests to what the engine's reads: a 60th of
+a second times the speed since the scripts last set it. The native speed factor comes from the frame under way.
+
+## The same gameplay settings
+
+Whatever the RNG, every env gets the same gameplay settings (`bbtales.nut` at load). Unpinned, they differ: the
+engine's harness starts with a probed install's, the original's isolated prefix with a fresh install's (no
+`config.cfg`), code's stub with none (null). `probes/parity/settings.nut` asserts every env reads the same.
+
+| Setting | engine / game unpinned | Pinned | Why |
+| --- | --- | --- | --- |
+| `RestoreEquipment` | on / off | on | the gear a bro swapped mid-battle comes back after it |
+| `FasterAIMovement` | on / off | on | a visible AI unit starts acting 200 ms of virtual time into its turn, not 800; its moves in the original take a fifth of the time |
+| `FasterPlayerMovement` | on / off | on | the company's moves in the original take a fifth of the time (the engine steps moves a phase a call either way) |
+| `ShowOverlayStats` | on / off | off | no bars over the units in battles: less for the original to draw |
+| `AlwaysHideTrees` | on / off | on | trees hidden in battles: less for the original to draw |
+| `DontAutoEndTurns` | on / off | on | a bro's turn lasts until a test or the scripted player ends it, also below 2 AP, so `::BBT.scripted` steps stay on one bro |
+| `AutoPauseAfterCity` | on / off | off | the world doesn't pause on leaving a town (`t.days` unpauses anyway) |
+| `AlwaysFocusCamera` | off / off | off | on, the AI waits each action for the camera to centre on the unit |
+| `AutoLoot` | off / off | off | on, a won battle's loot goes to the stash |
+| `AdjustCameraLevel`, `ShowOrientationOverlays` | on / on | on | the camera and overlays only |
+
+The temporary ones (`getTempGameplaySettings()`, the battle's toggles) and the control settings start the same in
+every env, code's stub included. The pins moved no status of any suite in engine or code, nor a draw of the matched
+battles below. The original's `vanilla_battle.nut` launch went from 230–238 s to 89–96 s (2 runs each, 2026-11-13).
+
+## Matched battles
+
+`probes/parity/`, seed `bbtest-parity`; engine and 2 game runs each, the same count and hash:
+
+| | draws, hash |
+| --- | --- |
+| `vanilla_battle::bandits` (MSU, stdlib; the AI plays both sides) | 8788, 485187 |
+| `autopilot_battle::bandits` (Autopilot New 2.9.0 plays the company) | 8977, 147094 |
+| `reforged_battle::bandits` (Reforged 0.9.3) | 8603, 577896 |
+| `vanilla_battle::direwolves in a forest`, after the bandits in the same launch (one game run, 2026-11-13) | 34575, 401018 |
+
+The direwolves once parted at the first AI turn: draw 33628, the first Direwolf's `ai_engage_melee` scoring 598.9
+against 705.8. It was taken then for a forest pathing native. The cause was the previous battle. A bro swapped his
+crossbow for his knife in the bandits' fight; the original kept the knife after it, while the engine gave the
+crossbow back (`RestoreEquipment`, above). So the Direwolves faced another company.
+
+The pins changed one status of the engine's run of every suite (552 tests, against the same tree without them):
+`autopilot/behaviors::throwing bro: melee agent in throwing mode, throws javelins` went PASS → FAIL. On the battle's
+new map Torkel never threw a javelin (`did("Torkel", "actives.throw_javelin")`): the test hangs on how the battle
+goes.
+
+## Not pinned
+
+- **Native differences of the engine.** Real divergences: what the trace is for.
+- **World days** (`vanilla_days.nut`). Faction actions and party orders run on virtual time and on the native
+  movement of world parties. We tried with the clock set per frame, a test start with the same next faction and the
+  same campaign (the original loads the engine's snapshot: copy `work/snapshots/<engine key>.sav` and `.nut` over the
+  game key's). Then 2 days matched ~600 draws (the paused faction updates). After that a party's `roam_order`
+  re-targeted on arriving in the original first. Its position comes from the frame's native movement, by the frame's
+  real time times the speed, which the runner can only aim at. Without the shared snapshot each env's campaign start
+  differs (the timers a save doesn't keep, the intro's real-time second): they part at draw 11 or 12 (2 runs,
+  2026-11-13). `--parity` asserts 10
+  ([Enduriel/modern-bb-engine#6](https://github.com/Enduriel/modern-bb-engine/issues/6)).
+- **Code an env calls on its own timing** still draws there: a mod's real-time events, UI callbacks. `--draws` shows
+  them.
+- **Tables keyed by objects that mods iterate themselves**, not through MSU's picks: their order is the env's own.
+
+## A launch repeats
+
+`probes/parity/start_state.nut` dumps RNG draws, contracts, parties and the roster at the start and 5 days on. As 10
+launches it gave 10 identical dumps on vanilla, our mods, Reforged 0.9.3 and Legends (2026-11-12); `--parity` runs 4.
+Before, with mods it didn't repeat, for two reasons, both the original game's too:
+
+- Tables keyed by tables iterated in heap-address order: MSU's `WeightedContainer` over troop types, in Legends' and
+  Reforged's spawns. The same roll picked another troop, and every draw after shifted, contracts included. The engine
+  (branch `bbtales`) now hashes an object by its creation serial, and `toHash` and `tostring()` of an object give it
+  too. The strings scripts make of them, e.g. `getInstanceID()`, were address-dependent as well.
+- `buildTextFromTemplate` picks from the engine's own stream, seeded from the clock. The runner sets
+  `BB_ENGINE_SEED=1` unless given.
+
+AI battles under Reforged were seen to differ too (kills per brother), likely the same cause; not rechecked.
+
+Making `Math.rand()` and the reseeds follow the test's seed by default (the stable RNG) changed the status of 6 tests
+of all suites, each passing on one launch's luck before (2026-11-12, see the mods' FOUND_BUGS).

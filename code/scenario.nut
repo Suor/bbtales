@@ -1,10 +1,10 @@
-// `bbtales.py --env code`: bbtest's own prelude (bbtest.nut) and scenario files, driven here as the
-// engine's runner (bb-engine/examples/bbtest.rs) drives them, frame by frame. What needs the world map or
-// its simulation is redone on codetest's stubs or raises ::BBTest.Unsupported. Output: the engine's
+// `bbtales.py --env code`: bbtales's own prelude (bbtales.nut) and scenario files, driven here as the
+// engine's runner (engine/src/bin/bbtales.rs) drives them, frame by frame. What needs the world map or
+// its simulation is redone on codetest's stubs or raises ::BBTales.Unsupported. Output: the engine's
 // events.log rows on stdout, which bbtales.py parses the same way.
 local CT = ::__CT;
 local root = getroottable();
-local scripts = ::__CT_Scripts;   // bbtest.nut, the launch's head, the scenario files
+local scripts = ::__CT_Scripts;   // bbtales.nut, the launch's head, the scenario files
 local t0 = ::__ctClock();
 
 local oneLine = CT.oneLine;
@@ -28,8 +28,8 @@ mark("menu");
 ::__botTick <- function () {};
 ::__botPrefer <- null;
 ::__autoplay <- function () {
-    if (!::BBTest.inBattle()) {
-        if (!::BBTest.inWorld()) return;
+    if (!::BBTales.inBattle()) {
+        if (!::BBTales.inWorld()) return;
         local screen = ::World.State.getEventScreen();
         if (screen != null && screen.isVisible() && !screen.isAnimating()) screen.onButtonPressed(0);
         return;
@@ -92,7 +92,7 @@ mark("menu");
 // One frame (1/60 s of game time): a battle's (turns, AI, its end) or the world's, which only has its
 // clock and scheduled events here (no simulation); then the scripted player.
 local function frame() {
-    if (::BBTest.inBattle()) ::CT.battleFrame(1);
+    if (::BBTales.inBattle()) ::CT.battleFrame(1);
     else {
         CT.time.virtual += 1.0 / 60; CT.time.real += 1.0 / 60; CT.time.frame++;
         CT.updateStates();
@@ -108,7 +108,7 @@ local function frame() {
 ::__ctBootRoot();
 // The menu's tactical scenarios build their maps from templates the flat map doesn't model.
 if (CT.getState("MainMenuState") != null) CT.getState("MainMenuState").scenario_menu_module_onPlayPressed = function (...) {
-    throw ::BBTest.Unsupported("a main-menu scenario battle: its map");
+    throw ::BBTales.Unsupported("main-menu scenario battles: code has no maps for them");
 };
 foreach (i, path in scripts) {
     try { dofile(path, true); }
@@ -119,7 +119,7 @@ foreach (i, path in scripts) {
     }
 }
 
-// --- What differs from the engine: bbtest.nut's world-map waits redone on the stubs ---
+// --- What differs from the engine: bbtales.nut's world-map waits redone on the stubs ---
 
 // A load at once: the screens it showed on the way (the loading screen) aren't answered afterwards.
 local function load(_name) {
@@ -128,10 +128,10 @@ local function load(_name) {
     CT.screenAnswers.clear();
 }
 
-local Ctx = ::BBTest.Context;
+local Ctx = ::BBTales.Context;
 
 Ctx.days <- function (_n, _opts = null) {
-    throw ::BBTest.Unsupported("t.days: no world simulation");
+    throw ::BBTales.Unsupported("t.days: no world simulation");
 }
 
 // t.battle on codetest's flat map (::CT.startBattle): same options and result, but no terrain, line of
@@ -140,8 +140,8 @@ Ctx.battle <- function (_opts = null) {
     local opts = {spawn = "BanditRaiders", resources = 100, entities = null, faction = "Bandits",
         terrain = "tactical.plains", fight = true, retreat = false, enemyRetreat = "end", player = null, setup = null, maxFrames = 36000};
     if (_opts != null) foreach (k, v in _opts) opts[k] <- v;
-    if (opts.terrain != "tactical.plains") throw ::BBTest.Unsupported("a battle on " + opts.terrain + ": a flat map only");
-    if (opts.player == ::__botTick) throw ::BBTest.Unsupported("the engine's scripted player (input paths)");
+    if (opts.terrain != "tactical.plains") throw ::BBTales.Unsupported("a battle on " + opts.terrain + ": a flat map only");
+    if (opts.player == ::__botTick) throw ::BBTales.Unsupported("the engine's scripted player (input paths)");
     local entities = [];
     local faction = ::World.FactionManager.getFactionOfType(::Const.FactionType[opts.faction]).getID();
     if (opts.entities != null) {
@@ -156,27 +156,27 @@ Ctx.battle <- function (_opts = null) {
     ::__autoplayEngage = true;
     ::__autoplayFight = opts.fight && opts.player == null;
     ::__autoplayDieAsPlayers = true;
-    ::__autoplayPlayer = opts.player == null ? null : @() ::BBTest.callWith(opts.player, [::BBTest.ctx()]);
+    ::__autoplayPlayer = opts.player == null ? null : @() ::BBTales.callWith(opts.player, [::BBTales.ctx()]);
     // As world_state.startScriptedCombat(): its saved equipment and clock (calling it would also reseed the battle
     // from Math.rand(), which here rolls other battles than the engine's anyway).
     local ws = CT.worldState;
     if (::Settings.getGameplaySettings().RestoreEquipment) ::World.Assets.saveEquipment();
     ws.m.CombatStartTime = ::Time.getVirtualTimeF();
-    ::CT.startBattle({Entities = entities, CombatID = "BBTest", TerrainTemplate = opts.terrain, IsFleeingProhibited = false},
+    ::CT.startBattle({Entities = entities, CombatID = "BBTales", TerrainTemplate = opts.terrain, IsFleeingProhibited = false},
         32, 32, opts.setup);
     local ctx = this;
     return {
         desc = "the battle to end", max = opts.maxFrames,
         check = function (w) {
-            if (!opts.retreat && ::BBTest.inBattle()) ::BBTest.noRetreat();
-            if (::BBTest.inBattle()) ::BBTest.answerEnemyRetreat(opts.enemyRetreat == "end");
-            if (::BBTest.inBattle() && ::Tactical.State.isBattleEnded() && !("survivors" in w))
-                w.survivors <- ::BBTest.survivors();
-            return "__lastCombatResult" in root && !::BBTest.inBattle();
+            if (!opts.retreat && ::BBTales.inBattle()) ::BBTales.noRetreat();
+            if (::BBTales.inBattle()) ::BBTales.answerEnemyRetreat(opts.enemyRetreat == "end");
+            if (::BBTales.inBattle() && ::Tactical.State.isBattleEnded() && !("survivors" in w))
+                w.survivors <- ::BBTales.survivors();
+            return "__lastCombatResult" in root && !::BBTales.inBattle();
         }
         status = function () {
-            if (!::BBTest.inBattle()) return "not in battle";
-            return "round " + ::Time.getRound() + ", alive " + ::BBTest.repr(::BBTest.survivors())
+            if (!::BBTales.inBattle()) return "not in battle";
+            return "round " + ::Time.getRound() + ", alive " + ::BBTales.repr(::BBTales.survivors())
                 + ", ended " + ::Tactical.State.isBattleEnded();
         }
         done = function () {
@@ -198,42 +198,42 @@ Ctx.load <- function (_name) {
             if (!loaded) { load(_name); loaded = true; }
             return true;
         }
-        done = function () { if (::BBTest.inWorld()) ::World.State.setPause(true); }
+        done = function () { if (::BBTales.inWorld()) ::World.State.setPause(true); }
     };
 }
 
 // A reload this env can't do (Unsupported) skips the tests left rather than stopping the launch.
 local cantReload = null;
-::BBTest.reloading = function () {
-    if (!::BBTest.Fresh || ::BBTest.Reloaded >= ::BBTest.Index) return false;
-    ::BBTest.Reloaded = ::BBTest.Index;
+::BBTales.reloading = function () {
+    if (!::BBTales.Fresh || ::BBTales.Reloaded >= ::BBTales.Index) return false;
+    ::BBTales.Reloaded = ::BBTales.Index;
     if (cantReload != null) return false;
-    ::BBTest.Skip = null;
-    try { load("bbtest_fresh"); }
+    ::BBTales.Skip = null;
+    try { load("bbtales_fresh"); }
     catch (e) {
-        if (::BBTest.Skip == null) throw e;
-        cantReload = "the fresh=1 reload: " + ::BBTest.Skip;
+        if (::BBTales.Skip == null) throw e;
+        cantReload = "the fresh=1 reload: " + ::BBTales.Skip;
         return false;
     }
     ::World.State.setPause(true);
     return false;
 }
-local begin = ::BBTest.begin;
-::BBTest.begin = function (_test) {
+local begin = ::BBTales.begin;
+::BBTales.begin = function (_test) {
     if (cantReload == null) return begin(_test);
     _test = clone _test;
-    _test.fn = function (t) { throw ::BBTest.Unsupported(cantReload); };
+    _test.fn = function (t) { throw ::BBTales.Unsupported(cantReload); };
     return begin(_test);
 }
 
 // --- The launch: a campaign (the real, hooked startNewCampaign without a map) or the main menu (no world) ---
 
-local L = ::BBTest.Launch;
+local L = ::BBTales.Launch;
 local ok = true;
 if (L.mode == "campaign") {
     try {
-        ::BBTest.runBeforeCampaign();
-        foreach (k, v in ::BBTest.Campaign) {
+        ::BBTales.runBeforeCampaign();
+        foreach (k, v in ::BBTales.Campaign) {
             if (k == "seed") L.seed = v;
             else if (k == "origin") L.origin = v;
         }
@@ -241,7 +241,7 @@ if (L.mode == "campaign") {
         // As the engine's fresh world: Day 1, 0:10.
         CT.time.virtual = 105.0 + 105.0 / 12 - 8;
         mark("campaign");
-        ::BBTest.onCampaignStarted();
+        ::BBTales.onCampaignStarted();
     } catch (e) {
         scriptError(e);
         print("RUNNER STOPPED start campaign: " + oneLine(e) + "\n");
@@ -250,9 +250,9 @@ if (L.mode == "campaign") {
 }
 if (!ok) return;
 
-::BBTest.start();
+::BBTales.start();
 local frames = 0;
-while (!::BBTest.Finished) {
+while (!::BBTales.Finished) {
     if (::__ctClock() - t0 > L.timeout) {
         print("RUNNER TIMEOUT after " + L.timeout + " s\n");
         return;
@@ -260,17 +260,17 @@ while (!::BBTest.Finished) {
     // Called through .call(): the error handler then sees the error raised, with its stack.
     try { frame.call(root); } catch (e) { scriptError(e); }
     // What the frame couldn't do (Unsupported, e.g. in a battle's player function) ends the test at once.
-    local c = ::BBTest.Current;
-    if (::BBTest.Skip != null && c != null) {
+    local c = ::BBTales.Current;
+    if (::BBTales.Skip != null && c != null) {
         if (c.wait != null && "done" in c.wait) c.wait.done();
-        if (::BBTest.inBattle()) ::__ctLeaveBattle();
-        ::BBTest.end();
+        if (::BBTales.inBattle()) ::__ctLeaveBattle();
+        ::BBTales.end();
     }
     frames++;
-    try { ::BBTest.tick.call(::BBTest); }
+    try { ::BBTales.tick.call(::BBTales); }
     catch (e) {
         scriptError(e);
-        ::BBTest.tickFailed(oneLine(e));
+        ::BBTales.tickFailed(oneLine(e));
     }
 }
 mark("done");
