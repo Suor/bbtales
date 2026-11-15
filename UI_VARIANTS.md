@@ -4,6 +4,8 @@ bbtales's default UI is a stub client (README, "Engine issues"): the mods' `ui/`
 
 ## Variant 1: jsdom
 
+Removed after `60993e5`: no faster than Chromium, and it lacked layout, paint and the mouse (README, "The real UI page").
+
 The game's real UI page — vanilla `ui/` from the archives (~51k lines of JS with jQuery, jQuery UI, Velocity) and
 every mod's registered JS and CSS — in jsdom 30.1.3 under Node 26, joined to the engine by the Coherent protocol.
 `./bbtales.py --env jsdom` (the runner's README, "The UI page in jsdom"). Engine branch

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run Battle Brothers mod tests (tales) headless on modern-bb-engine.
 
-Usage: bbtales.py [--env code|engine|jsdom|ui|game|all|auto] [options] [tale_X.nut | DIR]...
+Usage: bbtales.py [--env code|engine|ui|game|all|auto] [options] [tale_X.nut | DIR]...
 
 Each tale file starts with header comments:
     // mode: menu | campaign [seed=S] [origin=scenario.X] [fresh=0] [rng=free] [snapshot=0] [speed=N|combat=N,world=M]
@@ -16,18 +16,16 @@ from config import HERE, MODS as MODS_ROOT, STDLIB, ENGINE, GAME_DATA, WORK, BIN
 
 BIN = BIN_DIR / "bbtales"
 BIN_UI = BIN_DIR / "bbtales_ui"
-BIN_JS = BIN_DIR / "bbtales_js"
 BIN_APP = BIN_DIR / "bb"  # the engine's windowed game: `--env ui --show`
 # data_014.dat here is a stale Russian translation that breaks the current game's scripts.
 SKIP_DATS = set(os.environ.get("BBTALES_SKIP_DATS", "data_014.dat").split(","))
 CODETEST = HERE / "code"
-ENVS = ("code", "engine", "jsdom", "ui", "game")
+ENVS = ("code", "engine", "ui", "game")
 ALL = ("code", "engine", "ui")
 AUTO = ("code", "engine", "ui")  # cheapest first
 AUTO_ENVS = WORK / "auto_envs.json"  # --env auto: the env each test ran in last time
 # What each env provides of what a test or file may declare in `needs` (README, "Envs").
 HAS = {"code": {"ct"}, "engine": {"worldgen", "map"},
-       "jsdom": {"worldgen", "map", "jsdom", "ui", "page"},
        "ui": {"worldgen", "map", "ui", "page"},
        "game": {"worldgen", "map", "ui", "page"}}
 # The original game under Proton (`--env game`, README "The original game"): its isolated install and prefix.
@@ -133,12 +131,6 @@ def ensure_engine():
 
 def ensure_ui_engine():
     engine_bin("bbtales_ui", "cef")
-
-
-def ensure_js_engine():
-    if not (HERE / "engine/jsdom/node_modules").exists():
-        subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=HERE / "engine/jsdom", check=True)
-    engine_bin("bbtales_js", "jsdom")
 
 
 def zip_dir(src: Path, out_dir: Path) -> Path:
@@ -416,10 +408,10 @@ class Launch:
                 self.run_game(scripts, timeout, snap)
             self.store_snapshot(snap, unsaved)
             return self
-        cmd = [str({"jsdom": BIN_JS, "ui": BIN_UI}.get(self.env, BIN)), "--data", str(data), "--out", str(self.dir / "events.log"),
+        cmd = [str(BIN_UI if self.env == "ui" else BIN), "--data", str(data), "--out", str(self.dir / "events.log"),
                "--logs", str(self.dir / "logs"), "--saves", str(self.dir / "saves"),
                "--mode", self.mode, "--seed", self.seed, "--origin", self.origin,
-               "--timeout", str(timeout)] + (["--ui-js"] if self.env == "jsdom" else [])
+               "--timeout", str(timeout)]
         for m in self.mods:
             cmd += ["--mod", str(m)]
         for s in scripts:
@@ -994,7 +986,7 @@ class Live:
 
 
 # What a `needs` name stands for, in why a file's tests skip.
-NEED_TEXT = {"page": "the game's UI page (HTML/JS)", "ui": "the UI rendered in Chromium", "jsdom": "the UI page in jsdom",
+NEED_TEXT = {"page": "the game's UI page (HTML/JS)", "ui": "the UI rendered in Chromium",
              "worldgen": "world generation", "map": "the world map", "ct": "codetest's helpers"}
 
 
@@ -1057,7 +1049,7 @@ def main():
     ap.add_argument("files", nargs="*", type=Path,
                     help="tale files, or dirs searched recursively for tale_*.nut; default: the current dir")
     ap.add_argument("--env", default="auto",
-                    help="code, engine, jsdom, ui, game (the original, one launch at a time); several "
+                    help="code, engine, ui, game (the original, one launch at a time); several "
                          "comma-separated, or all (code, engine, ui): a matrix of the envs' statuses; or auto (default): each "
                          "test in the first of code, engine, ui that doesn't skip it, starting from the env it "
                          "ran in last time unless its file changed (work/auto_envs.json); never game, the costly reference")
@@ -1242,15 +1234,13 @@ def main():
         """The env's binaries built (once), and what its launch of these mods mounts."""
         if env not in ready:
             ready.add(env)
-            if env in ("engine", "jsdom", "ui"):
+            if env in ("engine", "ui"):
                 ensure_engine()
             if env == "ui":
                 if args.show:
                     built(ENGINE / "bb-app", "bb", "--bin", "bb", "--features", "ui")
                 else:
                     ensure_ui_engine()
-            if env == "jsdom":
-                ensure_js_engine()
             if env == "code":
                 sys.path.insert(0, str(CODETEST))
                 import codetest

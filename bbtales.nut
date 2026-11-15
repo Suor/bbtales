@@ -23,7 +23,7 @@
     Reseeds = 0
     Rand0 = 1            // the state of Math.rand()'s stream, see stableRng()
     Speed = {combat = 1.0, world = 1.0, js = null}  // --speed, see speedUp()
-    Env = "engine"       // code | engine | jsdom | ui: what runs the scenarios, see bbtales.py --env
+    Env = "engine"       // code | engine | ui | game: what runs the scenarios, see bbtales.py --env
     Has = {}             // the `needs` this env satisfies, set by the driver
     Skip = null          // why the current test is skipped, set by Unsupported()
 }
@@ -431,12 +431,12 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         };
     }
 
-    // --- The UI page (bbtales.py --env ui, --env jsdom) ---
+    // --- The UI page (bbtales.py --env ui, --env game) ---
 
     // The value of the JS expression _code in the page (objects and arrays as tables and
     // arrays); a JS exception raises. Calls the page makes into the scripts run inline.
     function js(_code) {
-        if (!("BBTales_js" in ::getroottable())) throw ::BBTales.Unsupported("t.js: no UI page (--env ui or jsdom)");
+        if (!("BBTales_js" in ::getroottable())) throw ::BBTales.Unsupported("t.js: no UI page (--env ui or game)");
         return ::BBTales_js(_code).v;
     }
 
@@ -445,11 +445,10 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         return this.until(@(t) t.js(_code), _maxFrames, "JS " + _code);
     }
 
-    // A PNG of the page as last painted, <run dir>/logs/<_name>.png; its path. null in jsdom (nothing is drawn).
+    // A PNG of the page as last painted, <run dir>/logs/<_name>.png; its path.
     function shot(_name) {
         if ("BBTales_shot" in ::getroottable()) return ::BBTales_shot(_name);
-        if ("BBTales_js" in ::getroottable()) return null;
-        throw ::BBTales.Unsupported("t.shot: no UI page (--env ui or jsdom)");
+        throw ::BBTales.Unsupported("t.shot: no UI page (--env ui or game)");
     }
 
     // A wait: quits the campaign to the main menu and starts a new one through it, as a launch starts its

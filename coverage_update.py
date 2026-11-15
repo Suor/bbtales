@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Derives coverage.json's per-env statuses from a run's statuses.json and refreshes report.html's inline copy.
 
-Usage: coverage_update.py [--envs code,engine,jsdom,ui] <run dir or its statuses.json>
+Usage: coverage_update.py [--envs code,engine,ui] <run dir or its statuses.json>
 
 Per env, from the statuses of a bug's `tests` (skip reasons from skips.json beside statuses.json):
 - caught: a test fails there (FAIL, ERROR, or lost: not run, its launch having crashed or its setup failed); for a fixed bug,
@@ -51,7 +51,7 @@ def dump(cov):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run", type=Path)
-    ap.add_argument("--envs", default="code,engine,jsdom,ui")
+    ap.add_argument("--envs", default="code,engine,ui")
     args = ap.parse_args()
     path = args.run / "statuses.json" if args.run.is_dir() else args.run
     results = json.loads(path.read_text())

@@ -65,7 +65,7 @@ def main():
                 failed.append(f"{name}: the engine's and the game's draws differ")
 
     print("\n== parity: settings in every env")
-    if not bbtales(["--env", "code,engine,jsdom,ui,game", *extra], [PARITY / "settings.nut"])[0]:
+    if not bbtales(["--env", "code,engine,ui,game", *extra], [PARITY / "settings.nut"])[0]:
         failed.append("settings differ")
 
     print(f"\n== parity: the campaign start, {REPEAT} engine launches")

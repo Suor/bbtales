@@ -42,7 +42,7 @@ From the repo, or `bbtales` from anywhere if it's on your PATH. `<mods>` is your
 
 The output reads as pytest's: a line per tale file with a mark per test (`.` pass, `F` fail, `E` error, `s` skip,
 `!` its launch crashed), then the failures with their asserts, log rows and stacks, then the totals and the run dir.
-`-vv` gives each test its frames, wall and CPU seconds: the process's CPU in the engine envs (ui and jsdom without the
+`-vv` gives each test its frames, wall and CPU seconds: the process's CPU in the engine envs (ui without the
 page's processes), CPU alone in code (one thread, so also its wall), wall alone in the original.
 
 Statuses, as pytest's: a failed check (`t.eq`, `t.ok`, ...) is **FAIL**, any error is **ERROR**; a test with both
@@ -86,13 +86,13 @@ Intel's. Opening an NVIDIA node wakes the dGPU from runtime suspend (RTD3), and 
 reboot; Vulkan, EGL and CEF open them just to list devices. `BBTALES_NVIDIA=1` leaves the NVIDIA GPU visible, e.g. to
 compare the game's speed on it; `--env game` then renders on it (PRIME offload, `session.sh`). **It can hang the dGPU and freeze the screen until a reboot.**
 
-The engine-side binaries are built from `engine/` here: `bbtales` (`--env engine`), `bbtales_ui` (`--env ui`) and
-`bbtales_js` (`--env jsdom`). `engine/Cargo.toml` takes the engine's crates by path through `engine/modern-bb-engine`,
+The engine-side binaries are built from `engine/` here: `bbtales` (`--env engine`) and `bbtales_ui` (`--env ui`).
+`engine/Cargo.toml` takes the engine's crates by path through `engine/modern-bb-engine`,
 a symlink to the checkout. `bbtales.py` rebuilds the one it needs when it is older than any file of the checkout or
 `engine/` (`config.built()`), saying so: `Rebuilding bbtales ... OK, 58s`. The command is:
 
 ```bash
-RUSTC_BOOTSTRAP=1 CARGO_TARGET_DIR=<engine>/target cargo build --release --manifest-path <bbtales>/engine/Cargo.toml --bin bbtales [--features cef|jsdom]
+RUSTC_BOOTSTRAP=1 CARGO_TARGET_DIR=<engine>/target cargo build --release --manifest-path <bbtales>/engine/Cargo.toml --bin bbtales [--features cef]
 ```
 
 It runs in the checkout, so the checkout's `.cargo/config.toml` (`CEF_PATH`, cmake's policy) and toolchain apply. The
@@ -104,8 +104,8 @@ checkout (`squirrel-sys` is a submodule).
 
 ## Envs
 
-`--env` picks what runs the files: `code`, `engine`, `jsdom`, `ui`, `game` or `auto` (the default). Several go
-comma-separated; `all` is `code`, `engine` and `ui`. `jsdom` and `game` run only when named.
+`--env` picks what runs the files: `code`, `engine`, `ui`, `game` or `auto` (the default). Several go
+comma-separated; `all` is `code`, `engine` and `ui`. `game` runs only when named.
 
 `auto` runs each test once, in the cheapest env that doesn't skip it: `code`, then `engine`, `ui`, never
 `game`. A test that skips is run again in the next env, with the other skipped tests of its file in one launch; one
@@ -117,7 +117,6 @@ marks each file's line with its env, `statuses.json` has each test under the env
 | --- | --- | --- | --- |
 | `code` | codetest (`code/`, its `scenario.nut` drives the tests frame by frame): the game's compiled scripts, the mods (`.nut` and `.cnut`) and `bbtales.nut` in the original's own Squirrel 3.0 VM (3.0.5, `code/sqbb`), over stubbed natives. The real root, main menu, world and tactical states; no world map. `--sq32`: the engine's 3.2 fork, embedded the same way | seconds | `t.days` (no world simulation), settlements and other world-map parts, battles off `tactical.plains`, main-menu scenario battles, multi-tile entities, `t.js`/`t.untilJs`/`t.shot` |
 | `engine` | modern-bb-engine headless | ~10 s–1 min | `t.js`/`t.untilJs`/`t.shot` |
-| `jsdom` | the engine with the real page in jsdom under Node ("The UI page in jsdom") | ~engine to a few × engine | — (`t.shot` gives null) |
 | `ui` | the engine with the real page in headless Chromium ("The real UI page") | ~3× engine | — |
 | `game` | the original game under Proton, headless, no Steam client needed ("The original game") | ~45 s a campaign launch, one launch at a time (`-j` above 1 is an error), battles in real time | — |
 
@@ -129,14 +128,12 @@ Some envs run a thing but get it wrong. A test that cares declares what it needs
 fn, {needs = ["worldgen"]})` for one test, `// needs: worldgen` in the header for a whole file (then it isn't launched
 there at all). The needs and the envs that have them:
 
-- `worldgen` (engine, jsdom, ui, game): a generated world: settlements, the seed's starting roster (names,
+- `worldgen` (engine, ui, game): a generated world: settlements, the seed's starting roster (names,
   backgrounds, items), world parties. Code starts the origin without a map, with other rolls.
-- `map` (engine, jsdom, ui, game): a real battle map: terrain, heights, line of sight, the original's pathing; AI
+- `map` (engine, ui, game): a real battle map: terrain, heights, line of sight, the original's pathing; AI
   choices of tiles and battle outcomes that hang on them. Code's battles are on a flat 32×32 map.
-- `page` (jsdom, ui, game): the UI page of any kind: `t.js`, `t.untilJs`, `t.hover`. A page test runs in both and asks
-  only what both do.
-- `ui` (ui, game, and jsdom too as `HAS` in `bbtales.py` stands): a real browser's page, for what jsdom lacks (layout, paint).
-- `jsdom` (jsdom): the jsdom page.
+- `page` (ui, game): the UI page: `t.js`, `t.untilJs`, `t.hover`.
+- `ui` (ui, game): what the page draws (layout, paint).
 - `ct` (code): codetest's own helpers, `::CT` and `::__CT` (`code/README.md`), e.g. `::CT.setDay`. For what other envs
   do on their own, use the API: `t.newCampaign` rather than `::CT.startCampaign`.
 
@@ -260,7 +257,7 @@ Asserts log a failure line with file:line and carry on; they return true or fals
 | `t.roster()` | `::World.getPlayerRoster().getAll()` |
 | `t.save(name)` | save the campaign under `name`, to the launch's `saves/` |
 | `t.result` | what the last wait produced (a battle's outcome) |
-| `t.env` | `"code"`, `"engine"`, `"jsdom"`, `"ui"` or `"game"` (Envs) |
+| `t.env` | `"code"`, `"engine"`, `"ui"` or `"game"` (Envs) |
 | `t.state` | a table of the test's own, empty at its start: state for its callbacks (Writing scenarios: pitfalls) |
 | `t.skip(what)` | end the test as SKIP: this env can't do `what` (raises `::BBTales.Unsupported(what)`) |
 
@@ -626,8 +623,8 @@ differs from headless, resources: `UI_VARIANTS.md`.
 | --- | --- |
 | `t.js(code)` | the value of the JS expression `code` in the page (objects and arrays as tables and arrays); a JS exception raises. The page's calls into the scripts run inline |
 | `t.untilJs(code, maxFrames = 600)` | a wait: until `code` is truthy in the page |
-| `t.hover(selector)`, `t.unhover(selector)` | the mouse onto (off) the page's first element matching the jQuery selector: its `mouseenter` (`mouseleave`); a tooltip shows after its delay. The same in jsdom and Chromium |
-| `t.shot(name)` | a PNG of the page, `<run dir>/logs/<name>.png` (with `--show`, the whole frame, map included); returns its path (null in jsdom) |
+| `t.hover(selector)`, `t.unhover(selector)` | the mouse onto (off) the page's first element matching the jQuery selector: its `mouseenter` (`mouseleave`); a tooltip shows after its delay |
+| `t.shot(name)` | a PNG of the page, `<run dir>/logs/<name>.png` (with `--show`, the whole frame, map included); returns its path |
 
 - A page error (`console.error`, an uncaught exception) is a `[Error UI]` line. In a test it fails the test; outside
   tests it fails the launch, as a script error does.
@@ -637,34 +634,10 @@ differs from headless, resources: `UI_VARIANTS.md`.
 - Popups and screens animate (300 ms fades, ~18 frames), where the stub answered at once. A test that acts on a popup
   should wait for `isVisible() && !isAnimating()`. Acting mid-fade hits vanilla races the stub never shows
   (Autopilot's FOUND_BUGS, "In the real UI page").
-- Example suites (`// needs: page`, run in jsdom and here): the mods' `autopilot/tales/tale_ui_page*.nut`,
-  `fun_facts/tales/tale_ui_*.nut`.
-
-## The UI page in jsdom (`--env jsdom`)
-
-`--env jsdom` runs every launch with the game's real UI page in jsdom under Node instead of the stub client. That's
-the install's and the mods' `ui/` JS, and the CSS rules that hide and show things; no layout, no paint. The binary is
-`bbtales_js` (`engine/src/bin/bbtales_js.rs`, built with the `jsdom` feature). The page's script is
-`engine/jsdom/page.js`, driven by `engine/src/jsdom.rs`; its `node_modules` are installed by `npm ci` on first use.
-`node` comes from `PATH` (`BB_NODE` to change). How it works, what it shims, coverage, resources: `UI_VARIANTS.md`,
-"Variant 1".
-
-- `t.js(code)`, `t.untilJs(code)` and `t.hover(selector)` work as with `--env ui` (above). `t.shot` gives null:
-  nothing is drawn.
-- Call `::BBTales_mouseOverUI(false)` before mouse input to the tactical or world map (`onMouseInput`). jsdom can't
-  tell what's under the mouse, so the cursor counts as over the page unless told, and tile hovers do nothing. Move the
-  cursor (`::Cursor.setPosition`) for the scripts to notice.
-- A page error (`console.error`, an uncaught exception) is an `[Error JS]` line. In a test it fails the test, outside
-  tests the launch; one matching `known_errors.txt` doesn't (vanilla's own). jsdom's gaps and `console.warn` are
-  `[Warning JS]` lines; `console.log` goes to `events.log` only (`JS_LOG`).
-- Time is virtual, ticked by each frame's 1/60 s from the start: timers, animation frames, `Date`,
-  `performance.now()`. Images "load" on the next frame, so a loading screen waits for its picture. Animations take
-  their frames, as with `--env ui`.
-- `BB_UI_JS_CSS=full` applies all the page's CSS with jsdom's own cascade. It's slow: Fun Facts' `core` AI battle
-  launch took 67 s instead of 4.7 s (one unpinned run). `0` applies none.
-- `NODE_V8_COVERAGE=<dir>` writes the page's JS coverage per launch; `./ui_js_coverage.py <dir>` sums up your mods' JS
-  (functions and lines run).
-- Example suites: the mods' `autopilot/tales/tale_ui_js_*.nut`, `fun_facts/tales/tale_ui_js_*.nut`.
+- Example suites (`// needs: page`): the mods' `autopilot/tales/tale_ui_page*.nut`, `fun_facts/tales/tale_ui_*.nut`.
+- We also ran the page in jsdom under Node (`--env jsdom`, `UI_VARIANTS.md`, "Variant 1"; removed after `60993e5`). It
+  took about a third less memory (315–430 MB PSS a launch against Chromium's 463–637, `RESOURCES.md`), but no less
+  time or CPU, and without layout, paint and the mouse a test could fail there that passed in Chromium and the original.
 
 ## The original game (`--env game`)
 
@@ -720,7 +693,7 @@ How the runner works inside the game, the isolation in detail, timings and the f
 - a battle's RNG rows (draw count and hash) differ between the two. It prints the first draw where they part, with
   both call sites (`rngdiff.py`);
 - `vanilla_days.nut` parts before draw 10 (`docs/DETERMINISM.md`, "Not pinned");
-- `settings.nut` fails in any of code, engine, jsdom, ui, game;
+- `settings.nut` fails in any of code, engine, ui, game;
 - 4 engine launches of `start_state.nut` differ in a `STATE` or `RNG` row (Isolation).
 
 The engine's own parity goldens (`parity/` of the checkout) are captured from the original through `parity_runner.py`,
@@ -734,7 +707,7 @@ goldens' header names.
 The engine is not the original, and a few differences matter for tests. One line each here; probes, evidence and the
 third-party mods' smoke results are in `docs/ENGINE_ISSUES.md`.
 
-- Without `--env ui` or `jsdom` the UI is a stub client: the mods' `ui/` JS and CSS never run. JS→Squirrel callbacks
+- Without `--env ui` the UI is a stub client: the mods' `ui/` JS and CSS never run. JS→Squirrel callbacks
   can be called by hand (`screen.onButtonPressed(0)`).
 - `typeof x = y` doesn't compile in the engine's 3.2. Legends 19.4.23 has one, so bbtales mounts a patched copy
   (`ZIP_PATCHES` in `bbtales.py`, `work/patched/`).
@@ -764,8 +737,8 @@ third-party mods' smoke results are in `docs/ENGINE_ISSUES.md`.
 - `config.py` — where your trees are (Setup).
 - `intel_gpu.sh` — what every launch runs under: only the Intel GPU visible (Setup).
 - `store.py` — mod specs, the mod store and the resolver (Mods).
-- `engine/` — the engine side, a crate built against the engine checkout: `bbtales`, `bbtales_ui`, `bbtales_js`
-  (`src/bin/`), the jsdom page (`jsdom/`, `src/jsdom.rs`), and `sqbb_transcode/`, the engine's `.cnut` transcoder as
+- `engine/` — the engine side, a crate built against the engine checkout: `bbtales`, `bbtales_ui`
+  (`src/bin/`), and `sqbb_transcode/`, the engine's `.cnut` transcoder as
   a static lib for `--env code --sq32`.
 - `code/` — codetest, the `code` env's interpreter and stubs (`code/README.md`).
 - `game/` — `--env game`: `runner.nut`, `launch.sh`, `session.sh`.
@@ -775,8 +748,7 @@ third-party mods' smoke results are in `docs/ENGINE_ISSUES.md`.
 - `probes/parity/` and `parity.py` — the parity suite, `--parity` (Parity). Not found by discovery: they need `game`.
 - `upstream/probes/` — probes of engine divergences (Engine issues).
 - `rngdiff.py RUN_A RUN_B` — where two runs of the same tests part: the first differing draw, both call sites.
-- `coverage_update.py`, `ui_js_coverage.py` — bug coverage from a run's statuses (Envs); the page's JS coverage
-  (jsdom).
+- `coverage_update.py` — bug coverage from a run's statuses (Envs).
 - `thirdparty/` — smoke tests of the third-party mods themselves on the engine (Reforged 0.9, Hardened, Crock Pot,
   Black Pyramid, Clever Recruiter, Legends, Stronghold, SSU, NgGH); `lib/tp_smoke.nut` is their shared body.
 - `bench/` — `ui_page.sh` (the page against headless, `UI_VARIANTS.md`), `measure.py` (wall, CPU, RSS/PSS of a

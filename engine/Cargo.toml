@@ -9,7 +9,6 @@ publish = false
 
 [features]
 cef = ["dep:bb-ui", "bb-ui/cef", "dep:cef-dll-sys"]
-jsdom = ["dep:bb-ui"]
 
 [dependencies]
 squirrel = { path = "modern-bb-engine/squirrel" }
@@ -31,8 +30,3 @@ path = "src/bin/bbtales.rs"
 name = "bbtales_ui"
 path = "src/bin/bbtales_ui.rs"
 required-features = ["cef"]
-
-[[bin]]
-name = "bbtales_js"
-path = "src/bin/bbtales_js.rs"
-required-features = ["jsdom"]

@@ -5,7 +5,7 @@ README's "Engine issues" lists them one line each; `upstream/probes/` holds prob
 
 ## The engine
 
-- **No UI/JS** without `--env ui` or `jsdom`. Headless, the UI is a stub client that answers the scripts' calls. The
+- **No UI/JS** without `--env ui`. Headless, the UI is a stub client that answers the scripts' calls. The
   mods' `ui/` JS and CSS never run, so JS-side bugs and anything the page computes are untestable there.
   Squirrel→JS calls happen and must not fail; JS→Squirrel callbacks can be called by hand
   (`screen.onButtonPressed(0)` and the like). The windowed build (`cargo build --release -p bb-app --features ui`,
