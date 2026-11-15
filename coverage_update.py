@@ -4,7 +4,7 @@
 Usage: coverage_update.py [--envs code,engine,jsdom,ui] <run dir or its statuses.json>
 
 Per env, from the statuses of a bug's `tests` (skip reasons from skips.json beside statuses.json):
-- caught: a test fails there (FAIL, ERROR, or lost: its launch died before it reported); for a fixed bug,
+- caught: a test fails there (FAIL, ERROR, or lost: not run, its launch having crashed or its setup failed); for a fixed bug,
   also where its `regression.failed_before` records the test failing on the old code;
 - no: every test skips there, or the tests pass on an open bug (tried, doesn't reproduce);
 - reachable: a fixed bug's regression runs there but wasn't run on the old code.
@@ -25,8 +25,8 @@ REPORT = config.COVERAGE / "report.html"
 ORDER = ["mocks", "code", "engine", "jsdom", "ui", "game"]
 
 
-def derive(bug, env, statuses, skips):
-    sts = [(t, statuses.get(t, "LOST")) for t in bug["tests"]]
+def derive(bug, env, statuses, skips, notrun):
+    sts = [(t, "LOST" if t in notrun else statuses.get(t, "LOST")) for t in bug["tests"]]
     if any(s in ("FAIL", "ERROR", "LOST") for _, s in sts):
         lost = [t for t, s in sts if s == "LOST"]
         return "caught", (f"launch died before {len(lost)} test(s) reported" if lost and len(lost) == len(sts) else None)
@@ -57,6 +57,8 @@ def main():
     results = json.loads(path.read_text())
     skips_file = path.with_name("skips.json")
     skips = json.loads(skips_file.read_text()) if skips_file.exists() else {}
+    notrun_file = path.with_name("notrun.json")
+    notrun = json.loads(notrun_file.read_text()) if notrun_file.exists() else {}
     envs = args.envs.split(",")
     if missing := [e for e in envs if e not in results]:
         sys.exit(f"coverage_update: {path} has no env {', '.join(missing)}")
@@ -68,7 +70,7 @@ def main():
         for env in envs:
             if not b.get("tests"):
                 continue
-            st, reason = derive(b, env, results[env], skips.get(env, {}))
+            st, reason = derive(b, env, results[env], skips.get(env, {}), notrun.get(env, {}))
             if b.get(env) != st:
                 changed.append(f"{b['id']}: {env} {b.get(env)} -> {st}" + (f" ({reason})" if reason else ""))
             b[env] = st

@@ -229,8 +229,114 @@ static bool newer(const Entry &nut, const Entry &cnut)
 	return (nut.known ? nut.time : -1) > (cnut.known ? cnut.time : -1);
 }
 
+// The last compile error as the game's log gives its reason: `"<message>" line:<n> column:<n>`.
+static std::string compile_reason;
+
+static void compile_error(HSQUIRRELVM v, const SQChar *desc, const SQChar *source, SQInteger line, SQInteger column)
+{
+	char buf[64];
+	snprintf(buf, sizeof(buf), "\" line:%d column:%d", (int)line, (int)column);
+	compile_reason = std::string("\"") + desc + buf;
+	SQPRINTFUNCTION pf = sq_geterrorfunc(v);
+	if (pf) pf(v, _SC("%s line = (%d) column = (%d) : error %s\n"), source, line, column, desc);
+}
+
+// __ctCompileError(): the last compile error's reason, cleared; null if none.
+static SQInteger take_compile_error(HSQUIRRELVM v)
+{
+	if (compile_reason.empty()) return 0;
+	sq_pushstring(v, compile_reason.c_str(), compile_reason.size());
+	compile_reason.clear();
+	return 1;
+}
+
+// A stack local as the exe's log writes it: scalars and strings by value, anything else by its type's name.
+static std::string local_text(HSQUIRRELVM v)
+{
+	char buf[32];
+	switch (sq_gettype(v, -1)) {
+	case OT_NULL: return "Null";
+	case OT_INTEGER: { SQInteger i; sq_getinteger(v, -1, &i); snprintf(buf, sizeof(buf), "%lld", (long long)i); return buf; }
+	case OT_FLOAT: { SQFloat f; sq_getfloat(v, -1, &f); snprintf(buf, sizeof(buf), "%g", (double)(float)f); return buf; }
+	case OT_BOOL: { SQBool b; sq_getbool(v, -1, &b); return b ? "True" : "False"; }
+	case OT_STRING: { const SQChar *s; sq_getstring(v, -1, &s); return std::string(s, sq_getsize(v, -1)); }
+	case OT_TABLE: return "Table";
+	case OT_ARRAY: return "Array";
+	case OT_USERDATA: return "User Data";
+	case OT_CLOSURE: return "Function";
+	case OT_NATIVECLOSURE: return "Native Function";
+	case OT_GENERATOR: return "Generator";
+	case OT_USERPOINTER: return "<User Pointer>";
+	case OT_THREAD: return "Thread";
+	case OT_CLASS: return "Class";
+	case OT_INSTANCE: return "Instance";
+	case OT_WEAKREF: return "Weak Reference";
+	default: return "<Unknown>";
+	}
+}
+
+// sq30's stub_tailcall.patch: scripts under it stand for the exe's natives (absent from the 3.2 fork).
+extern const SQChar *sqbb_stub_dir __attribute__((weak));
+
+// __ctStubDir(path): tail calls into scripts under `path` keep the caller's frame.
+static SQInteger set_stub_dir(HSQUIRRELVM v)
+{
+	const SQChar *dir;
+	sq_getstring(v, 2, &dir);
+	if (&sqbb_stub_dir) sqbb_stub_dir = strdup(dir);
+	return 0;
+}
+
+// __ctFrames(level): the call stack from `level` up (0 is this call), each frame {func (null if anonymous), src,
+// line, locals: ["name=value", ...] in sq_getlocal's order, as the exe's error handler lists them}.
+static SQInteger stack_frames(HSQUIRRELVM v)
+{
+	SQInteger level;
+	sq_getinteger(v, 2, &level);
+	sq_newarray(v, 0);
+	SQStackInfos si;
+	for (; SQ_SUCCEEDED(sq_stackinfos(v, level, &si)); level++) {
+		sq_newtable(v);
+		sq_pushstring(v, _SC("func"), -1);
+		if (si.funcname) sq_pushstring(v, si.funcname, -1); else sq_pushnull(v);
+		sq_newslot(v, -3, SQFalse);
+		sq_pushstring(v, _SC("src"), -1);
+		sq_pushstring(v, si.source ? si.source : _SC("?"), -1);
+		sq_newslot(v, -3, SQFalse);
+		sq_pushstring(v, _SC("line"), -1);
+		sq_pushinteger(v, si.line);
+		sq_newslot(v, -3, SQFalse);
+		sq_pushstring(v, _SC("locals"), -1);
+		sq_newarray(v, 0);
+		const SQChar *name;
+		for (SQUnsignedInteger i = 0; (name = sq_getlocal(v, level, i)) != NULL; i++) {
+			std::string text = std::string(name) + "=" + local_text(v);
+			sq_pop(v, 1);
+			sq_pushstring(v, text.c_str(), text.size());
+			sq_arrayappend(v, -2);
+		}
+		sq_newslot(v, -3, SQFalse);
+		sq_arrayappend(v, -2);
+	}
+	return 1;
+}
+
 static void sqbb_mount(HSQUIRRELVM v)
 {
+	// stdout is the launch's events.log: a killed launch keeps the rows up to its last line.
+	setvbuf(stdout, NULL, _IOLBF, 0);
+	sq_setcompilererrorhandler(v, compile_error);
+	sq_pushroottable(v);
+	sq_pushstring(v, _SC("__ctCompileError"), -1);
+	sq_newclosure(v, take_compile_error, 0);
+	sq_newslot(v, -3, SQFalse);
+	sq_pushstring(v, _SC("__ctFrames"), -1);
+	sq_newclosure(v, stack_frames, 0);
+	sq_newslot(v, -3, SQFalse);
+	sq_pushstring(v, _SC("__ctStubDir"), -1);
+	sq_newclosure(v, set_stub_dir, 0);
+	sq_newslot(v, -3, SQFalse);
+	sq_pop(v, 1);
 	FILE *f = fopen("vfs.layers", "r");
 	if (!f) return;
 	std::map<std::string, Entry> files;

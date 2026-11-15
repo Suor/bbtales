@@ -174,7 +174,8 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			say(&out, &format!("ROW {} {} {}", class.name(), if tag.is_empty() { "-" } else { tag }, text));
 		})));
 	}
-	let mut engine = harness::open_mounted(&o.data, archives.clone(), |_| {}).map_err(io)?;
+	// Moves paced over virtual time, as the original's.
+	let mut engine = harness::open_mounted(&o.data, archives.clone(), |c| c.battle_motion = squirrel_bb::BattleMotion::Timed).map_err(io)?;
 	if let Some(saves) = &o.saves {
 		std::fs::create_dir_all(saves).map_err(io)?;
 		engine.saves().set_directory(saves.clone());
@@ -242,6 +243,8 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	let script = |src: &str, name: &str| engine.run_script(src, name).map_err(|e| (3u8, format!("{name}: {e}")));
 	let mark = |what: &str| say(out, &format!("RUNNER TIME {what} {:.3}", started.elapsed().as_secs_f64()));
 
+	// `include` and `new` go on past a script error in a file or a `create()`, as the original's at boot too.
+	engine.modules().set_script_errors(squirrel_bb::ScriptErrors::GoOn);
 	if page.is_some() {
 		// Modern Hooks' handshake: the page loads the mods' JS, then resumes the boot.
 		harness::boot_menu_with(&engine, 600, || tick(frame_ms)).map_err(boot)?;
@@ -249,6 +252,8 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		harness::boot_menu(&engine).map_err(boot)?;
 	}
 	harness::install_autoplay(&engine).map_err(boot)?;
+	// Booted: a script error in the states' hooks is logged and the game goes on, as the original's.
+	engine.set_script_errors(squirrel_bb::ScriptErrors::GoOn);
 	for _ in 0..30 {
 		step()?;
 	}

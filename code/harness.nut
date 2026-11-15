@@ -89,8 +89,7 @@ CT.pendingInit <- [];
 local function callIfHas(_obj, _name, _args) {
     local f;
     try { f = _obj[_name]; } catch (e) { return; }
-    _args.insert(0, _obj);
-    return f.acall(_args);
+    return ::__ctCallv(f, _obj, _args);
 }
 local function stateNatives(_st, _name) {
     local vis = {v = false};
@@ -134,7 +133,7 @@ CT.initPending <- function (_raise = false) {
     while (CT.pendingInit.len()) {
         local st = CT.pendingInit.remove(0);
         if (_raise) st.onInit();
-        else try { st.onInit(); } catch (e) { ::__ctReportError("state", st.ClassName + ".onInit", e); }
+        else ::__ctCall(st.onInit, st);
     }
 };
 // Pump the UI until every call and connection is answered, as frames would.
@@ -151,7 +150,7 @@ CT.updateStates <- function () {
     foreach (c in clone CT.states) {
         if (!c.finishing) continue;
         CT.states.remove(CT.states.find(c));
-        try { c.st.onFinish(); } catch (e) { ::__ctReportError("state", c.st.ClassName + ".onFinish", e); }
+        ::__ctCall(c.st.onFinish, c.st);
     }
 };
 // The root state, booted as the exe does: its onInit (Modern Hooks' and the mods' hooks: their
@@ -162,9 +161,9 @@ CT.updateStates <- function () {
     local vis = stateNatives(root, "RootState");
     CT.root <- root;
     ::RootState <- root;
-    try { root.onInit(); } catch (e) { ::__ctReportError("root", "root_state.onInit", e); }
+    ::__ctCall(root.onInit, root);
     vis.v = true;
-    try { root.onShow(); } catch (e) { ::__ctReportError("root", "root_state.onShow", e); }
+    ::__ctCall(root.onShow, root);
     for (local i = 0; i < 3; i++) {
         CT.initPending();
         try { CT.uiPump(); } catch (e) { ::__ctReportError("root", "UI", e); }
@@ -189,7 +188,7 @@ CT.updateStates <- function () {
     local old = CT.getState("WorldState");
     if (old != null) {
         CT.settleUI();
-        try { old.exitGame(); } catch (e) { ::__ctReportError("world", "exitGame", e); }
+        ::__ctCall(old.exitGame, old);
         CT.settleUI();
         foreach (c in clone CT.states) if (c.name == "WorldState") CT.states.remove(CT.states.find(c));
     }
@@ -406,9 +405,9 @@ local beforeEach = [];
         CT.updateStates();
         local due = clone CT.events;
         CT.events.clear();
-        foreach (e in due) e.fn(e.data);
+        foreach (e in due) ::__ctCall(e.fn, e.env, e.data);
         CT.uiPump();
-        if ("backgroundTask" in CT && CT.backgroundTask != null) CT.backgroundTask();
+        if ("backgroundTask" in CT && CT.backgroundTask != null) ::__ctCall(CT.backgroundTask, getroottable());
         // Weak references read back as the entity, or null once it's gone.
         foreach (id, e in clone CT.renderers) {
             if (e == null) delete CT.renderers[id];

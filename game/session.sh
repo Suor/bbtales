@@ -1,12 +1,12 @@
 #!/bin/bash
 # The KWin session (launch.sh): an Xwayland of its own, the original game in it under Proton.
 # Env: BBGAME_PFX (compat data dir), BBGAME_INSTALL (the install mirror), BBGAME_OUT (output file),
-# BBGAME_DISPLAY (an X display number free on this machine); BBGAME_SHOW=1: on the user's own display instead.
+# BBGAME_DISPLAY (an X display number free on this machine), BBGAME_SIZE (its WIDTHxHEIGHT); BBGAME_SHOW=1: on the user's own display instead.
 # BBGAME_REALTIME=1: frames at the display's pace; BBGAME_SOUND=1: Wine's audio drivers on.
 P="$HOME/.local/share/Steam/steamapps/common/${BBGAME_PROTON:-Proton - Experimental}"
 if [ -z "$BBGAME_SHOW" ]; then
     # No abstract socket: the host (the Steam client among others) must not reach this display.
-    Xwayland ":$BBGAME_DISPLAY" -nolisten local -geometry 1280x720 -noreset > "$BBGAME_OUT.xwayland" 2>&1 &
+    Xwayland ":$BBGAME_DISPLAY" -nolisten local -geometry "$BBGAME_SIZE" -noreset > "$BBGAME_OUT.xwayland" 2>&1 &
     for _ in $(seq 100); do [ -e "/tmp/.X11-unix/X$BBGAME_DISPLAY" ] && break; sleep 0.05; done
     export DISPLAY=":$BBGAME_DISPLAY"
     unset XAUTHORITY
@@ -28,5 +28,15 @@ trap 'kill $(jobs -p) 2>/dev/null' EXIT
 # A killed session runs no trap: the loop checks it's alive, and holds no lock the caller's fds carry.
 [ -n "$BBGAME_SHOTS" ] && (i=0; while sleep "$BBGAME_SHOTS" && kill -0 $$ 2>/dev/null; do
     import -window root "$BBGAME_OUT.shot$((i++)).png"; done) 9>&- &
+# t.shot: the runner logs `BBTALES_RUNNER SHOT <name>`, the display goes to <name>.png. log.html has no newlines.
+[ -n "$BBGAME_LOG" ] && (tail -F -s 0.2 -n +1 --pid=$$ "$BBGAME_LOG" 2>/dev/null | python3 -c '
+import os, re
+buf = b""
+while b := os.read(0, 65536):
+    *rows, buf = (buf + b).split(b"<")
+    for r in rows:
+        if m := re.search(rb"BBTALES_RUNNER SHOT (\S+)", r):
+            print(m[1].decode(), flush=True)' |
+    while read -r name; do import -window root "$BBGAME_SHOTS_DIR/$name.png"; done) 9>&- &
 "$P/proton" waitforexitandrun "$BBGAME_INSTALL/win32/BattleBrothers.exe" > "$BBGAME_OUT" 2>&1
 exit 0

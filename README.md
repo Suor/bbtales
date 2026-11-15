@@ -18,7 +18,7 @@ Squirrel interpreter that takes seconds to the original game under Proton.
 From the repo, or `bbtales` from anywhere if it's on your PATH. `<mods>` is your mods' dir (Setup).
 
 ```bash
-./bbtales.py examples/                            # every tale_*.nut under it, launches in parallel; no args: the current dir
+./bbtales.py examples/                            # every tale_*.nut under it, each test in the cheapest env that doesn't skip it (Envs), launches in parallel; no args: the current dir
 ./bbtales.py --env code <mods>/nicknames/tales/   # the same files in the bare interpreter, seconds
 ./bbtales.py --env all <mods>/fun_facts/tales/    # code, engine and ui: a status matrix
 ./bbtales.py -k "roster names" examples/tale_nicknames_campaign.nut   # tests whose name contains this
@@ -30,7 +30,7 @@ From the repo, or `bbtales` from anywhere if it's on your PATH. `<mods>` is your
 ./bbtales.py --lock work/runs/<stamp> ...         # exactly the mod files of that run (its mods.lock)
 ./bbtales.py -v ...                               # a line per test, as pytest -v; -vv raw per launch: mods, timings, RNG; -vvv warnings
 ./bbtales.py --keep-saves ...                     # keep saves/ of passed launches too
-./bbtales.py --allow-boot-errors ...              # script errors outside tests don't fail the run
+./bbtales.py --allow-boot-errors ...              # script errors outside tests aren't ERRORs at setup
 ./bbtales.py --no-stable-rng ...                  # battles draw from the real time, as the game does (Isolation)
 ./bbtales.py --env code --sq32 ...                # code on the engine's Squirrel 3.2 fork instead of the original's 3.0
 ./bbtales.py --snapshot ...                       # load saved campaign starts instead of worldgen (Speed; game's default)
@@ -40,14 +40,29 @@ From the repo, or `bbtales` from anywhere if it's on your PATH. `<mods>` is your
 ./bbtales.py --parity                             # the engine against the original game (Parity)
 ```
 
-The output reads as pytest's: a line per tale file with a mark per test (`.` pass, `F` fail, `E` error, `s` skip),
-then the failures with their asserts, log rows and stacks, then the totals and the run dir.
+The output reads as pytest's: a line per tale file with a mark per test (`.` pass, `F` fail, `E` error, `s` skip,
+`!` its launch crashed), then the failures with their asserts, log rows and stacks, then the totals and the run dir.
 `-vv` gives each test its frames, wall and CPU seconds: the process's CPU in the engine envs (ui and jsdom without the
 page's processes), CPU alone in code (one thread, so also its wall), wall alone in the original.
 
-The exit code is 1 when a test fails or errors, a launch crashes or times out, or a script error happens outside
-tests (boot, mod loading, campaign start) that `known_errors.txt` doesn't list. Ctrl-C stops cleanly: launches under
-way are killed, the rest never start, the report covers what finished, and the exit code is 130.
+Statuses, as pytest's: a failed check (`t.eq`, `t.ok`, ...) is **FAIL**, any error is **ERROR**; a test with both
+gets the one that came first. Errors are a script error in the test (one the game logged and went on after too), a
+wait that timed out (the launch goes on with the next test), and the ones below. **SKIP**: the env can't do it (Envs).
+
+Script errors outside tests, unless `known_errors.txt` or the file's `// allow-errors:` lists them (or with
+`--allow-boot-errors`), are pseudo-tests of the launch's first file: `<file>::setup` ("ERROR at setup of <file>"),
+before its first test (mod loading, campaign start), and `<file>::between tests`, after one began (the campaign's
+reloads, the runner's end). A campaign that didn't start (the runner stopped before the first test) is an ERROR at
+setup with the runner's reason and stderr tail, and each test of the launch an ERROR "not run: <reason>"
+(`notrun.json` in the run dir).
+
+A crash is no test's status but a bug of the engine, the game or bbtales to fix: the engine or the game dying (a
+panic, a signal, a frame failure in a test), the launch hanging past `--timeout`, the runner ending without its
+`RUNNER TIME done`. Its file's line gets a `!`, FAILURES its reason, stderr tail and the cut test's output, the totals
+a red `CRASHED` line per launch; the cut test and those after it have no status.
+
+The exit code is 1 when a test fails or errors or a launch crashes. Ctrl-C stops cleanly: launches under way are
+killed, the rest never start, the report covers what finished, and the exit code is 130.
 
 ## Setup
 
@@ -60,6 +75,7 @@ way are killed, the rest never start, the report covers what finished, and the e
 | `BBTALES_STDLIB`, `BBTALES_ROSETTA` | `<bbm>/stdlib`, `<bbm>/rosetta` | working copies built with `@dev`, besides the mods |
 | `BBTALES_SOURCES` | `<bbm>/service/sources` | collected third-party zips, part of the store (Mods) |
 | `BBTALES_ENGINE` | `<bbm>/3rdparty/modern-bb-engine` | the engine checkout, on branch `bbtales` |
+| `BBTALES_BIN` | `<engine>/target/release` | the engine-side binaries; elsewhere they are used as they are, never rebuilt |
 | `BBTALES_GAME_DATA` | the Steam install's `Battle Brothers/data` | the game's `data_*.dat` |
 | `BBTALES_COVERAGE` | `<mods>/_scripts/coverage` | `coverage.json` and `report.html` |
 | `BBTALES_SKIP_DATS` | `data_014.dat` | archives left out of the mounted data (Engine issues) |
@@ -72,8 +88,8 @@ compare the game's speed on it; `--env game` then renders on it (PRIME offload, 
 
 The engine-side binaries are built from `engine/` here: `bbtales` (`--env engine`), `bbtales_ui` (`--env ui`) and
 `bbtales_js` (`--env jsdom`). `engine/Cargo.toml` takes the engine's crates by path through `engine/modern-bb-engine`,
-a symlink to the checkout. `bbtales.py` has cargo rebuild the one it needs (`config.engine_bin(name, *features)`);
-the first build takes ~50 s. The command is:
+a symlink to the checkout. `bbtales.py` rebuilds the one it needs when it is older than any file of the checkout or
+`engine/` (`config.built()`), saying so: `Rebuilding bbtales ... OK, 58s`. The command is:
 
 ```bash
 RUSTC_BOOTSTRAP=1 CARGO_TARGET_DIR=<engine>/target cargo build --release --manifest-path <bbtales>/engine/Cargo.toml --bin bbtales [--features cef|jsdom]
@@ -88,8 +104,14 @@ checkout (`squirrel-sys` is a submodule).
 
 ## Envs
 
-`--env` picks what runs the files: `code`, `engine` (the default), `jsdom`, `ui` or `game`. Several go
+`--env` picks what runs the files: `code`, `engine`, `jsdom`, `ui`, `game` or `auto` (the default). Several go
 comma-separated; `all` is `code`, `engine` and `ui`. `jsdom` and `game` run only when named.
+
+`auto` runs each test once, in the cheapest env that doesn't skip it: `code`, then `engine`, `ui`, never
+`game`. A test that skips is run again in the next env, with the other skipped tests of its file in one launch; one
+that skips in all of them is SKIP with its last reason. A FAIL is final. `work/auto_envs.json` keeps the env each test
+ran in, and the next `auto` run starts it there, or from `code` again once its file or includes changed. The output
+marks each file's line with its env, `statuses.json` has each test under the env it ran in.
 
 | Env | What | A suite takes | Can't do (SKIP) |
 | --- | --- | --- | --- |
@@ -97,7 +119,7 @@ comma-separated; `all` is `code`, `engine` and `ui`. `jsdom` and `game` run only
 | `engine` | modern-bb-engine headless | ~10 s–1 min | `t.js`/`t.untilJs`/`t.shot` |
 | `jsdom` | the engine with the real page in jsdom under Node ("The UI page in jsdom") | ~engine to a few × engine | — (`t.shot` gives null) |
 | `ui` | the engine with the real page in headless Chromium ("The real UI page") | ~3× engine | — |
-| `game` | the original game under Proton, headless, no Steam client needed ("The original game") | ~45 s a campaign launch, one launch at a time, battles in real time | `t.js`/`t.untilJs`/`t.shot` |
+| `game` | the original game under Proton, headless, no Steam client needed ("The original game") | ~45 s a campaign launch, one launch at a time (`-j` above 1 is an error), battles in real time | — |
 
 What an env can't do raises `::BBTales.Unsupported("<what>")`. The test ends as **SKIP** with that reason, not FAIL;
 an assert that failed before still makes it FAIL. A test can skip itself with `t.skip("<what>")`, e.g. a helper that
@@ -111,9 +133,9 @@ there at all). The needs and the envs that have them:
   backgrounds, items), world parties. Code starts the origin without a map, with other rolls.
 - `map` (engine, jsdom, ui, game): a real battle map: terrain, heights, line of sight, the original's pathing; AI
   choices of tiles and battle outcomes that hang on them. Code's battles are on a flat 32×32 map.
-- `page` (jsdom, ui): the UI page of either kind: `t.js`, `t.untilJs`, `t.hover`. A page test runs in both and asks
+- `page` (jsdom, ui, game): the UI page of any kind: `t.js`, `t.untilJs`, `t.hover`. A page test runs in both and asks
   only what both do.
-- `ui` (ui, and jsdom too as `HAS` in `bbtales.py` stands): Chromium's page, for what jsdom lacks (layout, paint).
+- `ui` (ui, game, and jsdom too as `HAS` in `bbtales.py` stands): a real browser's page, for what jsdom lacks (layout, paint).
 - `jsdom` (jsdom): the jsdom page.
 - `ct` (code): codetest's own helpers, `::CT` and `::__CT` (`code/README.md`), e.g. `::CT.setDay`. For what other envs
   do on their own, use the API: `t.newCampaign` rather than `::CT.startCampaign`.
@@ -128,7 +150,7 @@ rolls differ: assert behaviour, not one seed's luck.
 Two or more envs end with a matrix: per mod pass/fail/skip in each env, then the **divergences**, tests that pass in
 one env and fail in another. A divergence is a stub's inaccuracy (code), a map- or timing-dependent outcome, or a bug
 that shows only in one. Look at each. `<run dir>/statuses.json` has every test's status per env, `skips.json` the
-reasons of its skips. `coverage_update.py <run dir>` derives `coverage.json`'s per-env statuses of the bugs from them
+reasons of its skips, `notrun.json` of its tests' not running. `coverage_update.py <run dir>` derives `coverage.json`'s per-env statuses of the bugs from them
 and refreshes `report.html`'s copy.
 
 Which env when:
@@ -143,7 +165,8 @@ Which env when:
 `--show` runs each launch in a window on your screen, with `--env ui` or `game` only. `game` shows the original
 ("The original game"). `ui` shows the engine's windowed game (`bb`, built from the engine checkout with `--features
 ui`) with the same runner mod as the original's (`game/runner.nut`), and the page natives of headless `ui` (`t.js`,
-`t.shot`): it runs everything headless `ui` does.
+`t.shot`): it runs everything headless `ui` does. Its `t.shot` is the whole window's last frame, the map under the
+page.
 
 Launches run one at a time. After the tests the game stays open, and bbtales goes on once you close its window.
 Frames are as fast as the window lets them: VSync off, no frame cap, the virtual clock held to a 60th of a second a
@@ -153,6 +176,9 @@ frame, times `--speed`.
   player sees it.
 - `--sound` (`game`, or `ui` with `--show`): sound on. It's off by default everywhere.
 - `--watch` is `--show --sound --realtime`.
+- `--config FILE|KEY=VALUE,...`: the engine's settings over bbtales' own (1600×900, UI scale 1.0), its
+  `settings.txt` keys, e.g. `--config video.width=1920,video.height=1080,video.ui_scale=1.3`. The original takes
+  `video.width` and `video.height` as its display (default 1280×720). `t.shot` is that size.
 
 The window takes input and focus: it's for looking, not for runs. Headless launches never open a window: `ui`'s
 Chromium has no display connection, `game` runs on a KWin and Xwayland of its own.
@@ -205,7 +231,7 @@ The header is comments in the first 10 lines:
   Once per launch, however many of its files name them.
 - `// needs: worldgen map ...` — what the file's tests need beyond the API. Envs lacking one don't launch the file
   and report its tests as SKIP (Envs). For one test: `test(name, fn, {needs = ["map"]})`.
-- `// allow-errors: REGEX` (repeatable) — errors outside tests matching it don't fail the launch. Like
+- `// allow-errors: REGEX` (repeatable) — errors outside tests matching it aren't an ERROR at setup (Quick start). Like
   `known_errors.txt`, but for this launch only: for a test of an expected boot error (e.g. a missing dependency).
 
 Files with the same header share one launch. A test's full name is `<file stem without tale_>::<name>`. In a file,
@@ -230,6 +256,7 @@ Asserts log a failure line with file:line and carry on; they return true or fals
 | `t.fail(msg)` | |
 | `t.probe(key, value)` | a `PROBE key = value` line in the report; values printed by `::BBTales.repr` (sorted tables, quoted strings) |
 | `t.log(msg)` | shown in the report |
+| `t.expectErrors(text)` | the test's script errors containing `text` after this are expected: no ERROR, shown at `-vv` |
 | `t.roster()` | `::World.getPlayerRoster().getAll()` |
 | `t.save(name)` | save the campaign under `name`, to the launch's `saves/` |
 | `t.result` | what the last wait produced (a battle's outcome) |
@@ -376,16 +403,15 @@ tripped us so far (2026-11-12).
   does: fire the event, open the screen, fight the battle. Don't call its internal methods or set its flags. A test
   that imitates the mod's own wiring passes after the mod changes it; it checks our model of the mod rather than the
   mod. Call internals only where no game path reaches the code, and say why in a comment.
-- **An uncaught script error in a frame's update stops the launch.** E.g. an AI behavior throwing in
-  `tactical_state.onProcessAI` (Autopilot's KNOWN_BUGS #1): `engine.frame()` returns the error, the runner reports
-  `FRAME FAILURE`, and the rest of the launch's tests don't run. The original logs the error and goes on; the users'
-  logs repeat it every think, and the turn hangs. Put a test expected to hit such an error in a launch of its own
-  (`launch=` in the header).
+- An uncaught script error in a state's hook once the menu is up (e.g. an AI behavior throwing in
+  `tactical_state.onProcessAI`, Autopilot's KNOWN_BUGS #1) is logged and the game goes on, in the engine as in the
+  original: the test errors on its `SCRIPT_ERROR`, the launch's other tests run. An AI's repeats every think and the
+  turn hangs, so bound such a battle with `maxFrames`.
 - Two files with the same name (e.g. `vanilla.nut` of two mods) and the same header land in one launch, and one of
   them is silently lost: the run dir keeps wrapped files by name. Give files of different mods distinct names when
   the headers can match.
 - An error thrown through a native `acall` (Elite Few's and other mods' wrappers) is logged as a `SCRIPT_ERROR` even
-  when the test catches it, failing the test. Judge such tests by their ASSERTs.
+  when the test catches it, an ERROR of the test: a test throwing it deliberately expects it with `t.expectErrors`.
 - `::Tactical.State` methods can't be reassigned on the instance, and `t.battle`'s `player` isn't called after the
   battle ended. To read `CombatResultLoot`, use a `::Time.scheduleEvent(::TimeUnit.Real, ...)` ticker
   (`challenges/tales/lib/helpers.nut` of the mods).
@@ -533,38 +559,33 @@ To see where two runs part:
   - Snapshots unused for 2 days are deleted at the end of a `--snapshot` run.
 - `--speed N` (or `combat=N,world=M`, or `speed=` in a file's mode line; default 1) speeds battles and `t.days` up as
   the Swifter mod does: the virtual clock of battles, the AI's turn and evaluation delays and the turn bar's slides
-  (the page's script, through Modern Hooks in the original; `t.js` in ui and jsdom) by `combat`, `t.days`' world
+  (`t.js`'s way into the page) by `combat`, `t.days`' world
   speed by `world`. Code's clock ignores speeds: only the AI delays change there. It changes no outcome measured: all
   suites (`../mods/` and `thirdparty/`, 548 tests) gave the same statuses in engine at 1, 2, 4 and 8, code at 1 and 2,
   and the battle parity probes stayed draw-exact between engine and game at 1, 4 and 8, with the same draws as at 1
   (2026-11-13, `work/speed/`). Engine suite wall, A/B twice each, on CPUs 0-11 at `-j 15`: 268/232 s at 1, 216/208 at
-  2, 181/182 at 4, 174/174 at 8 (CPU 2547 s → 2043 s). The original's launches gained nothing measurable: its
-  battles' wall was 210, 271 and 154 s at 1, 4 and 8 under other sessions' load (load average 14–44), its boot and
-  campaign start don't change. Recommended: `--speed 4` while iterating on the engine (most of 8's gain), 1 for the
-  final run.
-- The original at `--speed` 1, 4 and 8 on an idle machine (2026-11-14, `work/speed/idle/`, phase A: the
-  `probes/parity/vanilla_battle.nut` launch on CPUs 0-11, speeds 1 4 8 then 8 4 1):
+  2, 181/182 at 4, 174/174 at 8 (CPU 2547 s → 2043 s). The original's battles take 27 and 21 s at 4 and 8 against
+  63 s at 1 (below); its boot and campaign start don't change. Recommended: `--speed 4` while iterating (most of 8's
+  gain), 1 for the final run.
+- The original at `--speed` 1, 4 and 8 on an idle machine (2026-11-14 22:20–22:26, runner 6297a53,
+  `work/speed/idle/` phase G: the `probes/parity/vanilla_battle.nut` launch on CPUs 0-11 from its snapshot, speeds
+  1 4 8, 8 4 1, 1 4 8; the battles' time is the two tests' own wall from `-vv`):
 
   | speed | launch wall, s | CPU, s | battles' frames | battles' real time, s | frames a second |
   |---|---|---|---|---|---|
-  | 1 | 95.3, 96.5 | 65.5, 66.4 | 20659, 19720 | 80.2, 81.2 | 258, 243 |
-  | 4 | 126.9, 126.8 | 47.9, 48.0 | 5390, 5357 | 110.6, 110.5 | 48.7, 48.5 |
-  | 8 | 77.4, 79.2 | 58.9, 57.6 | 18270, 14875 | 62.3, 63.5 | 293, 234 |
+  | 1 | 72.8, 73.1, 74.0 | 49.7, 50.1, 49.6 | 31036, 31462, 30601 | 62.8, 63.2, 64.0 | 494, 498, 478 |
+  | 4 | 37.2, 36.4, 37.2 | 29.4, 28.4, 28.9 | 8632, 9442, 9773 | 27.2, 26.4, 27.1 | 318, 357, 361 |
+  | 8 | 30.9, 30.8, 31.4 | 26.5, 25.1, 25.7 | 6948, 5958, 5475 | 20.9, 20.7, 21.5 | 333, 287, 255 |
 
   - Every launch made the same RNG draws (both battles' hashes equal at every speed).
-  - At 1 the battles last the virtual clock's ~340 s in frames (~20000 × 1/60 s). At 8 they'd need ~2600 frames but
-    took ~60 s of real time anyway: each turn waited ~460 ms for the turn bar's slides, which run on the page's clock,
-    as the runner's turn bar speed-up never loaded in the original (registered through old mod_hooks' call, absent).
-    Loaded through Modern Hooks, with the portrait's resize sped up too, a turn waits ~58 ms and the same launch at 8
-    takes 32 s instead of 64 (`work/battlespeed/`). The ~4 s a battle left on real time: the 800 ms `TimeUnit.Real`
-    event at its end, the result screen and loading screens.
-  - Both 4s were slow because their frames were: ~48.6 a second instead of ~250, CPU / wall 0.38 against 0.69 at 1
-    and 0.75 at 8. Their frame count is the virtual clock's (~5400 × 4/60 s ≈ 360 s); at ~250 fps they'd have ended
-    at the ~60 s real-time bound like 8 (a 4 on 2026-11-13, `work/speed/game/vb4a.txt`: ~300 fps, 64 s). Not the
-    speed's doing: the same ~48 fps showed in one of the three `bench/b_battle.nut` game launches at speed 1 (109 s
-    against 48.5 and 49.5) and at 8 on 2026-11-13 (`work/speed/game/vb8_js.txt`, `vb8_nojs.txt`, ~48 and ~50 fps).
-    The ~20.6 ms frames were the kernel's split-lock mitigation (`docs/ORIGINAL_GAME.md`, Timing).
-- `--parity --speed 8` (same run, phase B, 242 s): all four battles draw-exact between engine and game;
+  - At 1 the battles last the virtual clock's ~520 s in frames (~31000 × 1/60 s), at ~490 frames a second. At 4 and
+    8 the real-time parts bound them (the turn bar's slides, now sped up through Modern Hooks with the portrait's
+    resize; the 800 ms `TimeUnit.Real` event at a battle's end, the result screen and loading screens), so 8 gains
+    little over 4. Their frame counts vary run to run.
+  - The earlier run (01:31–01:46, before the turn bar's speed-up loaded in the original and with the kernel's
+    split-lock mitigation on) took 95–97 s at 1, 127 s at 4 (~48 frames a second: the mitigation's ~20.6 ms frames,
+    `docs/ORIGINAL_GAME.md`, Timing) and 77–79 s at 8.
+- `--parity --speed 8` (the earlier run's phase B, 242 s): all four battles draw-exact between engine and game;
   `vanilla_days` parts from draw 1, where at speed 1 it matched through draw 10.
 - The dGPU woke once during that run: `runtime_status` active 01:44:08–01:44:30, in phase B
   (`work/speed/idle/dgpu.log`); cause unknown.
@@ -606,7 +627,7 @@ differs from headless, resources: `UI_VARIANTS.md`.
 | `t.js(code)` | the value of the JS expression `code` in the page (objects and arrays as tables and arrays); a JS exception raises. The page's calls into the scripts run inline |
 | `t.untilJs(code, maxFrames = 600)` | a wait: until `code` is truthy in the page |
 | `t.hover(selector)`, `t.unhover(selector)` | the mouse onto (off) the page's first element matching the jQuery selector: its `mouseenter` (`mouseleave`); a tooltip shows after its delay. The same in jsdom and Chromium |
-| `t.shot(name)` | a PNG of the page, `<run dir>/logs/<name>.png`; returns its path (null in jsdom) |
+| `t.shot(name)` | a PNG of the page, `<run dir>/logs/<name>.png` (with `--show`, the whole frame, map included); returns its path (null in jsdom) |
 
 - A page error (`console.error`, an uncaught exception) is a `[Error UI]` line. In a test it fails the test; outside
   tests it fails the launch, as a script error does.
@@ -653,7 +674,7 @@ natives, the real page. `--env engine,game` gives the divergences matrix.
 
 What to know before running it:
 
-- One launch at a time on the machine, whatever `-j`; parallel bbtales runs queue.
+- One launch at a time on the machine: `-j` above 1 is an error, parallel bbtales runs queue.
 - No Steam client needed, running or not: the game's `steam_api.dll` is replaced by an emulator (below), so launches
   don't show you in game in Steam or count as playtime. The game files still come from the Steam install.
 - The exe is unpacked: `work/game/install/win32/` is symlinks to the Steam install's `win32/`, but `BattleBrothers.exe`
@@ -678,10 +699,13 @@ What to know before running it:
   `work/game/`. The display is the launch's own KWin and Xwayland, silent unless `--sound`.
 - Frames run uncapped and the runner holds the virtual clock to a 60th of a second a frame, as the engine's. So world
   days and battles take about the frames they take at 60 Hz, in a fraction of the time. Real-time things (events, UI
-  fades) take fewer frames.
+  fades) take fewer frames. A wait times out on its frames once it has also lasted their real time at 60 Hz, at most
+  60 s: a battle stuck at its start times out after its 36000 frames, as in the engine.
 - Campaign launches load a snapshot of the campaign start by default (`--snapshot`, keyed by the game's exe): ~15 s
   less a launch than generating the world. The first run with a key makes them.
 - `BBGAME_SHOTS=SECONDS` in the environment writes screenshots, `<run dir>/game_out.txt.shot<n>.png`.
+- The page: `t.js` evaluates through the vanilla `ConsoleScreen`'s eval, its calls run inline as in the engine, no
+  Modern Hooks needed. `t.shot` is the whole display (`import`), taken a few frames later, once the log shows it.
 
 How the runner works inside the game, the isolation in detail, timings and the full-suite results:
 `docs/ORIGINAL_GAME.md`.
@@ -699,6 +723,12 @@ How the runner works inside the game, the isolation in detail, timings and the f
 - `settings.nut` fails in any of code, engine, jsdom, ui, game;
 - 4 engine launches of `start_state.nut` differ in a `STATE` or `RNG` row (Isolation).
 
+The engine's own parity goldens (`parity/` of the checkout) are captured from the original through `parity_runner.py`,
+its `BB_PROBE_RUNNER`: `BB_PROBE_RUNNER=<bbtales>/parity_runner.py python3 parity/capture.py menu/vm`. It runs the
+probes in the `game` env as one test (campaign probes in bbtales' fresh campaign of the seed; no UI payloads),
+mounts a probe's own files (`--mod NAME=DIR`) as a stub mod, and lists what it mounted in `mods.txt`, which the
+goldens' header names.
+
 ## Engine issues
 
 The engine is not the original, and a few differences matter for tests. One line each here; probes, evidence and the
@@ -715,13 +745,14 @@ third-party mods' smoke results are in `docs/ENGINE_ISSUES.md`.
 - No Fangshire DLC here: the starting stash lacks its helm, which shifts the RNG.
 - The AI playing the company reports `PlayerRetreated` (3) even after a win: assert on `t.result.survivors`.
 - Modern Hooks' "error and quit" doesn't quit headless: assert on `::Hooks.Popup.m.ForceQuit`, allow the errors.
-- An error inside a script a native calls (`create()` under `::new(...)`, an `acall`) is a `SCRIPT_ERROR` even when
-  caught.
+- An error inside a script a native calls (`create()` under `::new(...)`, an `acall`) is a `SCRIPT_ERROR` a `try` around
+  the native never sees: the native returns (`::new` the half-built instance) and the caller goes on.
 - Unreachable objects are collected only when a battle ends, so weak refs to things destroyed in battle stay non-null
   until then.
 - Reforged 0.8.18's experimental AI logs `onRemovedFromMap activeEntity null` in some AI battles headless:
   `::BBT.tolerateRfAI()`.
-- A script error in a `!mods_preload` file stops the boot (`RUNNER STOPPED`).
+- A script error at a file's top level is logged (`Failed to execute script file`) and the load goes on, as in the
+  original: `::new` of that class gives null.
 - `tofloat()` keeps 64 bits while float literals are f32, so `require("stdlib >= 2.6")` fails at boot.
 - `DialogScreen.show` starts animating a frame late with the stub, unlike the original and the real page.
 - `setBrightness` scales the current color, as the original's: `0.1` then `1.0` leaves a sprite dark.

@@ -187,6 +187,19 @@ hash no script has: the stream is shifted). A real bug of Black Pyramid 0.4, not
 - The code approach (`code/`) can't tell: Reforged 0.8.18 boots there with 21 errors and its in-campaign
   load already fails (`RF_LastVisitSituations` in Reforged's `contract_manager` hook), and saves don't outlive a test.
 
+## NgGH with Legends 19.4 (2026-11-15)
+
+`thirdparty/tale_smoke_nggh.nut` on NgGH 3.0.0-beta.90 (the newest release, 2026-02-25) + Legends 19.4.23 was a
+launch error in both envs. Not the harness: beta.90's release notes target Legends 19.2.47, which needs vanilla
+< 1.5.2; on 19.4 `mod_nggh/config/config.nut:961` throws on `::Legends.Perk.LegendFavouredEnemyGhoul` and skips the
+rest of the file, so `::Const.Items.NotForHumanArmorList` (line 1205) never exists and NgGH's `human.nut` hook throws
+inside `startNewCampaign`. Upstream has no release for 19.3+; mnshdw (a Legends contributor) keeps a fork, branch
+`fork` (https://github.com/mnshdw/NgGH-Magic-Origins-Mod/tree/fork, PRs
+https://github.com/NgGH707/NgGH-Magic-Origins-Mod/pull/22 and https://github.com/NgGH707/NgGH-Magic-Origins-Mod/pull/24),
+with exactly these fixes (BanditVeteran → BanditMarauder, nine lives, serpent hook). The tale now runs it
+(`mod_nggh_magic_concept[mnshdw]==3.0.0-beta.90`, `mods/VERSIONS.md`): 2 of 2 pass in `engine` and `game`, no
+script errors in the log.
+
 ## Known bugs of mods without a file
 
 Collected 2026-11-11, Discord deep search 2026-11-12; sources and link formats as in any `mods/<mod>/tales/KNOWN_BUGS.md`.

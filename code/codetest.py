@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """bbtales's code env: the vanilla scripts and the mods in the plain `squirrel` interpreter. See README.md."""
-import functools, hashlib, os, re, subprocess, sys
+import functools, hashlib, os, re, subprocess, sys, time
 from pathlib import Path
-from config import BBM, MODS as MODS_ROOT, STDLIB, ENGINE, cargo_build
+from config import BBM, MODS as MODS_ROOT, STDLIB, ENGINE, built
 
 HERE = Path(__file__).resolve().parent
 VANILLA = Path(os.environ.get("CODETEST_VANILLA", BBM / "base/scripts-base"))
@@ -21,12 +21,21 @@ def interpreter():
         return os.environ["CODETEST_SQ"]
     if SQ32:
         out = WORK / "sqbb32"
-        lib = cargo_build(HERE.parent / "engine/sqbb_transcode") / "libsqbb_transcode.a"
+        lib = built(HERE.parent / "engine/sqbb_transcode", "libsqbb_transcode.a")
         args = ["32", ENGINE / "squirrel-sys/squirrel", lib]
     else:
         out = WORK / "sqbb"
         args = ["30", WORK / "sq30"]
-    subprocess.run([HERE / "sqbb/build.sh", out, *args], check=True, stdout=subprocess.DEVNULL)
+    t0 = time.monotonic()
+    p = subprocess.Popen([HERE / "sqbb/build.sh", out, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    building = bool(p.stdout.readline())  # build.sh prints a line when it compiles
+    if building:
+        print(f"Rebuilding {out.name} ...", end=" ", flush=True)
+    _, err = p.communicate()
+    if p.returncode:
+        sys.exit(f"FAILED\n{err}")
+    if building:
+        print(f"OK, {time.monotonic() - t0:.0f}s", flush=True)
     return str(out / "sqbb")
 
 

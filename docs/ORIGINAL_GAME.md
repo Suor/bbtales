@@ -18,8 +18,9 @@ measured. The README's "The original game" says how to use it.
   During the tests the virtual clock is also set every frame to what the engine's reads (`DETERMINISM.md`).
 - So world days and battles take about the frames they take at 60 Hz, in a fraction of the time. Real-time things
   take fewer frames: `TimeUnit.Real` events, UI fades, the 4 s guard on loads (which the runner resets). A wait's frame
-  budget therefore also lasts its frames' worth of real time at 60 Hz before it times out. The campaign's intro wait
-  is in real time.
+  budget therefore also lasts its frames' worth of real time at 60 Hz before it times out, up to 60 s
+  (`MaxHold`): real-time parts take seconds (a battle's ~4 s, below), so a long wait (a battle's 36000 frames) times
+  out on its frames as in the engine, not after 10 minutes of real time. The campaign's intro wait is in real time.
 - Campaign launches use `--snapshot` by default. The first campaign launch with a key saves the campaign at its start,
   in the game's own format, keyed by the game's exe. Later ones load it from the main menu instead of generating the
   world, and run the first test on it without the `fresh` reload.

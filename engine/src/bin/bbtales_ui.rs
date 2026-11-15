@@ -203,6 +203,8 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		frames: PageFrames::Game { waiting_rate: 60 },
 		extra_mods: o.mods.clone(),
 		cef_log: o.logs.as_ref().map(|l| l.join("cef.log")),
+		// Moves paced over virtual time, as the original's.
+		battle_motion: squirrel_bb::BattleMotion::Timed,
 		..HostConfig::default()
 	};
 	// Boxed: the natives below hold its address.
@@ -325,8 +327,12 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	let script = |src: &str, name: &str| engine.run_script(src, name).map_err(|e| (3u8, format!("{name}: {e}")));
 	let mark = |what: &str| mark_time(out, started, what);
 
+	// `include` and `new` go on past a script error in a file or a `create()`, as the original's at boot too.
+	engine.modules().set_script_errors(squirrel_bb::ScriptErrors::GoOn);
 	session.boot_menu().map_err(boot)?;
 	harness::install_autoplay(engine).map_err(boot)?;
+	// Booted: a script error in the states' hooks is logged and the game goes on, as the original's.
+	engine.set_script_errors(squirrel_bb::ScriptErrors::GoOn);
 	// From here the page runs on the game's clock.
 	page_clock.set(true);
 	for _ in 0..30 {

@@ -1,0 +1,11 @@
+--- a/squirrel/sqcompiler.cpp
++++ b/squirrel/sqcompiler.cpp
+@@ -86,7 +86,7 @@
+ 	}
+ 	void Error(const SQChar *s, ...)
+ 	{
+-		SQChar temp[256];
++		static SQChar temp[256];
+ 		va_list vl;
+ 		va_start(vl, s);
+ 		scvsprintf(temp, s, vl);

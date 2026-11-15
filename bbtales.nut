@@ -6,7 +6,7 @@
 ::BBTales <- {
     Tests = []
     Setups = []
-    Only = null          // run only tests whose full name contains this
+    Only = null          // run only tests whose full name contains this, or those of an array of full names
     File = null          // the test file being loaded
     Index = 0
     Current = null
@@ -111,7 +111,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 // _opts.needs: what the test needs beyond the API (e.g. ["worldgen"]), skipped where the env lacks it.
 ::BBTales.test <- function (_name, _fn, _opts = null) {
     local name = ::BBTales.File + "::" + _name;
-    if (::BBTales.Only != null && name.find(::BBTales.Only) == null) return;
+    if (::BBTales.Only != null && (typeof ::BBTales.Only == "array" ? ::BBTales.Only.find(name)
+                                   : name.find(::BBTales.Only)) == null) return;
     ::BBTales.Tests.push({name = name, fn = _fn, needs = _opts != null && "needs" in _opts ? _opts.needs : []});
 }
 
@@ -266,6 +267,11 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
     function log(_msg) {
         ::logInfo("BBTALES_LOG " + this.name + " | " + _msg);
+    }
+
+    // Script errors of this test containing _text after this are expected: no ERROR.
+    function expectErrors(_text) {
+        ::logInfo("BBTALES_EXPECT " + this.name + " | " + _text);
     }
 
     // --- Waits: `yield t.frames(10);` inside a test makes it a generator ---
@@ -552,6 +558,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         lateGameCrisis = ::Const.World.GreaterEvilType.Random, permanentDestruction = false,
         seed = _seed, origin = _origin};
     foreach (k, v in ::BBTales.Campaign) s[k] <- v;
+    if (s.origin != "scenario.random" && ::Const.ScenarioManager.getScenario(s.origin) == null)
+        throw "unknown origin " + s.origin + " (the game would start the tutorial instead)";
     ::RootState.get("MainMenuState").m.MainMenuScreen.getNewCampaignMenuModule().onStartButtonPressed(s);
 }
 

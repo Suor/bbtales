@@ -3,26 +3,47 @@
 // BB's module system (include/inherit/new/isKindOf/IO), the exe's natives as stubs, the
 // vanilla boot (scripts/preload), then the test file.
 local HERE = vargv[0], TEST = vargv[1], FILTER = vargv[2], VERBOSE = vargv[3] == "1";
+::__ctStubDir(HERE + "/");
 
-// Errors are reported where caught, with the stack they were raised at kept here.
+// The exe's error handler logs the error with its stack. Squirrel calls it where an error leaves a native's call
+// (`acall`, `call`, the exe's calls into the scripts) uncaught within it, once per such call, a caller's `try` aside.
+// The stack as the exe's: this env's stubs are native frames, one per stub a script calls or a stub calls through
+// `call`/`acall` (a native calling another), the natives they call inside them; this env's driver and frame loop
+// at its bottom aren't there at all. scenario.nut's other functions are the engine's scripted player's port.
+local driver = HERE + "/scenario.nut";
 seterrorhandler(function (_e) {
-    local stack = [];
-    for (local i = 2; i < 16; i++) {
-        local info = ::getstackinfos(i);
-        if (info == null) break;
-        stack.push(info.func + " " + info.src + ":" + info.line);
+    local all = ::__ctFrames(2), frames = [], stack = [], stub = false, viaNative = false, bottom = true;
+    all.reverse();
+    foreach (f in all) {
+        local mine = f.src.find(HERE + "/") == 0;
+        if (bottom && (f.src == "NATIVE" || mine && (f.src != driver || f.func == "main" || f.func == "frame"))) continue;
+        bottom = false;
+        if (mine && f.src != driver) {
+            if ((!stub || viaNative) && frames.len()) frames.push({func = "unknown", src = "NATIVE", line = -1, locals = []});
+            stub = true;
+            viaNative = false;
+        }
+        else if (stub && f.src == "NATIVE") viaNative = true;
+        else {
+            stub = false;
+            frames.push(f);
+        }
     }
+    frames.reverse();
+    foreach (f in frames) stack.push((f.func != null ? f.func : "?") + " " + f.src + ":" + f.line);
+    ::__CT.lastFrames <- frames;
     ::__CT.lastStack <- stack;
+    if ("scriptError" in ::__CT) ::__CT.scriptError(_e);
 });
 
 local CT = ::__CT <- {
-    files = {}, included = {}, scopes = {}, protos = {}, byHash = {}, counts = {},
-    loadStack = [], errors = [], log = [], booting = false, verbose = VERBOSE, debughook = null, rowSink = null
+    files = {}, included = {}, failed = {}, scopes = {}, protos = {}, byHash = {}, counts = {},
+    errors = [], log = [], booting = false, verbose = VERBOSE, debughook = null, rowSink = null
 };
 foreach (f in ::__CT_FILES) CT.files[f] <- true;
 // bbtales.py --env code: every log row as the engine's events.log has it, the boot's too.
-if (FILTER == "--scenario") CT.rowSink = function (_level, _msg) {
-    print("ROW " + _level + " SQ " + ::__CT.oneLine(_msg) + "\n");
+if (FILTER == "--scenario") CT.rowSink = function (_level, _msg, _tag) {
+    print("ROW " + _level + " " + _tag + " " + ::__CT.oneLine(_msg) + "\n");
 };
 CT.oneLine <- function (_s) {
     local s = "" + _s, out = "", i = 0, j;
@@ -31,7 +52,7 @@ CT.oneLine <- function (_s) {
 };
 
 local function norm(_path) {
-    local p = strip(_path);
+    local p = _path;
     if (p.find("\\") != null) p = ::String.replace(p, "\\", "/");
     return p.len() > 4 && p.slice(-4) == ".nut" ? p.slice(0, -4) : p;
 }
@@ -78,30 +99,51 @@ local function ensureM(_t) {
 }
 
 CT.deepClone <- deepClone;
+
+// A script error raised under the exe's natives, called through a native boundary here, is logged by the error
+// handler and the native returns to its caller, past its `try`. What this env can't do (Unsupported) still ends the test.
+local function goOn(_e) {
+    if ("BBTales" in getroottable() && "Skip" in ::BBTales && ::BBTales.Skip != null) throw _e;
+}
+CT.goOn <- goOn;
+// The original names the file it looked for by the path cut at its first `.`.
+local function notFound(_n) {
+    local dot = _n.find(".");
+    CT.scriptRow("Failed to load script file \"" + (dot == null ? _n : _n.slice(0, dot)) + ".(nut/cnut)\". Reason: File not found.");
+}
+
 local adoptBase;
+// A file that fails to compile or run is logged and stays loaded with what it defined, unadopted.
 local function include(_path) {
     local n = norm(_path);
     if (n in CT.included) return;
-    if (!(n in CT.files)) throw "script not found: " + n;
+    if (!(n in CT.files)) return notFound(n);
     CT.included[n] <- true;
-    CT.loadStack.push(n);
     local scope = {};
     CT.scopes[n] <- scope;
-    try {
-        local fn = loadfile(n + ".nut", true);
-        fn.call(scope);
-    } catch (e) {
-        CT.loadStack.pop();
-        throw e;
+    local fn = null;
+    try { fn = loadfile(n + ".nut", true); }
+    catch (e) {
+        local reason = "__ctCompileError" in getroottable() ? ::__ctCompileError() : null;
+        CT.scriptRow("Failed to load script file \"" + n + ".nut\". Reason: " + (reason != null ? reason : "\"" + e + "\"") + ".");
+        CT.failed[n] <- true;
+        if (CT.booting) CT.errors.push({file = n, error = e});
+        return;
     }
-    CT.loadStack.pop();
-    // Modern Hooks finds a file's class through a debug hook on its `main` returning; the
-    // hook reads `this` two frames up, which the wrapper below provides.
+    try { fn.call(scope); }
+    catch (e) {
+        goOn(e);
+        CT.scriptRow("Failed to execute script file \"" + n + ".nut\". Reason: \"" + e + "\".");
+        CT.failed[n] <- true;
+        if (CT.booting) CT.errors.push({file = n, error = e});
+    }
+    // Modern Hooks finds a file's class through a debug hook on its `main` returning (Squirrel calls it while an
+    // error unwinds too); the hook reads `this` two frames up, which the wrapper below provides.
     if (CT.debughook != null) {
         local hook = CT.debughook;
         (function () { hook('r', n + ".nut", 0, "main"); }).call(scope);
     }
-    adoptBase(n);
+    if (!(n in CT.failed)) adoptBase(n);
 }
 
 adoptBase = function (_n) {
@@ -118,10 +160,12 @@ adoptBase = function (_n) {
     return proto;
 }
 
+// A class, null if its file failed (logged as it loaded); a missing file is the caller's to log.
 local function prototype(_path) {
     local n = norm(_path);
     if (n in CT.protos) return CT.protos[n];
     include(n);
+    if (n in CT.failed) return null;
     local p = adoptBase(n);
     if (p == null) throw "script '" + n + "' did not register a class named '" + basename(n) + "'";
     return p;
@@ -145,25 +189,32 @@ copyLevels = function (_level) {
     return copy;
 }
 
+// The class is named and registered once its file has run (adoptBase); from a failed file, an empty parent named "".
 local function inherit(_parent, _body) {
-    local parent = prototype(_parent);
-    local pn = norm(_parent), pb = basename(pn);
+    local pn = norm(_parent);
+    if (!(pn in CT.files)) {
+        notFound(pn);
+        notFound(pn);
+        CT.scriptRow("Failed to inherit from \"" + _parent + "\". Reason: Script not found.");
+        return null;
+    }
+    local parent = prototype(pn);
+    local pb = parent == null ? "" : basename(pn);
     ensureM(_body);
     _body.SuperName <- pb;
-    _body[pb] <- copyLevels(parent);
-    if (CT.loadStack.len()) {
-        local child = CT.loadStack.top();
-        _body.ClassNameHash <- classHash(child);
-        _body.ClassName <- basename(child);
-        CT.protos[child] <- _body;
-        CT.byHash[_body.ClassNameHash] <- child;
-    }
+    _body[pb] <- parent == null ? {} : copyLevels(parent);
     return _body;
 }
 
 local function newInstance(_path) {
     local n = norm(_path);
+    if (!(n in CT.files)) {
+        notFound(n);
+        CT.scriptRow("Failed to create new instance from \"" + _path + "\". Reason: Script not found.");
+        return null;
+    }
     local leaf = prototype(n);
+    if (leaf == null) return null;
     local chain = [leaf];
     while (chain.top().rawin("SuperName")) chain.push(chain.top().rawget(chain.top().SuperName));
     chain.reverse();
@@ -196,7 +247,8 @@ local function newInstance(_path) {
     // Through the levels: a class may inherit its create (`in` sees only the leaf's own slots)
     local create = null;
     try { create = inst.create; } catch (e) {}
-    if (create != null) create.call(inst);
+    // A failed create() leaves the instance half-built, and `new` gives it.
+    if (create != null) try { create.call(inst); } catch (e) { goOn(e); }
     return inst;
 }
 
@@ -243,17 +295,7 @@ dofile(HERE + "/harness.nut", true);
 
 // The vanilla boot: config, DLC, then every script under scripts/ in path order, which
 // puts the mods' !mods_preload files first and Modern Hooks' ~~ queue runner last.
-// An error in one file is recorded and the boot goes on, unlike the game.
 CT.booting = true;
-local _include = include;
-root.include <- function (_path) {
-    if (!CT.booting) return _include(_path);
-    try { _include(_path); }
-    catch (e) {
-        CT.errors.push({file = norm(_path), error = e, stack = CT.loadStack.len() ? CT.loadStack.top() : ""});
-        ::__ctReportError("boot", norm(_path), e);
-    }
-}
 // The game's root table has no dofile: mods gate standalone test files on it.
 local _dofile = root.dofile;
 delete root.dofile;

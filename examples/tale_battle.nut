@@ -39,3 +39,13 @@ test("scripted player plays the company", function (t) {
     t.probe("result", t.result);
     t.eq(t.result.survivors.enemies, 0, "company wins");
 });
+
+// A test that ends mid-battle (a timeout, an error) leaves it with it: the next starts on the world map.
+test("ends mid-battle", function (t) {
+    ::CT.startBattle({Entities = [{ID = ::Const.EntityType.BanditThug, Variant = 0, Row = 0,
+                                   Script = "scripts/entity/tactical/enemies/bandit_thug"}]});
+}, {needs = ["ct"]});
+
+test("the last test's battle is gone", function (t) {
+    t.ok(!::BBTales.inBattle() && ::World.State.isVisible(), "on the world map");
+}, {needs = ["ct"]});

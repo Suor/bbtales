@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run Battle Brothers mod tests (tales) headless on modern-bb-engine.
 
-Usage: bbtales.py [--env code|engine|jsdom|ui|game|all] [options] [tale_X.nut | DIR]...
+Usage: bbtales.py [--env code|engine|jsdom|ui|game|all|auto] [options] [tale_X.nut | DIR]...
 
 Each tale file starts with header comments:
     // mode: menu | campaign [seed=S] [origin=scenario.X] [fresh=0] [rng=free] [snapshot=0] [speed=N|combat=N,world=M]
@@ -9,25 +9,27 @@ Each tale file starts with header comments:
     // needs: worldgen          (optional: skipped in envs that lack it)
 Files with the same header share one game launch. See README.md.
 """
-import argparse, concurrent.futures, hashlib, html, itertools, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
+import argparse, concurrent.futures, tempfile, hashlib, html, itertools, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
 from pathlib import Path
 import store
-from config import HERE, MODS as MODS_ROOT, STDLIB, ENGINE, GAME_DATA, WORK, cargo_build, engine_bin
+from config import HERE, MODS as MODS_ROOT, STDLIB, ENGINE, GAME_DATA, WORK, BIN_DIR, built, engine_bin
 
-BIN = ENGINE / "target/release/bbtales"
-BIN_UI = ENGINE / "target/release/bbtales_ui"
-BIN_JS = ENGINE / "target/release/bbtales_js"
-BIN_APP = ENGINE / "target/release/bb"  # the engine's windowed game: `--env ui --show`
+BIN = BIN_DIR / "bbtales"
+BIN_UI = BIN_DIR / "bbtales_ui"
+BIN_JS = BIN_DIR / "bbtales_js"
+BIN_APP = BIN_DIR / "bb"  # the engine's windowed game: `--env ui --show`
 # data_014.dat here is a stale Russian translation that breaks the current game's scripts.
 SKIP_DATS = set(os.environ.get("BBTALES_SKIP_DATS", "data_014.dat").split(","))
 CODETEST = HERE / "code"
 ENVS = ("code", "engine", "jsdom", "ui", "game")
 ALL = ("code", "engine", "ui")
+AUTO = ("code", "engine", "ui")  # cheapest first
+AUTO_ENVS = WORK / "auto_envs.json"  # --env auto: the env each test ran in last time
 # What each env provides of what a test or file may declare in `needs` (README, "Envs").
 HAS = {"code": {"ct"}, "engine": {"worldgen", "map"},
        "jsdom": {"worldgen", "map", "jsdom", "ui", "page"},
        "ui": {"worldgen", "map", "ui", "page"},
-       "game": {"worldgen", "map"}}
+       "game": {"worldgen", "map", "ui", "page"}}
 # The original game under Proton (`--env game`, README "The original game"): its isolated install and prefix.
 GAME_INSTALL = GAME_DATA.parent
 GAME_WORK = WORK / "game"
@@ -217,6 +219,12 @@ TURN_BAR_JS = ("(function (k) { var m = Screens.TacticalScreen.getModule('TurnSe
                ".forEach(function (f) { m[f] /= k; }); })(%r);")
 
 
+def config_arg(value):
+    """--config: a settings file's `key = value` lines, or `key=value` pairs comma-separated."""
+    pairs = Path(value).read_text().splitlines() if Path(value).is_file() else value.split(",")
+    return {k.strip(): v.strip() for k, _, v in (p.partition("=") for p in pairs) if k.strip() and v.strip()}
+
+
 def speed(spec: str):
     """(combat, world) of `N` or `combat=N,world=M` (either left out is 1)."""
     d = dict(kv.split("=", 1) for kv in spec.split(",")) if "=" in spec else {"combat": spec, "world": spec}
@@ -253,15 +261,35 @@ def allowed_errors(path: Path):
 
 
 TEST_RE = re.compile(r'^\s*test\(\s*"([^"]+)"', re.M)
-SMOKE_RE = re.compile(r'^\s*::BBTales\.smokeTests\(\s*"([^"]+)"(?:\s*,\s*"([^"]+)")?', re.M)
+NAMES = {}  # tale file: the names of its tests, see collect_names()
 
 
-def test_names(src: str):
-    """The names of the tests a tale registers: its test("...") calls, and the pair ::BBTales.smokeTests makes."""
-    names = TEST_RE.findall(src)
-    for mod, prefix in SMOKE_RE.findall(src):
-        names += [f"{prefix or 'smoke'}: {mod} is loaded", f"{prefix or 'smoke'}: battle, days, save/load"]
-    return names
+def collect_names(files):
+    """The names of the tests each tale registers, in order: its top level (and includes) run by codetest's
+    interpreter with test() only recording them (code/collect.nut)."""
+    import codetest
+    with tempfile.TemporaryDirectory() as tmp:
+        argv = []
+        for i, f in enumerate(files):
+            wrap(f, Path(tmp) / f"{i}.nut")
+            argv += ["--", *map(str, includes(f)), str(Path(tmp) / f"{i}.nut"), f"={i}"]
+        out = subprocess.run([codetest.interpreter(), str(CODETEST / "collect.nut"), *argv],
+                             capture_output=True, text=True)
+    for f in files:
+        NAMES[f] = []
+    # Other lines are the interpreter's own error reports.
+    for i, name in (l.split("\t", 1) for l in out.stdout.splitlines() if "\t" in l):
+        if i == "ERROR":
+            print(f"bbtales: collecting tests: {name}", file=sys.stderr)
+        else:
+            NAMES[files[int(i)]].append(name)
+
+
+def test_names(path: Path):
+    """The names of the tests a tale registers."""
+    if path not in NAMES:
+        collect_names([path])
+    return NAMES[path]
 
 
 def block(src, i):
@@ -340,6 +368,7 @@ class Launch:
         self.draws = False
         self.speed = (1.0, 1.0)  # (combat, world), see speed()
         self.show = self.sound = self.realtime = False  # --show, --sound, --realtime
+        self.config = {}  # --config: the engine's settings over bbtales' own
 
     def title(self):
         names = " ".join(stem(f) for f in self.files)
@@ -359,7 +388,8 @@ class Launch:
         self.loaded = bool(snap and snap.exists() and unsaved.exists())
         head.write_text(f"::BBTales.Env = {quote(self.env)};\n"
                         + "::BBTales.Has = {" + ", ".join(f"{n} = true" for n in sorted(HAS[self.env])) + "};\n"
-                        + (f"::BBTales.Only = {quote(self.only)};\n" if self.only else "")
+                        + (f"::BBTales.Only = {quote(self.only) if isinstance(self.only, str) else '[' + ', '.join(map(quote, self.only)) + ']'};\n"
+                           if self.only else "")
                         + ("::BBTales.Fresh = true;\n" if self.fresh else "")
                         + ("::BBTales.StableRng = true;\n" if self.stable_rng else "")
                         + ("::__rng.log = true;\n" if self.draws else "")
@@ -459,9 +489,7 @@ class Launch:
                        f"Load = {quote('bbtales_snapshot') if self.loaded else 'null'}, "
                        f"Snapshot = {quote('bbtales_snapshot') if snap and not self.loaded else 'null'}, "
                        f"Scripts = [{', '.join(map(quote, ['bbtales/0_autoplay'] + names))}], "
-                       f"TurnBarJs = {str(self.speed[0] != 1.0 and not app).lower()}}};\n")
-            if self.speed[0] != 1.0 and not app:  # the app's page natives apply it, as bbtales_ui's
-                z.writestr("ui/mods/bbtales/turn_bar_speed.js", TURN_BAR_JS % self.speed[0])
+                       f"LogsDir = {quote(str(self.dir / 'logs'))}}};\n")
         install = self.dir / "install" if app else GAME_WORK / "install"
         data = install / "data"
         shutil.rmtree(data, ignore_errors=True)
@@ -483,8 +511,9 @@ class Launch:
             shutil.copy(snap, docs / "savegames/bbtales_snapshot.sav")
         if app:
             docs.mkdir(parents=True, exist_ok=True)
-            (docs / "settings.txt").write_text(f"video.fullscreen = false\nvideo.width = 1600\nvideo.height = 900\n"
-                                               f"video.vsync = {str(self.realtime).lower()}\n")
+            settings = {"video.fullscreen": "false", "video.width": "1600", "video.height": "900",
+                        "video.vsync": str(self.realtime).lower(), **self.config}
+            (docs / "settings.txt").write_text("".join(f"{k} = {v}\n" for k, v in settings.items()))
             cmd = [BIN_APP, "--data", data, "--mods", "--saves", docs / "savegames", "--logs", docs,
                    "--settings", docs / "settings.txt", "--no-steam"] + ([] if self.sound else ["--mute"])
             # The page natives bbtales_ui has (t.js, t.shot), shots where its go.
@@ -495,7 +524,9 @@ class Launch:
             env = dict(os.environ, BBGAME_PFX=str(GAME_WORK / "pfx"), BBGAME_INSTALL=str(install),
                        BBGAME_OUT=str(self.dir / "game_out.txt"), BBGAME_DISPLAY="103", BBGAME_PROTON=PROTON.name,
                        BBGAME_SHOW="1" if shown else "", BBGAME_REALTIME="1" if self.realtime else "",
-                       BBGAME_SOUND="1" if self.sound else "")
+                       BBGAME_SOUND="1" if self.sound else "", BBGAME_LOG=str(game_log), BBGAME_SHOTS_DIR=str(self.dir / "logs"),
+                       BBGAME_SIZE=f"{self.config.get('video.width', 1280)}x{self.config.get('video.height', 720)}")
+            (self.dir / "logs").mkdir(exist_ok=True)
         if not app:
             no_steam_start()
         t0 = time.monotonic()
@@ -570,7 +601,7 @@ class Launch:
         out = (self.dir / "events.log").read_text(errors="replace")
         self.wall = time.monotonic() - t0
         (self.dir / "stderr.txt").write_text(self.stderr)
-        self.rc = 0 if "RUNNER TIME done" in out else 124 if "RUNNER TIMEOUT" in out else 2
+        self.rc = 0 if "RUNNER TIME done" in out else 124 if "RUNNER TIMEOUT" in out or self.stderr == "timed out" else 2
         return self
 
     def unwrap(self, s):
@@ -700,6 +731,8 @@ def quote(s):
 class Test:
     def __init__(self, name):
         self.name, self.status, self.lines, self.frames = name, None, [], 0
+        self.cut = False  # the launch stopped in it
+        self.expect = []  # t.expectErrors(): its script errors containing one of these are no ERROR
         self.wall = self.cpu = None
 
 
@@ -715,7 +748,10 @@ def parse(launch: Launch, partial=False):
     i = 0
 
     def sink(entry):
-        (cur.lines if cur else outside).append(entry)
+        if cur and entry[0] == "error" and any(x in entry[1].partition("\n")[0] for x in cur.expect):
+            entry = ("expected", entry[1])
+        # Outside tests: whether a test began before it (BETWEEN) or not (SETUP).
+        (cur.lines if cur else outside).append(entry if cur else (*entry, bool(tests)))
 
     while i < len(lines):
         line = launch.unwrap(lines[i])
@@ -766,6 +802,8 @@ def parse(launch: Launch, partial=False):
             sink(("skip", text.split(" | ", 1)[1]))
         elif text.startswith("BBTALES_PROBE "):
             sink(("probe", text.split(" | ", 1)[1]))
+        elif text.startswith("BBTALES_EXPECT ") and cur:
+            cur.expect.append(text.split(" | ", 1)[1])
         elif text.startswith("BBTALES_LOG "):
             sink(("log", text.split(" | ", 1)[1]))
         elif text.startswith("BBTALES_RNG "):
@@ -780,7 +818,7 @@ def parse(launch: Launch, partial=False):
         tests.pop()
     elif cur and cur.status is None:
         cur.status = "ERROR"
-        cur.lines.append(("error", "test did not finish (crash/timeout above)"))
+        cur.cut = True
     return tests, outside, times, runner
 
 
@@ -817,13 +855,19 @@ def test_rows(launch, tests, known, verbose):
         # The page's known errors (vanilla UI's own) don't fail a test either.
         errors = [x for x in t.lines if x[0] == "error"
                   and not (x[1].startswith("[Error JS]") and any(r.search(x[1]) for r in known))]
-        status = t.status if not (errors and t.status == "PASS") else "FAIL"
+        # A skipped test's own error is the Unsupported it raised.
+        if t.status == "SKIP":
+            errors = [x for x in errors if "unsupported in env " not in x[1].partition("\n")[0]]
+        # As pytest: a failed check is FAIL, any error ERROR (the runner's own assert row of one ends in " | -"),
+        # the first of them decides.
+        first = next((x for x in t.lines if x in errors or x[0] == "assert"), None)
+        status = t.status if not first else "ERROR" if first[0] == "error" or first[1].endswith(" | -") else "FAIL"
         file, _, name = t.name.partition("::")
         why = next((x[1] for x in t.lines if x[0] == "skip"), "") if status == "SKIP" else ""
         # A skipped test's error is the Unsupported it raised.
         lines = [indent(f"{kind.upper()} {short(text)}", 3) for kind, text in t.lines
                  if not (status == "SKIP" and kind == "error") and (kind != "skip" or verbose > 1)
-                 and (kind in ("probe", "assert", "error", "log") or verbose > 1 and kind in ("skip", "rng") or verbose > 2)]
+                 and (kind in ("probe", "assert", "error", "log") or verbose > 1 and kind in ("skip", "rng", "expected") or verbose > 2)]
         rows.append((files.get(file, Path(file)), name, status, why, lines, t))
     return rows
 
@@ -836,42 +880,67 @@ def live_rows(launch, verbose):
     return test_rows(launch, parse(launch, partial=True)[0], known, verbose)
 
 
+# Pseudo-tests of a launch's first file: script errors before its first test (mod loading, campaign start), and
+# after one began (campaign reloads, the runner's end).
+SETUP, BETWEEN = "setup", "between tests"
+
+
+def wanted(launch, f):
+    """The names of the file's tests the launch was to run."""
+    full = lambda n: f"{stem(f)}::{n}"
+    only = launch.only
+    return [n for n in test_names(f) if not only or (full(n) in only if isinstance(only, list) else only in full(n))]
+
+
 def report(launch, verbose, strict_boot):
-    """The launch's results: failures, problems outside tests and [(tale file, test, status, why skipped, rows)].
-    -vv prints it raw, launch by launch."""
+    """The launch's results, [(tale file, test, status, why skipped, rows, Test)], and its crash's lines, if any.
+    -vv prints them raw, launch by launch."""
     tests, outside, times, runner = parse(launch)
-    problems = []
-    failed = 0
-    if launch.rc not in (0,) or "done" not in " ".join(times):
-        why = {124: "TIMEOUT", 2: "BOOT/LOAD FAILURE", 3: "FRAME FAILURE"}.get(launch.rc, f"CRASH rc={launch.rc}")
-        problems.append(f"!! {why}; stderr tail:")
-        problems += ["   " + l for l in launch.stderr.strip().splitlines()[-15:]]
-        failed += 1
     known = known_errors() + [re.compile(r) for f in launch.files for r in allowed_errors(f)]
-    outside = [("known", t) if k == "error" and any(r.search(t) for r in known) else (k, t)
-               for k, t in outside]
-    boot_errors = [e for e in outside if e[0] == "error"]
-    if outside and (verbose > 2 or boot_errors):
-        problems.append("outside tests (boot, load, campaign start):")
-        problems += [indent(f"{kind.upper()} {short(text)}", 3) for kind, text in outside if kind == "error" or verbose > 2]
-    if boot_errors and strict_boot:
-        failed += 1
+    tail = ["stderr tail:"] + ["   " + l for l in launch.stderr.strip().splitlines()[-15:]] if launch.stderr.strip() else []
+    stopped = next((r[len("STOPPED "):] for r in runner if r.startswith("STOPPED")), None)
+    # The runner's own stop before the tests is the mods' or the tales' doing: the campaign didn't start.
+    no_start = not tests and stopped is not None and launch.rc in (2, 3)
+    crash = []
+    if not no_start and (launch.rc != 0 or "done" not in times):
+        why = {124: "TIMEOUT: the launch hung", 2: "BOOT/LOAD FAILURE", 3: "FRAME FAILURE",
+               0: "the runner stopped without its RUNNER TIME done"}.get(launch.rc, f"CRASH rc={launch.rc}")
+        crash = [f"!! {why}" + (f": {stopped}" if stopped else ""), *tail]
+        # A test it cut short has no status: the crash is a bug of the engine, the game or bbtales.
+        if tests and tests[-1].cut:
+            cut = tests.pop()
+            crash.append(f"in {cut.name}:")
+            crash += [indent(f"{k.upper()} {short(x)}", 3) for k, x in cut.lines if k in ("assert", "error", "log")]
+        crash += [indent(f"{k.upper()} {short(x)}", 3) for k, x, a in outside if a and k == "error"]
     rows = test_rows(launch, tests, known, verbose)
-    failed += sum(r[2] not in ("PASS", "SKIP") for r in rows)
+    # At the end: the live display has shown the rows before them already.
+    for after, name in ((False, SETUP), (True, BETWEEN)):
+        errors = [(k, x) for k, x, a in outside if a == after and k == "error" and not (crash and after)
+                  and not any(r.search(x) for r in known)]
+        if not ((errors and strict_boot) or (no_start and not after)):
+            continue
+        lines = [indent(f"ERROR {short(x)}", 3) for _, x in errors] + ([indent(l, 3) for l in tail] if no_start else [])
+        rows.append((launch.files[0], name, "ERROR", "", lines, Test(name)))
+    if no_start:
+        rows += [(f, n, "ERROR", f"not run: {stopped}", [indent(f"ERROR not run: {stopped}", 3)], Test(n))
+                 for f in launch.files for n in wanted(launch, f)]
     if verbose > 1:
         tm = " ".join(f"{k}={v:.1f}s" for k, v in times.items())
         print(f"\n== {launch.title()}\n   rc={launch.rc} wall={launch.wall:.1f}s {tm}")
-        out = [indent(p, 3) for p in problems]
+        out = [indent(p, 3) for p in crash]
+        if verbose > 2:
+            out += [indent(f"{k.upper()} {short(x)}", 3) for k, x, _ in outside if k != "error"]
         for f, name, status, why, lines, t in rows:
             took = "".join(f", {v:.3f}s {k}" for k, v in (("wall", t.wall), ("cpu", t.cpu)) if v is not None)
             out.append(f"   {status:5} {stem(f)}::{name}  ({t.frames} frames{took})")
             out += [indent(l, 6) for l in lines]
         print("\n".join(out))
         sys.stdout.flush()
-    return failed, problems, rows
+    return rows, crash
 
 
-PYTEST = {"PASS": ("PASSED", 32), "FAIL": ("FAILED", 31), "ERROR": ("ERROR", 31), "SKIP": ("SKIPPED", 33)}
+PYTEST = {"PASS": ("PASSED", 32), "FAIL": ("FAILED", 31), "ERROR": ("ERROR", 31), "SKIP": ("SKIPPED", 33),
+          "CRASH": ("CRASHED", 31)}
 
 
 WIDTH = shutil.get_terminal_size((80, 24)).columns
@@ -891,7 +960,7 @@ def render(name, statuses, pct=None):
 class Live:
     """A tale file's results as pytest prints them while they come: its name, then a . F E s per test (or with -v a
     line per test), the progress at the terminal's right edge."""
-    MARKS = {"PASS": (".", 32), "FAIL": ("F", 31), "ERROR": ("E", 31), "SKIP": ("s", 33)}
+    MARKS = {"PASS": (".", 32), "FAIL": ("F", 31), "ERROR": ("E", 31), "SKIP": ("s", 33), "CRASH": ("!", 31)}
 
     def __init__(self, name, verbose, progress):
         self.name, self.verbose, self.progress, self.n, self.pct = name, verbose, progress, 0, progress(0)
@@ -915,9 +984,9 @@ class Live:
             print(color(*self.MARKS[status]), end="", flush=True)
         self.n, self.pct = self.n + 1, pct
 
-    def end(self, problems):
-        if problems:
-            self.mark("ERROR", "the launch", 0)
+    def end(self, crash):
+        if crash:
+            self.mark("CRASH", "the launch", 0)
         if not self.verbose:
             used = self.n % self.room or (self.room if self.n else 0)
             print(" " * (self.room - used + 1) + f"[{self.pct:3d}%]")
@@ -987,9 +1056,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*", type=Path,
                     help="tale files, or dirs searched recursively for tale_*.nut; default: the current dir")
-    ap.add_argument("--env", default="engine",
-                    help="code, engine (default), jsdom, ui, game (the original, one launch at a time); several "
-                         "comma-separated, or all (code, engine, ui): a matrix of the envs' statuses")
+    ap.add_argument("--env", default="auto",
+                    help="code, engine, jsdom, ui, game (the original, one launch at a time); several "
+                         "comma-separated, or all (code, engine, ui): a matrix of the envs' statuses; or auto (default): each "
+                         "test in the first of code, engine, ui that doesn't skip it, starting from the env it "
+                         "ran in last time unless its file changed (work/auto_envs.json); never game, the costly reference")
     ap.add_argument("-k", "--only", help="run only tests whose name (file::test) contains this")
     ap.add_argument("-r", dest="mods", action="append", default=[], metavar="SPEC",
                     help="a mod spec (README, \"Mods\") for every launch, replacing the header's of that mod or added; "
@@ -1001,11 +1072,12 @@ def main():
                          "its start (work/snapshots/) instead of starting one; files with beforeCampaign never do. "
                          "Default: on in game unless --no-stable-rng")
     # Half the CPUs: room for the desktop and other jobs.
-    ap.add_argument("-j", "--jobs", type=int, default=max(1, os.cpu_count() - 2),
-                    help="launches run in parallel (default all CPUs but 2)")
+    ap.add_argument("-j", "--jobs", type=int,
+                    help="launches run in parallel (default all CPUs but 2; --env game: 1, the only one it takes)")
     ap.add_argument("--timeout", type=float, default=300, help="seconds per launch (default 300)")
     ap.add_argument("--allow-boot-errors", action="store_true",
-                    help="don't fail on script errors outside tests (boot, mod loading)")
+                    help="script errors outside tests (mod loading, campaign start) aren't an ERROR at setup or "
+                         "between tests of the file")
     ap.add_argument("-v", "--verbose", action="count", default=0,
                     help="a line per test as pytest -v; -vv raw, launch by launch: mods, timings, RNG rows; -vvv also warnings")
     ap.add_argument("--no-stable-rng", action="store_true",
@@ -1023,6 +1095,9 @@ def main():
     ap.add_argument("--realtime", action="store_true",
                     help="with --show: 60 frames a second, the game's clock as a player's")
     ap.add_argument("--watch", action="store_true", help="--show --sound --realtime")
+    ap.add_argument("--config", type=config_arg, default={}, metavar="FILE|KEY=VALUE,...",
+                    help="the engine's settings (its settings.txt keys, e.g. video.width=1920,video.ui_scale=1.3) "
+                         "over bbtales' own, for --show; the original takes video.width and video.height as its display")
     ap.add_argument("--keep-saves", action="store_true",
                     help="keep the saves/ of launches that passed (deleted by default, ~6.5 MB each)")
     ap.add_argument("--parity", action="store_true",
@@ -1042,18 +1117,28 @@ def main():
     if not files:
         sys.exit("bbtales: no tale files found")
     args.files = files
+    auto = args.env == "auto"
+    envs = list(ALL) if args.env == "all" else list(AUTO) if auto else args.env.split(",")
+    snapshots = lambda env: args.snapshot if args.snapshot is not None else env == "game" and not args.no_stable_rng
+    if bad := [e for e in envs if e not in ENVS]:
+        sys.exit(f"bbtales: unknown env {bad[0]!r}, want {', '.join(ENVS)}, all or auto")
+    if envs == ["game"] and (args.jobs or 1) > 1:
+        sys.exit("bbtales: --env game runs one launch at a time (they share the Proton prefix), -j can't change that")
+    if args.jobs is None:
+        args.jobs = 1 if envs == ["game"] else max(1, os.cpu_count() - 2)
+    sys.path.insert(0, str(CODETEST))
+    import codetest
+    codetest.SQ32 = args.sq32
+    codetest.interpreter()  # a rebuild says so on its own line
     where = Path(args.files[0] if len(args.files) == 1 else ".").resolve().name
     print(f"Collecting tales in {where} ...", end=" ", flush=True)
+    collect_names(args.files)
 
     def names(f):
-        return [n for n in test_names(f.read_text()) if not args.only or args.only in f"{stem(f)}::{n}"]
+        return [n for n in test_names(f) if not args.only or args.only in f"{stem(f)}::{n}"]
 
     ntests = sum(len(names(f)) for f in args.files)
     print(f"{len(args.files)} tales, {ntests} tests", flush=True)
-    envs = list(ALL) if args.env == "all" else args.env.split(",")
-    snapshots = lambda env: args.snapshot if args.snapshot is not None else env == "game" and not args.no_stable_rng
-    if bad := [e for e in envs if e not in ENVS]:
-        sys.exit(f"bbtales: unknown env {bad[0]!r}, want {', '.join(ENVS)} or all")
     if args.watch:
         args.show = args.sound = args.realtime = True
     if args.show and (bad := [e for e in envs if e not in ("ui", "game")]):
@@ -1063,10 +1148,8 @@ def main():
     if args.sound and (bad := [e for e in envs if e != "game" and not (e == "ui" and args.show)]):
         sys.exit(f"bbtales: --sound is only for --env game, or ui with --show: {bad[0]} has none")
 
-    if {"engine", "jsdom", "ui"} & set(envs):
-        ensure_engine()
     data = shadow_data()
-    built = {}
+    built_zips = {}
     groups = {}
     skipped = {e: [] for e in envs}  # (file, what it needs) of files no launch runs in that env
     try:
@@ -1108,6 +1191,22 @@ def main():
             resolved[key] = entries
         return resolved[key]
 
+    memory = json.loads(AUTO_ENVS.read_text()) if auto and AUTO_ENVS.exists() else {}
+
+    def tale_hash(f):
+        return hashlib.sha1(b"".join(p.read_bytes() for p in [f] + includes(f))).hexdigest()[:16]
+
+    def first_env(f, i):
+        """The first auto env from AUTO[i] on that has what the file needs."""
+        return next((e for e in AUTO[i:] if set(needs(f)) <= HAS[e]), None)
+
+    def begin(f, n):
+        m = memory.get(f"{label(f)}::{n}")
+        # A changed tale may run in a cheaper env now.
+        i = AUTO.index(m["env"]) if m and m["hash"] == tale_hash(f) else 0
+        return first_env(f, i) or first_env(f, 0)
+
+    picked = {}  # auto: (env, file): the names of the file's tests that start in env
     cols = []
     for combo in combos:
         tag = " ".join(o.text for o in combo if len(by_id[o.id]) > 1)
@@ -1121,7 +1220,10 @@ def main():
                 if col not in cols:
                     cols.append(col)
                 if lacks := [n for n in needs(f) if n not in HAS[env]]:
-                    skipped.setdefault(col, []).append((f, lacks))
+                    if not auto or env == envs[-1] and not first_env(f, 0):
+                        skipped.setdefault(col, []).append((f, lacks))
+                    continue
+                if auto and not (picked.setdefault((env, f), [n for n in names(f) if begin(f, n) == env])):
                     continue
                 groups.setdefault((col, env, mode, seed, origin, fresh, mods, own, f.parent, launch, free, args.speed or fspeed), []).append(f)
 
@@ -1134,40 +1236,60 @@ def main():
     stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid()}"
     runs = WORK / "runs"
     launches = []
-    if any(k[1] == "ui" for k in groups):
-        if args.show:
-            cargo_build(ENGINE / "bb-app", "--bin", "bb", "--features", "ui")
-        else:
-            ensure_ui_engine()
-    if any(k[1] == "jsdom" for k in groups):
-        ensure_js_engine()
-    if any(k[1] == "code" for k in groups):
-        sys.path.insert(0, str(CODETEST))
-        import codetest
-        codetest.SQ32 = args.sq32
-        codetest.interpreter()  # built once, before the launches ask for it at once
+    ready = set()
+
+    def mounted(entries, env):
+        """The env's binaries built (once), and what its launch of these mods mounts."""
+        if env not in ready:
+            ready.add(env)
+            if env in ("engine", "jsdom", "ui"):
+                ensure_engine()
+            if env == "ui":
+                if args.show:
+                    built(ENGINE / "bb-app", "bb", "--bin", "bb", "--features", "ui")
+                else:
+                    ensure_ui_engine()
+            if env == "jsdom":
+                ensure_js_engine()
+            if env == "code":
+                sys.path.insert(0, str(CODETEST))
+                import codetest
+                codetest.SQ32 = args.sq32
+                codetest.interpreter()  # built once, before the launches ask for it at once
+        zips = mount(entries, env, built_zips)
+        if env == "code":
+            import codetest
+            zips = codetest.build_vfs(zips, MODS_ROOT, True)
+        return zips
+
+    def new_launch(col, env, spec, entries, zips, fs, only):
+        mode, seed, origin, fresh, free, fspeed = spec
+        idx = len(launches) + 1
+        snap = snapshot_key(seed, origin, zips, fs, env, args.show) \
+            if snapshots(env) and mode == "campaign" and env != "code" and not free else None
+        l = Launch(idx, mode, seed, origin, fresh, zips, fs, only, runs / stamp / str(idx), snap, env)
+        l.stable_rng = not free and (not args.no_stable_rng or args.snapshot)
+        l.draws = args.draws
+        l.speed = fspeed
+        l.show, l.sound, l.realtime = args.show, args.sound, args.realtime
+        l.config = args.config
+        l.col, l.entries, l.spec = col, entries, spec
+        if env == "code":
+            l.code_mods = " ".join(e.name for e in entries)
+        launches.append(l)
+        return l
+
     for (col, env, mode, seed, origin, fresh, mods, own, sdir, _, free, fspeed), files in groups.items():
         entries = resolve(col, mods, own, files[0])
-        zips = mount(entries, env, built)
-        if env == "code":
-            zips = codetest.build_vfs(zips, MODS_ROOT, True)
-        units = [(files, args.only)]
+        zips = mounted(entries, env)
+        want = {f: picked.get((env, f), names(f)) for f in files}
+        # Some of a file's tests start in another env: these by name.
+        units = [(files, args.only if all(want[f] == names(f) for f in files)
+                  else [f"{stem(f)}::{n}" for f in files for n in want[f]])]
         if args.isolate:
-            units = [([f], f"{stem(f)}::{n}") for f in files for n in test_names(f.read_text())
-                     if not args.only or args.only in f"{stem(f)}::{n}"]
+            units = [([f], f"{stem(f)}::{n}") for f in files for n in want[f]]
         for fs, only in units:
-            idx = len(launches) + 1
-            snap = snapshot_key(seed, origin, zips, fs, env, args.show) \
-                if snapshots(env) and mode == "campaign" and env != "code" and not free else None
-            l = Launch(idx, mode, seed, origin, fresh, zips, fs, only, runs / stamp / str(idx), snap, env)
-            l.stable_rng = not free and (not args.no_stable_rng or args.snapshot)
-            l.draws = args.draws
-            l.speed = fspeed
-            l.show, l.sound, l.realtime = args.show, args.sound, args.realtime
-            l.col, l.entries = col, entries
-            if env == "code":
-                l.code_mods = " ".join(e.name for e in entries)
-            launches.append(l)
+            new_launch(col, env, (mode, seed, origin, fresh, free, fspeed), entries, zips, fs, only)
 
     multi = len(cols) > 1
 
@@ -1180,40 +1302,62 @@ def main():
 
     def progress(n=1):
         shown_n[0] += n
-        return min(100, shown_n[0] * 100 // max(1, ntests * len(cols)))
+        # auto: a test shows once, in the env it ran in.
+        return min(100, shown_n[0] * 100 // max(1, ntests * (len(cols) // len(envs) if auto else len(cols))))
 
     total = failed = 0
+    crashed = []  # titles of the launches that crashed: bugs of the engine, the game or bbtales
     results = {c: {} for c in cols}
     skips = {c: {} for c in cols}
+    notrun = {c: {} for c in cols}  # why tests have ERROR without having run
     failures = []
     # Files print in sorted order as their results come: a file waits for those before it and its launches
     # (several with --isolate).
     pending = {}  # (col, file): launches not done
-    for l in launches:
-        for tf in l.files:
-            pending[(l.col, tf)] = pending.get((l.col, tf), 0) + 1
     for env in cols:
         for f, _ in skipped.get(env, []):
             pending[(env, f)] = 0
-    queue = sorted((k for k in pending if names(k[1])), key=lambda k: (cols.index(k[0]), stem(k[1]), label(k[1])))
+    order_key = lambda k: (cols.index(k[0]), stem(k[1]), label(k[1]))
+    queue = sorted((k for k in pending if names(k[1])), key=order_key)
     got = {k: ([], []) for k in pending}
     running = {}  # (col, file): its launches still running
-    for l in launches:
+    streamed = {}  # (col, file): [Live, rows printed]
+
+    def track(l):
         for tf in l.files:
-            running.setdefault((l.col, tf), []).append(l)
+            k = (l.col, tf)
+            # Also a file's tests escalated from a cheaper env: they print after its tests there.
+            if k not in got or k not in queue and names(tf):
+                got[k] = ([], [])
+                streamed.pop(k, None)
+                if names(tf):
+                    queue.append(k)
+                    queue.sort(key=order_key)
+            pending[k] = pending.get(k, 0) + 1
+            running.setdefault(k, []).append(l)
+
+    for l in launches:
+        track(l)
     shown = []  # [Live, rows printed] of the file at the queue's head
 
+    def next_env(f, env):
+        return first_env(f, AUTO.index(env) + 1) if auto else None
+
+    def final(l, r):
+        """Not a SKIP that auto runs again in the next env."""
+        return not (r[2] == "SKIP" and next_env(r[0], l.env))
+
     def rows_of(k):
-        return got[k][0] + [r for l in running.get(k, []) for r in live_rows(l, args.verbose) if r[0] == k[1]]
+        return got[k][0] + [r for l in running.get(k, []) for r in live_rows(l, args.verbose) if r[0] == k[1] and final(l, r)]
 
     def close(k, rows):
         # Cut short by Ctrl-C: what it showed counts.
         results[k[0]].update({f"{label(k[1])}::{r[1]}": r[2] for r in rows})
         if got[k][1]:
-            failures.append((f"{fname(*k)}: the launch", got[k][1]))
-        failures.extend((f"{fname(*k)}::{test}", lines) for _, test, st, _, lines, _ in rows if st not in ("PASS", "SKIP"))
-
-    streamed = {}  # (col, file): [Live, rows printed]
+            failures.append((f"CRASH of the launch of {fname(*k)}", got[k][1]))
+        heads = {SETUP: f"ERROR at setup of {fname(*k)}", BETWEEN: f"ERROR between tests of {fname(*k)}"}
+        failures.extend((heads.get(test, f"{fname(*k)}::{test}"), lines)
+                        for _, test, st, _, lines, _ in rows if st not in ("PASS", "SKIP"))
 
     def stream(stop=False):
         """-v: each test's line as it finishes, whatever file it's in (in order with -j1: launches run in it)."""
@@ -1237,7 +1381,7 @@ def main():
         while queue and (stop or not pending[queue[0]]):
             k = queue.pop(0)
             rows = rows_of(k)
-            statuses = [r[2] for r in rows] + ["ERROR"] * bool(got[k][1])
+            statuses = [r[2] for r in rows] + ["CRASH"] * bool(got[k][1])
             if statuses:
                 out += render(fname(*k), statuses, progress(len(statuses)))
             close(k, rows)
@@ -1259,9 +1403,15 @@ def main():
         """Prints the head file's new results, and the files after it as far as they're done."""
         while queue and args.verbose < 2:
             k = queue[0]
+            rows = rows_of(k)
+            # auto: no line for a file in an env that all its tests left.
+            if auto and not shown and not rows and not got[k][1]:
+                if pending[k] and not stop:
+                    return
+                queue.pop(0)
+                continue
             if not shown:
                 shown[:] = [Live(fname(*k), min(args.verbose, 1), progress), 0]
-            rows = got[k][0] + [r for l in running.get(k, []) for r in live_rows(l, args.verbose) if r[0] == k[1]]
             shown[0].add(rows[shown[1]:])
             shown[1] = len(rows)
             if pending[k] and not stop:
@@ -1304,16 +1454,34 @@ def main():
                 for fut in done:
                     l = fut.result()
                     ran.append(l)
-                    f, problems, rows = report(l, args.verbose, not args.allow_boot_errors)
+                    rows, crash = report(l, args.verbose, not args.allow_boot_errors)
+                    f = sum(r[2] in ("FAIL", "ERROR") for r in rows) + bool(crash)
+                    if crash:
+                        crashed.append(f"{l.title()}: {crash[0][3:]}")
+                    again = {}  # auto: env: the rows skipped here it runs next, a launch per env
+                    for r in rows:
+                        if not final(l, r):
+                            again.setdefault(next_env(r[0], l.env), []).append(r)
+                    rows = [r for r in rows if final(l, r)]
+                    for env, rs in again.items():
+                        fs = [tf for tf in l.files if any(r[0] == tf for r in rs)]
+                        nl = new_launch(env + l.col[len(l.env):], env, l.spec, l.entries, mounted(l.entries, env), fs,
+                                        [f"{stem(r[0])}::{r[1]}" for r in rs])
+                        keys[nl.idx] = nl.title().split("] ", 1)[1]
+                        track(nl)
+                        futs.append(ex.submit(nl.run, data, args.timeout))
+                        left.add(futs[-1])
                     for tf in l.files:
                         got[(l.col, tf)][0].extend(r for r in rows if r[0] == tf)
-                        got[(l.col, tf)][1].extend(p for p in problems if p not in got[(l.col, tf)][1])
+                        got[(l.col, tf)][1].extend(p for p in crash if p not in got[(l.col, tf)][1])
                         pending[(l.col, tf)] -= 1
                         running[(l.col, tf)].remove(l)
                     for tf, name, status, why, _, _ in rows:
                         results[l.col][f"{label(tf)}::{name}"] = status
                         if status == "SKIP":
                             skips[l.col][f"{label(tf)}::{name}"] = why
+                        elif why:
+                            notrun[l.col][f"{label(tf)}::{name}"] = why
                     if not f and not args.keep_saves:
                         shutil.rmtree(l.dir / "saves", ignore_errors=True)
                     total += len(rows)
@@ -1346,7 +1514,7 @@ def main():
     if whys and args.verbose > 1:
         print("\n" + " skipped ".center(WIDTH, "="))
         print("\n".join(f"[{n}] " + (f"{col}: " if col else "") + why for (col, why), n in whys.items()))
-    if len(cols) > 1:
+    if len(cols) > 1 and not auto:
         matrix(cols, results)
     (runs / stamp).mkdir(parents=True, exist_ok=True)
     (runs / stamp / "mods.lock").write_text(json.dumps(
@@ -1354,11 +1522,22 @@ def main():
          for l in launches], indent=1))
     (runs / stamp / "statuses.json").write_text(json.dumps(results, indent=0, sort_keys=True))
     (runs / stamp / "skips.json").write_text(json.dumps(skips, indent=0, sort_keys=True))
+    (runs / stamp / "notrun.json").write_text(json.dumps(notrun, indent=0, sort_keys=True))
+    if auto:
+        tales = {label(f.resolve()): f.resolve() for f in args.files}
+        memory = json.loads(AUTO_ENVS.read_text()) if AUTO_ENVS.exists() else {}
+        memory.update({k: {"env": col.split()[0], "hash": tale_hash(tales[k.split("::", 1)[0]])}
+                       for col, r in results.items() for k in r})
+        tmp = AUTO_ENVS.with_suffix(f".{os.getpid()}")
+        tmp.write_text(json.dumps(memory, indent=0, sort_keys=True))
+        tmp.replace(AUTO_ENVS)
     counts = [v for r in results.values() for v in r.values()]
-    nfail = counts.count("FAIL") + counts.count("ERROR")
-    summary = [f"{counts.count('PASS')} passed", f"{nfail} failed" if nfail else "",
-               f"{failed - nfail} launch errors" if failed > nfail else "",
+    summary = [f"{counts.count('PASS')} passed", f"{counts.count('FAIL')} failed" if "FAIL" in counts else "",
+               f"{counts.count('ERROR')} error{'s' * (counts.count('ERROR') > 1)}" if "ERROR" in counts else "",
+               f"{len(crashed)} launch{'es' * (len(crashed) > 1)} crashed" if crashed else "",
                f"{counts.count('SKIP')} skipped" if "SKIP" in counts else ""]
+    if crashed:
+        print("\n" + color("\n".join(f"CRASHED {c}" for c in crashed), 31))
     bar = f" {', '.join(x for x in summary if x)} in {time.monotonic() - t0:.0f}s ".center(WIDTH, "=")
     print("\n" + color(bar, 31 if failed else 33 if counts.count("SKIP") else 32))
     print(f"runs in {runs / stamp}")

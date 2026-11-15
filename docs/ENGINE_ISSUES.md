@@ -69,7 +69,8 @@ README's "Engine issues" lists them one line each; `upstream/probes/` holds prob
   mods' queues still run. Assert on `::Hooks.Popup.m.ForceQuit` and allow the errors with `// allow-errors:`.
 - An error inside a script that a native calls (e.g. `create()` under `::new(...)`) is logged as a `SCRIPT_ERROR`
   even when the test catches it with `try`, and so fails the test. Don't probe-instantiate scripts that need
-  arguments (e.g. `perk_hackflows_potential`).
+  arguments (e.g. `perk_hackflows_potential`). A throwing `create()` doesn't even reach the `try`: `::new` returns
+  the instance as `create()` left it, at boot as after, in the engine as in the original (probed 2026-11-15).
 - **Unreachable objects are collected only when a battle ends**, or a campaign is left or loaded. The original
   collects every 60 s (`docs/differences.md` of the engine). A shield destroyed in battle stays alive until the battle
   is over, so a weak reference to it isn't null. A mod that checks `isNull()` on such references sees it all battle
@@ -82,9 +83,14 @@ README's "Engine issues" lists them one line each; `upstream/probes/` holds prob
   `mod_framework-0.8.17-russian.zip` (`mod_modular_vanilla[russian]==0.8.6`) + `mod_reforged_core` + `_assets`;
   Legends 19.4.23 from its release zips. Rosetta 0.4.0 boots. The game is English here, so
   `::Rosetta.activate("ru")` switches the language by hand.
-- A script error in a `!mods_preload` file stops the boot (`RUNNER STOPPED`). The launch has no tests to report and
-  fails as a boot failure (Fun Facts' `tale_no_stdlib.nut`). What the original does after such an error wasn't
-  checked.
+- A script error at a script file's top level (a `!mods_preload` file, the `scripts/` sweep, `::include`, the file of
+  a class `::new` or `inherit` loads) is logged with `Failed to execute script file` and the boot goes on, in the
+  engine as in the original: the file counts as loaded with what it defined, a `try` around the include never sees
+  the error, `::new` of its class gives null, `inherit` from it an empty parent. A file that doesn't compile, or that
+  `::include` doesn't find, is logged with `Failed to load script file` and skipped alike (`work/probe_top/`,
+  2026-11-15). NgGH and SSU's config files fail this way with Legends 19.4.23 in both. Once the menu is up, an error
+  in a state's hook is logged and the frames go on, as in the original (`ScriptErrors::GoOn`): Autopilot's KB1 tests
+  fail alike in both, with the same stuck turns and errors (2026-11-15).
 - **`tofloat()` keeps 64 bits, float literals are f32.** The engine's `docs/differences.md` says only extreme values
   notice. Yet `2.6 <=> "2.6".tofloat()` is -1 and `==` false, though their difference prints 0. Modern Hooks compares
   a float version registered from a literal with a requirement parsed by `tofloat`. So `require("stdlib >= 2.6")`

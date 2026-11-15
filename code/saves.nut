@@ -253,7 +253,7 @@ local function savedRosters() {
     meta.FileName = _file;
     meta.setInt("modified", 0);
     local buf = CT.SaveBuffer(), out = CT.SaveOutputStream(buf, meta), cb = CT.saveCallbacks;
-    if (cb.beforeSave != null) cb.beforeSave(out);
+    if (cb.beforeSave != null) ::__ctCall(cb.beforeSave, ::World, out);
     buf.Bytes.writen(CT.time.virtual, 'f');
     local ents = CT.world.entities;
     buf.Bytes.writen(ents.len(), 'w');
@@ -276,7 +276,7 @@ local function savedRosters() {
         }
     }
     foreach (e in ents) e.onSerialize(out);
-    if (cb.save != null) cb.save(out);
+    if (cb.save != null) ::__ctCall(cb.save, ::World, out);
     CT.saves[_file] <- {meta = meta, buf = buf};
     return true;
 };
@@ -290,7 +290,7 @@ local function savedRosters() {
     foreach (id in savedRosters()) if (id != 1 && id != 3) ::World.deleteRoster(id);
     CT.world.entities.clear();
     CT.world.player = null;
-    if (cb.beforeLoad != null) cb.beforeLoad(inp);
+    if (cb.beforeLoad != null) ::__ctCall(cb.beforeLoad, ::World, inp);
     if (::World.EntityManager != null) ::World.EntityManager.m.Settlements.extend(CT.world.settlements);
     CT.time.virtual = buf.read('f', 4);
     local ents = [];
@@ -311,6 +311,6 @@ local function savedRosters() {
         }
     }
     foreach (e in ents) e.onDeserialize(inp);
-    if (cb.load != null) cb.load(inp);
+    if (cb.load != null) ::__ctCall(cb.load, ::World, inp);
     return true;
 };

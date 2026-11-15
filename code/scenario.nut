@@ -8,13 +8,6 @@ local scripts = ::__CT_Scripts;   // bbtales.nut, the launch's head, the scenari
 local t0 = ::__ctClock();
 
 local oneLine = CT.oneLine;
-local function scriptError(_e) {
-    print("SCRIPT_ERROR " + oneLine(_e) + "\n");
-    if ("lastStack" in CT) foreach (f in CT.lastStack) {
-        local i = f.find(" ");
-        print("  at " + f.slice(0, i) + " (" + f.slice(i + 1) + ")\n");
-    }
-}
 local function mark(_what) { print(format("RUNNER TIME %s %.3f\n", _what, ::__ctClock() - t0)); }
 mark("menu");
 
@@ -98,7 +91,7 @@ local function frame() {
         CT.updateStates();
         local due = clone CT.events;
         CT.events.clear();
-        foreach (e in due) e.fn(e.data);
+        foreach (e in due) ::__ctCall(e.fn, e.env, e.data);
         CT.uiPump();
     }
     ::__autoplay();
@@ -113,7 +106,6 @@ if (CT.getState("MainMenuState") != null) CT.getState("MainMenuState").scenario_
 foreach (i, path in scripts) {
     try { dofile(path, true); }
     catch (e) {
-        scriptError(e);
         print("RUNNER " + (i == 0 ? "STOPPED " : "SCRIPT_FAILED ") + oneLine(path + ": " + e) + "\n");
         if (i == 0) return;
     }
@@ -225,13 +217,20 @@ local begin = ::BBTales.begin;
     _test.fn = function (t) { throw ::BBTales.Unsupported(cantReload); };
     return begin(_test);
 }
+// A battle a test leaves unfinished (a timeout, an error, Unsupported) is left with it: its AI would run on into
+// the next test. Its errors on the way out are the test's.
+local end = ::BBTales.end;
+::BBTales.end = function (_error = null) {
+    if (::BBTales.inBattle()) try { ::__ctLeaveBattle.call(root); } catch (e) {}
+    return end(_error);
+}
 
 // --- The launch: a campaign (the real, hooked startNewCampaign without a map) or the main menu (no world) ---
 
 local L = ::BBTales.Launch;
 local ok = true;
 if (L.mode == "campaign") {
-    try {
+    try { (function () {
         ::BBTales.runBeforeCampaign();
         foreach (k, v in ::BBTales.Campaign) {
             if (k == "seed") L.seed = v;
@@ -242,8 +241,7 @@ if (L.mode == "campaign") {
         CT.time.virtual = 105.0 + 105.0 / 12 - 8;
         mark("campaign");
         ::BBTales.onCampaignStarted();
-    } catch (e) {
-        scriptError(e);
+    }).call(root); } catch (e) {
         print("RUNNER STOPPED start campaign: " + oneLine(e) + "\n");
         ok = false;
     }
@@ -257,19 +255,17 @@ while (!::BBTales.Finished) {
         print("RUNNER TIMEOUT after " + L.timeout + " s\n");
         return;
     }
-    // Called through .call(): the error handler then sees the error raised, with its stack.
-    try { frame.call(root); } catch (e) { scriptError(e); }
+    // Through .call(), as the engine's frame: the error handler logs an error the frame raises.
+    try { frame.call(root); } catch (e) {}
     // What the frame couldn't do (Unsupported, e.g. in a battle's player function) ends the test at once.
     local c = ::BBTales.Current;
     if (::BBTales.Skip != null && c != null) {
         if (c.wait != null && "done" in c.wait) c.wait.done();
-        if (::BBTales.inBattle()) ::__ctLeaveBattle();
         ::BBTales.end();
     }
     frames++;
     try { ::BBTales.tick.call(::BBTales); }
     catch (e) {
-        scriptError(e);
         ::BBTales.tickFailed(oneLine(e));
     }
 }

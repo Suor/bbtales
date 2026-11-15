@@ -240,7 +240,7 @@ T.addEntityToMap <- function (_e, _x, _y) {
 T.queryTilesInRange <- function (_tile, _min, _max, _onlyVisible, _rest, _fn, _tag) {
     foreach (t in CT.battle.tiles) {
         local d = t.getDistanceTo(_tile);
-        if (d >= _min && d <= _max) _fn(t, _tag);
+        if (d >= _min && d <= _max) ::__ctCall(_fn, this, t, _tag);
     }
 };
 T.queryActorsInRange <- function (_tile, _min, _max, _fn = null, _tag = null) {
@@ -249,7 +249,7 @@ T.queryActorsInRange <- function (_tile, _min, _max, _fn = null, _tag = null) {
         local d = e.getTile().getDistanceTo(_tile);
         if (e.isActor() && d >= _min && d <= _max) out.push(e);
     }
-    if (_fn != null) foreach (e in out) _fn(e, _tag);
+    if (_fn != null) foreach (e in out) ::__ctCall(_fn, this, e, _tag);
     return out;
 };
 T.getCasualtyRoster <- @() CT.battle.casualty;
@@ -278,11 +278,16 @@ T.getCamera <- @() camera;
 // original's A* with its costs and tie-breaks); travel moves at once, step by step through
 // onMovementStep, without free attacks or ZOC stops.
 local nav = {path = []};
+// A step whose onMovementStep throws is logged and taken, unpaid, as the original's travel takes it.
+local function stepOk(_e, _t) {
+    try { return _e.onMovementStep.acall([_e, _t, 0]); } catch (x) { CT.goOn(x); return true; }
+}
 // The original's is an instance of the native class ::TacticalNavigator; teleport is a Sqrat overload,
 // dispatched by arity to its `__sqrat_ol_ teleport_<n>` slots, which mods replace (Reforged 0.9).
 local navMethods = {
     createSettings = @() ::__ctBag(),
     function findPath(_from, _to, _settings, _acceptable = 0) {
+        nav.path = [];
         local prev = {}, queue = [_from], goal = null;
         prev[_from.ID] <- null;
         for (local i = 0; i < queue.len() && goal == null; i++) {
@@ -318,38 +323,63 @@ local navMethods = {
             IsMissingActionPoints = req > _ap, IsMissingFatigue = freq > _fatigue};
     }
     function getTurnsRequiredForPath(...) { return 1; }
+    function clearPath() { nav.path = []; }
+    function popLastWaypoint() { if (nav.path.len()) nav.path.pop(); }
+    // Keeps the leading steps within `_d` of `_tile`, cut from the first one beyond.
+    function clipPathToDistance(_tile, _d) {
+        foreach (i, t in nav.path)
+            if (t.getDistanceTo(_tile) > _d) { nav.path = nav.path.slice(0, i); return; }
+    }
     function isTravelling(_e) { return false; }
     // Lands at once, as the engine's does out of the player's sight: refused onto an occupied tile or its own.
     function __teleport(_e, _tile, _onDone, _tag, _flag, _speed = 1.0) {
         if (!_tile.IsEmpty) return false;
-        _e.onMovementStart(_e.getTile(), 0);
+        ::__ctCall(_e.onMovementStart, _e, _e.getTile(), 0);
         _e.setTile(_tile);
-        _e.onMovementFinish(_tile);
-        if (_onDone != null) _onDone.call(::getroottable(), _e, _tag);
+        ::__ctCall(_e.onMovementFinish, _e, _tile);
+        if (_onDone != null) ::__ctCall(_onDone, ::getroottable(), _e, _tag);
+        return true;
+    }
+    // Swaps two units at once, as two teleports the player sees (here every tile is seen): each landing calls
+    // `onDone(unit, tag)`.
+    function switchEntities(_a, _b, _onDone, _tag, _speed = 1.0) {
+        local ta = _a.getTile(), tb = _b.getTile();
+        ::__ctCall(_a.onMovementStart, _a, ta, 0);
+        ::__ctCall(_b.onMovementStart, _b, tb, 0);
+        _a.__ctUnplace();
+        _b.__ctUnplace();
+        _a.__ctPlace(tb);
+        _b.__ctPlace(ta);
+        foreach (p in [[_a, tb], [_b, ta]]) {
+            ::__ctCall(p[0].onMovementFinish, p[0], p[1]);
+            if (_onDone != null) ::__ctCall(_onDone, ::getroottable(), p[0], _tag);
+        }
         return true;
     }
     function travel(_e, _ap, _fatigue) {
         local start = _e.getTile(), steps = [];
         foreach (t in nav.path) {
-            if (!t.IsEmpty || !_e.onMovementStep(t, 0)) break;
+            if (!t.IsEmpty || !stepOk(_e, t)) break;
             steps.push(t);
         }
         nav.path = [];
         if (!steps.len()) return false;
-        _e.onMovementStart(start, steps.len());
+        ::__ctCall(_e.onMovementStart, _e, start, steps.len());
         _e.setTile(steps.top());
-        _e.onMovementFinish(steps.top());
+        ::__ctCall(_e.onMovementFinish, _e, steps.top());
         return false;
     }
 };
 ::TacticalNavigator <- class {
     IsTravelling = false;
+    // The current path's steps, as the native property.
+    function _get(_k) { if (_k == "NumPathWaypoints") return nav.path.len(); throw null; }
     function teleport(...) {
         vargv.insert(0, this);
         return this["__sqrat_ol_ teleport_" + (vargv.len() - 1)].acall(vargv);
     }
 };
-foreach (n in split("buildVisualisation clearPath clearVisualisation clipPathToDistance getLastSettings popLastWaypoint render switchEntities update", " "))
+foreach (n in split("buildVisualisation clearVisualisation getLastSettings render update", " "))
     ::TacticalNavigator[n] <- (function (full) { return function (...) { ::__CT.stubCalls[full] <- (full in ::__CT.stubCalls ? ::__CT.stubCalls[full] : 0) + 1; }; })("TacticalNavigator." + n);
 foreach (k, v in navMethods) ::TacticalNavigator[k] <- v;
 ::TacticalNavigator["__sqrat_ol_ teleport_5"] <- navMethods.__teleport;

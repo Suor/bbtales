@@ -21,7 +21,7 @@ if [ "$VM" = 30 ]; then
     SQ=$SRC/SQUIRREL3
     INC="-I$SQ/include -I$SQ/sq"
     LIBS="-L$SQ/lib -lsquirrel -lsqstdlib -lm"
-    DEPS=
+    DEPS=$SQ/lib/libsquirrel.a
 else
     # squirrel-sys's build.rs: CMake's release build (-O3) with SQUSEDOUBLE, so 64-bit ints and floats.
     FLAGS="-O3 -DSQUSEDOUBLE"
@@ -29,6 +29,7 @@ else
     LIBS="-Llib -lsqstdlib -lsquirrel $(realpath "$4") -lpthread -ldl -lm"
     DEPS=$4
     if [ ! -f lib/libsqstdlib.a ] || [ -n "$(find "$SRC/include" "$SRC/squirrel" "$SRC/sqstdlib" -newer lib/libsqstdlib.a | head -1)" ]; then
+        echo building
         rm -rf lib obj && mkdir -p lib obj/squirrel obj/sqstdlib
         for d in squirrel sqstdlib; do
             for f in "$SRC/$d"/*.cpp; do
@@ -41,6 +42,7 @@ else
     fi
 fi
 [ -x sqbb ] && [ -z "$(find "$HERE/sqbb.cpp" lib $DEPS -newer sqbb 2>/dev/null | head -1)" ] && exit 0
+echo building
 [ -f miniz.zip ] || curl -sSfL -o miniz.zip "$URL"
 echo "$SHA  miniz.zip" | sha256sum -c --quiet
 python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2], ["miniz.c", "miniz.h"])' miniz.zip miniz

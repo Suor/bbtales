@@ -16,4 +16,4 @@ exec bwrap --dev-bind / / --die-with-parent --tmpfs /tmp/.X11-unix \
     "${MUTE[@]}" \
     env -u DISPLAY -u WAYLAND_DISPLAY "${UNSET[@]}" KWIN_COMPOSE=O2 XDG_CONFIG_HOME="$W/kwin" KDESYCOCA="$W/kwin/ksycoca" \
     dbus-run-session kwin_wayland --virtual --no-lockscreen --socket "bbgame-$BBGAME_DISPLAY" \
-    --width 1280 --height 720 --exit-with-session "$(dirname "$(readlink -f "$0")")/session.sh" > "$BBGAME_OUT.kwin" 2>&1
+    --width "${BBGAME_SIZE%x*}" --height "${BBGAME_SIZE#*x}" --exit-with-session "$(dirname "$(readlink -f "$0")")/session.sh" > "$BBGAME_OUT.kwin" 2>&1

@@ -22,14 +22,36 @@ bbtales --env code,engine nicknames/tales/tale_*.nut  # both, and where they div
 `scenario.nut` is that env's driver: after the boot (below) it loads bbtales's own `bbtales.nut`, the launch's head
 and the scenario files, starts the campaign (`::CT.startCampaign`) or a new world, and runs frames as the engine's
 runner does, calling `::BBTales.tick()` after each; its log rows and script errors (with their stacks) come out in
-the engine's `events.log` format. bbtales's world-map waits are redone on the stubs: `t.battle` on the flat map
+the engine's `events.log` format, line by line (a killed launch keeps what it wrote). bbtales's world-map waits are redone on the stubs: `t.battle` on the flat map
 (`::CT.startBattle`, the engine's scripted player ported, the battle left as the results screen's Leave does:
 `exitTactical`, the world's `onReturnedFromTactical`, `onFinish`), `t.load` at once, the fresh reload from memory;
 `t.days`, battles off `tactical.plains`, main-menu scenario battles, multi-tile entities (a lindwurm) and the
 settlements' unmodelled parts raise `::BBTales.Unsupported` (SKIP). Legends 19.4.23, Hardened 1.26.3, Reforged 0.8.18
 and 0.9.3 boot without errors.
 
-## Status (2026-11-12)
+## Status (2026-11-15)
+
+`bbtales.py --env code -j6 ../mods thirdparty`: 399 PASS, 60 FAIL, 7 ERROR, 93 SKIP of 559. Against the
+earlier run of `../mods` alone that day (383 / 64 failing / 82, a launch error): fix_reforged's smoke no longer stops at
+the campaign start (Reforged's backgrounds' `create()` throwing under `new`, now logged and gone on past as in the
+game): "is loaded" PASS, the launch ERROR with the same 8 errors as the engine's, the battle SKIP (`t.days`; the
+engine's FAILs on the days' backgrounds); stress_c `vs VampiresAndSkeletons` passes as on the engine (the
+navigator's `NumPathWaypoints`, `clipPathToDistance`, `popLastWaypoint`, `clearPath` on its path, and
+`storeSpriteColors`/`restoreSpriteColors`/`isStoringColor` as a flag, which darkflight's AI waits on); the 25 tests
+of `thirdparty/` (new to the count; 14 PASS, 10 SKIP, smoke_ssu's battle ERROR and launch ERROR as in the game)
+have no divergences from the engine. Squirrel 3.0.5's compiler loses a
+compile error's message (`sq30/compiler_error.patch` keeps it, as the game's 3.0.4), and binds `in` and
+`instanceof` tighter: `sq30/in_precedence.patch` puts them back at `&&`'s level, as 3.0.4's (an import of 3.0.4's
+release, infosia/squirrel3 at 38047dc5, its `sqcompiler.cpp` equal to three other projects' copies) and the game
+(`"b" in t == false` is false there, `work/probe_compiler/`). Left: 3.0.5's other compiler changes (`||`/`&&`
+operands' expression state, a temporary for a `switch` on a local, `+=` on a local) change the line table, so a
+caller frame of a test's or a mod's `.nut` can show another line than the game's (`work/probe_lines/`; `.cnut`
+lines match); building on 3.0.4's import would end it, pending the user's approval.
+Script errors under `acall`/`call` and in natives' callbacks are logged as in the game since (EF-KB2's two
+`a broken event` rows, as the engine's): every test's status unchanged; smoke_ssu's launch ERROR gains Modern
+Hooks' `AttacksLeft` error and loses a false `File not found` (`legend_beer_buzz_effect .nut`), both as the game's.
+
+### 2026-11-12
 
 All suites (`bbtales.py --env code -j 8 ~/projects/bbm/mods/*/tales/tale_*.nut`, ~90 s on 8 E-cores): 330 PASS, 54 FAIL, 4 ERROR,
 155 SKIP of 543 (before these changes: 292 / 43 / 6 / 204 of 545). 48 tests that skipped now run, each with the
@@ -46,8 +68,7 @@ engine's status (an engine run on their files, 2026-11-12), the new FAILs with t
    `::TacticalTile` as the tiles' delegate with `__getTable`/`__setTable`, `::TacticalNavigator` as a class with
    `__sqrat_ol_ teleport_5/6`, settlement stand-ins' `m` from the class (Reforged's contract manager reads it on load).
 4. Two former ERRORs: stress_b `vs Schrats` passes (tactical weather settings), stress_c `vs Lindwurm` skips
-   (multi-tile entities). Divergence left: stress_c `vs VampiresAndSkeletons` (code ERROR, engine PASS: the
-   navigator's `NumPathWaypoints`).
+   (multi-tile entities). stress_c `vs VampiresAndSkeletons` passes since 2026-11-15.
 5. Three tests depending on the seed's world now declare `needs = ["worldgen"]` (C&A's city-state camp actions
    ×2, nicknames N5 under Reforged): code ran them on stand-in settlements and diverged.
 
@@ -81,6 +102,8 @@ Vanilla comes from the game's bytecode, read from the archives as the interprete
 `.cnut` (each the last layer's) the newer one by its time in the archive is loaded, a tie going to the `.cnut`, as
 the game (the engine's `docs/modding.md`, "Which copy of a file is used"): vanilla's are dated 2026-06, so a mod's
 older `.nut` override of a vanilla script is ignored, as there. Zip entries with `\` separators are read with `/`.
+A script path is taken as written, spaces included (Sellswords Updated's `legend_beer_buzz_effect .nut` loads,
+as in the game).
 `--nut` (`build_vfs(..., cnut=False)`) takes scripts-base instead: readable text to step through, but its line
 numbers are the decompiler's (`player.nut:1952` where the bytecode says the original's `1641`) and it carries the
 decompiler's damage (below). Both modes gave the same statuses on every suite (2026-11-12).
@@ -95,15 +118,39 @@ boundary, as the engine's):
   of its ancestors' levels (super slots, `SuperName`, `m` tables delegate-chained);
   `new` makes per-instance levels with ancestor methods bound to the leaf; `ClassNameHash` is
   the original's hash. Modern Hooks' debug hook on a script's `main` returning is called by
-  `include` itself (a real debug hook would fire on every line). Then the vanilla boot,
+  `include` itself (a real debug hook would fire on every line), also when the file failed.
+  The error handler logs every error it is called with, as the exe's (probed 2026-11-15 in the game,
+  `work/probe_calls/`): Squirrel calls it where an error leaves a native's call (`acall`, `call`) uncaught
+  within it, so such an error is logged even when the caller catches it, once per native call it leaves
+  (twice through two nested `acall`s, as Elite Few's EF-KB2), and not under `pcall`, a direct call or `map`.
+  Its stack is written as the engine's runner writes the exe's: `?` for an anonymous function, a frame's
+  locals in `sq_getlocal`'s order (outers first, `this` last; sqbb's `__ctFrames`), up to the test's tick.
+  This env's stubs show as the exe's natives: one `unknown (NATIVE:-1)` frame per stub a script calls (or a
+  stub calls through `call`/`acall`, as `teleport` its Sqrat overload), the driver and frame loop below
+  the scripts not at all; a tail call into a stub keeps its caller's frame, as into a native
+  (`sq30/stub_tailcall.patch`; not with `--sq32`).
+  Script errors under these natives go as the game's (probed 2026-11-15, `work/probe_new/`,
+  `work/probe_top/`): an error in a class's `create()` is logged once and `new` gives the
+  half-built instance, the caller's `try` unaware; a file failing at its top level is logged
+  (`Failed to execute script file`, a syntax error `Failed to load script file … Reason:
+  "<message>" line:… column:…`), stays loaded with what it defined, unadopted: `new` of it
+  gives null, `inherit` from it an empty parent named `""`; a missing file is logged (`File not
+  found`) and `include`/`new`/`inherit` give null. A class is named (`ClassName`,
+  `ClassNameHash`) once its file has run, not by `inherit`. Then the vanilla boot,
   `scripts/preload` (config, DLC, every script under `scripts/` in path order: mods'
-  `!mods_preload` first, Modern Hooks' queue last), where a file's error is recorded and the
-  boot goes on.
+  `!mods_preload` first, Modern Hooks' queue last), going on past a failed file as the game.
 - `natives.nut` — the stubs. Every native `::World`/`::Tactical` has in the original (the
   engine's parity goldens) is a real slot, so mods can wrap them; unmodelled ones return null.
   `::Math` follows the exe: `abs/min/max` truncate to ints, `floor/ceil` return floats,
   `rand(a, b)` is inclusive (a xorshift here, so rolls differ from the game's).
-  `Time.getVirtualTime()` is in ms, as the exe's. Natives that call a script method the object
+  `Time.getVirtualTime()` is in ms, as the exe's. Natives that call script callbacks (scheduled
+  events, `queryTilesInRange`/`queryActorsInRange`, the save and load callbacks, the navigator's
+  `onDone` and the unit's `onMovementStart`/`Step`/`Finish`, the states' hooks and messages,
+  `onAfterInit`/`onPlacedOnMap`) call them through `acall` (`::__ctCall`):
+  an error is logged once and the native goes on, the receiver (`Time`, `Tactical`, `World`) as
+  `this`, as the engine's `callback_errors.rs` and `work/probe_calls/` found in the original: a
+  teleport whose `onMovementFinish` throws still lands and answers true, a switch still swaps, a
+  step whose `onMovementStep` throws is taken unpaid and the move goes on (`tale_travelprobe.nut`). Natives that call a script method the object
   may lack (`onAfterInit`, `onPlacedOnMap`) look it up through the levels: Squirrel's `in`
   sees only the leaf's own slots.
 - `saves.nut` — the exe's save stream and metadata classes, `World.save`/`load` and their four
@@ -136,7 +183,7 @@ boundary, as the engine's):
   later.
 
 The interpreter is the original's own VM: the exe says `Squirrel 3.0.4 stable`, 32-bit ints and floats; 3.0.4's
-source is gone, so `sq30/build.sh` builds 3.0.5 (compiler and GC fixes over 3.0.4, the same bytecode) with `-m32`
+source is off SourceForge, so `sq30/build.sh` builds 3.0.5 (compiler and GC fixes over 3.0.4, the same bytecode) with `-m32`
 into `work/sq30/`, and `sqbb/build.sh` links its libs and miniz (pinned zip) into `work/sqbb/sqbb`: `sq` with the
 game's file system. It mounts `vfs.layers` of its cwd — the `.dat`, mod zips and dirs in mount order (with `--nut`
 scripts-base standing in for the `.dat`'s scripts at their times, the decompiler's `$[stack offset 0]` read as
@@ -175,7 +222,7 @@ took 0.17 s in `transcode_scripts`, files written included, 2026-11-13). `CODETE
   settlements are three stand-ins (no `m`, no rosters of their own, re-registered on load).
 - Battles: a flat map, everything visible, no line of sight, heights, terrain or tile effects;
   the navigator takes the shortest path over empty tiles (not the original's A* with its costs)
-  and moves at once, without free attacks or ZOC stops; scheduled events run the next frame,
+  and moves at once, without free attacks or ZOC stops (`switchEntities` swaps at once, `onDone(unit, tag)` per unit); scheduled events run the next frame,
   delays ignored; no animations; RNG rolls differ. No world map battle start (`::CT.startBattle`
   builds the properties), no return to the world map after it (`onBattleEnded` and
   `gatherBrothers` run; leaving the results screen isn't modelled), no retreat.

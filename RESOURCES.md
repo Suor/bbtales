@@ -1,44 +1,61 @@
 # CPU, RAM and disk of the four test approaches; speeding up bbtales and bbui
 
-## Idle-machine matrix (2026-11-14)
+## Idle-machine matrix (2026-11-14, runner 6297a53)
 
-The comparable matrix below re-measured on an idle machine, with the original game added and its CPU and memory now
-counted. `work/speed/idle/run.py` (`cgmeasure.py` per sample, `results.jsonl`, `run.out`), suor-p1, 2026-11-14
-01:45–04:18:
+The comparable matrix re-measured on an idle machine after the runner's per-test times (0fda887), snapshots in game and
+faster per-test reloads (26a6911), with the kernel's split-lock mitigation off (`kernel.split_lock_mitigate=0`).
+`work/speed/idle/run.py` phases G and S (`cgmeasure.py` per sample, `results_g.jsonl`, `results_s2.jsonl`,
+`run_g.out`, `run_s2.out`), suor-p1, 2026-11-14 22:00 – 2026-11-15 00:07, phase S 2026-11-15 03:41–03:47:
 
-- Load average (1 min) under 2 for 10 minutes before the start; under `nice 10`. One launch and `-j 1` suites on
-  CPUs 2-3, `-j 8` on 0-11.
-- Each command runs in a systemd scope of its own: CPU = the scope's `cpu.stat` usage (Wine's reparented processes
-  included); PSS = the peak of its processes' sum, sampled every 0.2 s. A sample was retried (after 3 idle minutes) when
-  CPU outside the scope averaged over 1.5 cores or the load passed 4 beyond its own cores.
-- 3 rounds, the ways rotating; the game's suites once, at `-j 1` (nicknames: 63 pass, 2 fail, Legends KB4; fun_facts:
-  71 pass, 3 skip). The game's AI battle took 48.5, 49.5 and 109 s: the last at ~48 frames a second, the slow mode of
-  README, Speed.
-- ui: CPU and PSS not measured ("—"): Chromium's processes leave the scope (the battle: 0.57 s CPU for 7.4 s wall),
-  and every `-j 8` sample was rejected because its own Chromium counted as foreign CPU; its `-j 8` walls are the
-  medians of those 9 rejected samples each.
-- Mocks: nicknames' `make test` only (0.07 s: no PSS); KWin + bb wasn't re-measured (the matrix below).
+- Load average (1 min) under 2 for 10 minutes before the start; under `nice 10`; `~/.cache/bb-idle.lock` taken per
+  sample. One launch and `-j 1` suites on CPUs 2-3, `-j 8` on 0-11. Builds and every snapshot made first, unmeasured.
+- Each command runs in a systemd scope of its own, without a D-Bus session bus (with one, CEF's Chromium moves itself
+  into a scope of its own through systemd's `StartTransientUnit` and leaves the measurement): CPU = the scope's
+  `cpu.stat` usage (Wine's reparented processes included); PSS = the peak of its processes' sum, sampled every 0.2 s.
+  A sample was retried (after 3 idle minutes) when CPU outside the scope averaged over 1.5 cores or the load passed 4
+  beyond its own cores (1 retry in the run).
+- 3 rounds, the ways rotating. Snapshots (`--snapshot`) in every env and launch but the campaign start (world
+  generation in every env, `--no-snapshot` in game) and code (no snapshots; it skips world generation). `ui --show`
+  is `work/speed/idle/uishow.sh`: `bbtales.py --env ui --show` in a KWin of its own on a virtual output
+  (`kwin_wayland --virtual` under `intel_gpu.sh`), the window closed once the tests are done; its frames come at the
+  virtual output's 60 Hz though vsync is off. Its save + load and battle are phase S, from the snapshot once the
+  runner waited for the 4 s of real time `world_state` ignores loads in (`game/runner.nut`); before that fix they ran
+  without one (`results_s.jsonl`): 12.7 (12.7–12.8) / 11.7 (11.6) s, PSS 899 (960) MB and 97.7 (97.7–108) / 30.8
+  (30.4) s, PSS 901 (931) MB.
+- Tests run / skipped: nicknames 61 / 4 in code, 65 / 0 elsewhere; fun_facts 65 / 9 in code, 71 / 3 in engine and
+  game, 74 / 0 in ui and jsdom; none failed. The game's AI battle took 35.9–37.6 s (11377–13966 frames): no more
+  ~48 fps launches.
+- Mocks: nicknames' `make test` only, from the earlier run below (the runner doesn't touch them).
+- Per-test times (`-vv`): the report's "on common tests" view sums each test's own wall (its median of the 3 runs)
+  over the tests no env skipped in any run: nicknames 61 of 65 (code 5.52 s, engine 5.91, ui 6.69, jsdom 6.45, game
+  27.0), fun_facts 65 of 74 (10.6, 17.0, 51.2, 49.1, 481 s). Boot, campaign start and the reloads between tests are
+  outside that sum.
 
 ### One launch, CPUs 2-3: wall s median (min–max) / CPU s median (min); peak PSS MB median (max)
 
 | Way | menu wall / CPU | campaign start wall / CPU | save + load wall / CPU | AI battle wall / CPU | menu PSS | campaign start PSS | save + load PSS | AI battle PSS |
 |---|---|---|---|---|---|---|---|---|
-| code | 0.50 (0.50–0.51) / 0.49 (0.48) | 0.61 (0.60–0.62) / 0.59 (0.59) | 0.67 (0.65–0.67) / 0.65 (0.64) | 4.66 (4.59–4.70) / 4.65 (4.58) | 91 (91) | 92 (93) | 114 (115) | 119 (119) |
-| engine | 0.44 (0.44–0.44) / 0.41 (0.41) | 2.94 (2.94–3.02) / 2.90 (2.89) | 3.21 (3.20–3.24) / 3.14 (3.13) | 3.56 (3.50–3.61) / 3.51 (3.46) | 117 (118) | 184 (184) | 187 (188) | 185 (185) |
-| ui | 0.89 (0.88–0.91) / — | 3.81 (3.77–3.87) / — | 4.16 (4.15–4.30) / — | 7.35 (7.31–7.39) / — | — | — | — | — |
-| jsdom | 1.18 (1.18–1.19) / 1.40 (1.39) | 4.16 (4.15–4.26) / 4.61 (4.57) | 4.48 (4.47–4.55) / 4.93 (4.92) | 7.15 (7.05–7.21) / 8.00 (7.89) | 313 (322) | 410 (411) | 412 (414) | 415 (425) |
-| game | 6.30 (5.96–6.92) / 7.37 (7.24) | 21.1 (20.9–24.3) / 20.8 (19.5) | 23.2 (22.8–23.4) / 23.1 (22.9) | 49.5 (48.5–109) / 38.1 (37.4) | 798 (816) | 971 (981) | 988 (995) | 986 (1021) |
+| code | 0.53 (0.52–0.54) / 0.51 (0.51) | 0.63 (0.63–0.65) / 0.62 (0.61) | 0.68 (0.68–0.69) / 0.67 (0.67) | 4.66 (4.64–4.67) / 4.65 (4.63) | 91 (91) | 115 (116) | 116 (116) | 122 (122) |
+| engine | 0.46 (0.46–0.51) / 0.43 (0.43) | 2.93 (2.93–2.95) / 2.88 (2.88) | 0.92 (0.92–0.93) / 0.86 (0.86) | 1.27 (1.27–1.28) / 1.22 (1.22) | 119 (121) | 187 (187) | 186 (186) | 186 (186) |
+| ui | 0.94 (0.92–0.95) / 1.30 (1.27) | 3.86 (3.79–3.91) / 4.37 (4.29) | 1.76 (1.74–1.77) / 2.23 (2.17) | 5.01 (5.01–5.03) / 5.86 (5.85) | 463 (469) | 594 (598) | 586 (601) | 637 (642) |
+| ui --show | 3.25 (3.24–3.25) / 5.07 (5.06) | 10.7 (10.7–10.7) / 11.0 (11.0) | 10.7 (10.7–10.7) / 8.63 (8.51) | 96.3 (95.8–105) / 28.4 (27.9) | 835 (894) | 892 (897) | 899 (904) | 883 (891) |
+| jsdom | 1.21 (1.21–1.22) / 1.43 (1.43) | 4.14 (4.13–4.16) / 4.53 (4.51) | 2.09 (2.08–2.09) / 2.40 (2.40) | 4.78 (4.78–4.83) / 5.46 (5.46) | 315 (316) | 411 (415) | 407 (408) | 430 (430) |
+| game | 5.87 (5.82–5.89) / 7.34 (7.23) | 19.7 (19.7–19.7) / 20.2 (20.1) | 10.5 (10.4–10.5) / 11.3 (11.2) | 36.2 (35.9–37.5) / 28.1 (27.2) | 759 (784) | 901 (903) | 824 (827) | 947 (947) |
 
 ### Suites: wall s median (min–max) / CPU s median (min); peak PSS MB median (max); -j 1 on CPUs 2-3, -j 8 on 0-11
 
 | Way | Nicknames -j 1 wall / CPU | Nicknames -j 1 PSS | Nicknames -j 8 wall / CPU | Nicknames -j 8 PSS | Fun Facts -j 1 wall / CPU | Fun Facts -j 1 PSS | Fun Facts -j 8 wall / CPU | Fun Facts -j 8 PSS |
 |---|---|---|---|---|---|---|---|---|
 | mocks | 0.07 (0.07–0.07) / 0.05 (0.05) | — | — | — | — | — | — | — |
-| code | 17.6 (17.6–17.8) / 17.6 (17.6) | 340 (342) | 5.97 (5.92–6.14) / 20.0 (19.9) | 655 (657) | 22.8 (22.8–22.9) / 22.9 (22.9) | 226 (227) | 7.40 (6.82–7.44) / 29.0 (28.8) | 799 (803) |
-| engine | 81.3 (81.0–81.5) / 81.2 (80.9) | 303 (305) | 26.7 (24.9–26.7) / 102 (101) | 1144 (1173) | 67.5 (67.3–67.8) / 66.9 (66.8) | 305 (312) | 14.1 (13.9–14.9) / 90.6 (90.0) | 1306 (1321) |
-| ui | 103 (102–103) / — | — | 33.4 (33.2–36.4) / — | — | 130 (130–130) / — | — | 27.3 (26.8–27.8) / — | — |
-| jsdom | 109 (107–109) / 115 (113) | 644 (644) | 34.9 (34.0–35.0) / 142 (142) | 2651 (2672) | 128 (128–128) / 139 (139) | 583 (584) | 29.0 (29.0–29.4) / 201 (200) | 3011 (3024) |
-| game | 589 / 538 (n=1) | 1409 (n=1) | — | — | 1228 / 745 (n=1) | 1394 (n=1) | — | — |
+| code | 17.8 (17.7–17.8) / 17.7 (17.6) | 343 (345) | 6.07 (5.82–6.21) / 20.5 (20.2) | 627 (672) | 23.0 (22.8–23.0) / 22.9 (22.8) | 229 (229) | 7.77 (7.62–7.90) / 30.5 (30.0) | 786 (796) |
+| engine | 39.5 (39.5–40.2) / 38.8 (38.8) | 304 (305) | 18.3 (18.3–18.4) / 43.4 (42.9) | 1098 (1099) | 41.8 (41.8–42.0) / 40.9 (40.9) | 313 (313) | 10.1 (10.0–10.1) / 54.5 (54.2) | 1295 (1299) |
+| ui | 57.6 (57.5–57.7) / 65.9 (65.7) | 756 (760) | 25.6 (25.6–25.7) / 75.8 (75.2) | 2968 (3022) | 96.9 (96.7–96.9) / 114 (114) | 785 (797) | 23.1 (22.7–23.2) / 159 (155) | 3730 (3753) |
+| jsdom | 62.2 (62.0–62.4) / 67.2 (66.9) | 563 (568) | 26.2 (25.9–26.4) / 82.5 (82.0) | 2510 (2608) | 96.3 (95.9–96.4) / 106 (106) | 577 (584) | 24.8 (24.6–25.0) / 159 (157) | 2975 (2986) |
+| game | 338 (338–339) / 338 (338) | 1296 (1339) | — | — | 769 (739–772) / 618 (591) | 1351 (1395) | — | — |
+
+The same matrix before these runner changes (2026-11-14 01:45–04:18, `results.jsonl`; ui's CPU and PSS 09:41–12:55,
+`results_ui.jsonl`) had engine's nicknames `-j 1` at 81.3 s, game's at 589 s (one run) and game's AI battle at 49.5 s
+(48.5, 49.5 and 109 s: the last at ~48 frames a second, the split-lock mitigation's doing).
 
 ## Comparable matrix (2026-11-12)
 

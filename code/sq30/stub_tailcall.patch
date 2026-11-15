@@ -1,0 +1,28 @@
+--- a/squirrel/sqvm.cpp
++++ b/squirrel/sqvm.cpp
+@@ -11,6 +11,16 @@
+ #include "sqstring.h"
+ #include "sqtable.h"
+ #include "squserdata.h"
++#include <string.h>
++
++// Scripts under this path stand for the exe's natives: a tail call into one keeps its caller's frame, as a call of
++// a native does (sqbb's __ctStubDir sets it).
++const SQChar *sqbb_stub_dir = NULL;
++static bool is_stub(SQFunctionProto *f)
++{
++	return sqbb_stub_dir && type(f->_sourcename) == OT_STRING
++		&& strncmp(_stringval(f->_sourcename), sqbb_stub_dir, strlen(sqbb_stub_dir)) == 0;
++}
+ #include "sqarray.h"
+ #include "sqclass.h"
+ 
+@@ -713,7 +723,7 @@
+ 			case _OP_TAILCALL:{
+ 				SQObjectPtr &t = STK(arg1);
+ 				if (type(t) == OT_CLOSURE 
+-					&& (!_closure(t)->_function->_bgenerator)){
++					&& (!_closure(t)->_function->_bgenerator) && !is_stub(_closure(t)->_function)){
+ 					SQObjectPtr clo = t;
+ 					if(_openouters) CloseOuters(&(_stack._vals[_stackbase]));
+ 					for (SQInteger i = 0; i < arg3; i++) STK(i) = STK(arg2 + i);

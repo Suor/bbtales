@@ -39,3 +39,7 @@ version = "declared"  # the RF/HD compat 0.4 registers 1.05.2
 
 [mods.mod_elite_few]
 requires = ["mod_msu"]  # builds its settings with ::MSU.Class at queue time, unguarded
+
+[mods.mod_nggh_magic_concept]
+# mnshdw's fork (a Legends developer) ports beta.90 to Legends 19.3/19.4 and still registers 3.0.0-beta.90
+variants = {mnshdw = "-mnshdw-"}

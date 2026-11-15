@@ -28,6 +28,7 @@ Fetched 2026-11-12 (newest releases on that day), unchanged except where noted. 
 | `mod_stronghold-2.18.1.zip` | Stronghold 2.18.1 (old `::mods_*` API) | 2026-05-03 | GitHub TaroEld/mod_stronghold, gh_assets/411267216 (asset named `mod_stronghold.zip`) |
 | `mod_sellswords_updated_8.5.2.zip` | Sellswords Updated (SSU) 8.5.2 — newest, does NOT boot on Legends 19.4 (see below) | 2025-11-15 | GitHub EmoUsedHM01/Sellswords-Updated, gh_assets/316771847 |
 | `mod_nggh_magic_concept_3.0.0-beta.90a-unstable.zip` | NgGH Magic Origins 3.0.0-beta.90 — newest, does NOT boot on Legends 19.4 | 2026-02-25 | GitHub NgGH707/NgGH-Magic-Origins-Mod, gh_assets/362531932 |
+| `mod_nggh_magic_concept_3.0.0-beta.90-mnshdw-f7d4079d.zip` | NgGH beta.90 ported to Legends 19.3/19.4 by mnshdw (a Legends contributor), variant `[mnshdw]`; registers 3.0.0-beta.90, needs `mod_legends >= 19.3.0-alpha1` | 2026-08-08 (commit) | GitHub mnshdw/NgGH-Magic-Origins-Mod, branch `fork` at f7d4079d, no release: zipped as the upstream release (`!info brushes gfx mod_nggh scripts ui`) |
 | `mod_Davkul_Rising_Rf_Hd_compat-0.4.zip` | Davkul Rising RF/HD compat 0.4 (Black Pyramid's page) | 2026-11-09 | Nexus 986, `service/sources/nexus/` |
 | `mod_career_stats-1.0.2.zip` | Career Stats 1.0.2 (newest; for Fun Facts KB8) | — | Nexus 569, `service/sources/nexus/` |
 | `mod_Legacy-2.13.zip` | Legacy 2.13 (bundles `mod_legacy_perma_hook` 1.1.9; for perma's bridge report) | — | Nexus 972 file 8336, `service/sources/nexus/` |
@@ -37,12 +38,14 @@ Not fetched:
 
 - **PTR** (LordMidas' Legends Perk Tree Rework): last release 2021 (v1.0.0, no assets), for Legends 15/16; PTR for
   vanilla became Reforged. Nothing current exists.
-- **SSU / NgGH for current Legends**: none exists. Legends 19.3+ is for vanilla 1.5.2 (`vanilla(>=1.5.2-3)`); the
-  Legends versions SSU 8.5.2 and NgGH beta.90 were made for (19.2.27 of 2025-11-15, 19.2.47 of 2026-02-23) require
-  `vanilla(<1.5.2)`, so they don't run on the installed game. Legends' Discord thread title says "Sellswords
-  Updated (SSU) (incompat since 19.3)". On 19.4.23 SSU fails at boot with `the index 'BanditVeteran' does not
-  exist` (`mod_sellswords/config/spawnlist_bandits.nut:1`) and then `IsLowerVanity` in Legends' crafting;
-  NgGH with `the index 'LegendFavouredEnemyGhoul' does not exist` (`mod_nggh/config/config.nut:958`), then `Simp`.
+- **SSU / NgGH for current Legends**: no upstream release. Legends 19.3+ is for vanilla 1.5.2
+  (`vanilla(>=1.5.2-3)`); the Legends versions SSU 8.5.2 and NgGH beta.90 were made for (19.2.27 of 2025-11-15,
+  19.2.47 of 2026-02-23, per beta.90's release notes) require `vanilla(<1.5.2)`, so they don't run on the installed
+  game. Legends' Discord thread title says "Sellswords Updated (SSU) (incompat since 19.3)". On 19.4.23 SSU fails at
+  boot with `the index 'BanditVeteran' does not exist` (`mod_sellswords/config/spawnlist_bandits.nut:1`) and then
+  `IsLowerVanity` in Legends' crafting; NgGH beta.90 with `the index 'LegendFavouredEnemyGhoul' does not exist`
+  (`mod_nggh/config/config.nut:958`), which leaves `NotForHumanArmorList` undefined, so the campaign start throws.
+  NgGH for 19.3/19.4 exists only as mnshdw's fork (above; upstream PRs #22, #24), which the NgGH smoke tale uses.
 
 ## Older (kept)
 

@@ -12,8 +12,42 @@
 ::BBTalesRunner.Loaded <- false;  // the scripts are, the autoplay with them: it runs every frame from then on
 ::BBTalesRunner.PhaseStart <- 0.0;  // real time the current phase began
 
-// The page's script is loaded only through Modern Hooks' list: without it the turn bar keeps its own speed.
-if (::BBTalesRunner.TurnBarJs && "Hooks" in ::getroottable()) ::Hooks.registerLateJS("ui/mods/bbtales/turn_bar_speed.js");
+// t.js: the page's value of a JS expression, through the vanilla ConsoleScreen's eval; its calls run inline both ways.
+// The windowed engine (--env ui --show) has these natives of its own.
+local Page = class {
+    Handle = null;
+    Result = null;
+    function result(_r) { this.Result = _r; }
+};
+::BBTalesRunner.Page <- Page();
+::BBTalesRunner.js <- function (_code) {
+    local p = ::BBTalesRunner.Page;
+    if (p.Handle == null) {
+        p.Handle = ::UI.connect("ConsoleScreen", p);
+        p.Handle.asyncCall("switchExecutionEnviroment", 0);  // ConsoleScreenIdentifier.ExecutionEnviroment.JS
+    }
+    local quoted = "\"";
+    foreach (c in _code)
+        quoted += c == '"' ? "\\\"" : c == '\\' ? "\\\\" : c == '\n' ? "\\n" : c == '\r' ? "\\r" : c.tochar();
+    p.Result = null;
+    p.Handle.asyncCall("executeCommand", "(function (h) { var r; try { var v = (0, eval)(" + quoted + "\"); "
+        + "r = {}; } catch (e) { r = {e: String(e)}; } "
+        // An unserializable value (a jQuery object, say) is null, as in the engine's page.
+        + "if (!r.e) try { r = {v: v === undefined ? null : JSON.parse(JSON.stringify(v))}; } catch (e) { r = {v: null}; } "
+        + "SQ.call(h, 'result', r); })(this.mSQHandle)");
+    if (p.Result == null) throw "t.js: the page didn't answer";
+    if ("e" in p.Result) throw "JS: " + p.Result.e;
+    return {v = "v" in p.Result ? p.Result.v : null};
+}
+// t.shot: session.sh takes the display's PNG once the log shows the marker, a few frames later.
+::BBTalesRunner.shot <- function (_name) {
+    ::BBTalesRunner.say("SHOT " + _name);
+    return ::BBTalesRunner.LogsDir + "/" + _name + ".png";
+}
+if (!("BBTales_js" in ::getroottable())) {
+    ::BBTales_js <- ::BBTalesRunner.js;
+    ::BBTales_shot <- ::BBTalesRunner.shot;
+}
 
 // Silent even where a sound device is reachable (launch.sh hides them), unless --sound.
 if (!::BBTalesRunner.Sound) foreach (ch in ::Const.Sound.Channel) ::Settings.setSoundVolume(ch, 0.0);
@@ -95,17 +129,23 @@ if (::BBTalesRunner.Show) {
             r.Frames = 0;
             r.PhaseStart = ::Time.getRealTimeF();
             if (r.Load != null) {
-                // A snapshot (bbtales.py --snapshot): the campaign a launch with the same seed, origin and mods saved.
-                ::RootState.get("MainMenuState").campaign_menu_module_onLoadPressed(r.Load);
-                r.Phase = "starting";
+                r.Phase = "load";
                 return;
             }
             ::BBTales.newCampaign();
             r.Phase = "new";
             return;
+        case "load":
+            // world_state ignores a load within 4 s of real time after the game's start; the windowed engine boots faster.
+            if (::Time.getRealTimeF() <= 4.1) return;
+            // A snapshot (bbtales.py --snapshot): the campaign a launch with the same seed, origin and mods saved.
+            ::RootState.get("MainMenuState").campaign_menu_module_onLoadPressed(r.Load);
+            r.PhaseStart = ::Time.getRealTimeF();
+            r.Phase = "starting";
+            return;
         case "new":
             r.mark("start");
-            ::BBTales.startCampaign(r.Seed, r.Origin);
+            try { ::BBTales.startCampaign(r.Seed, r.Origin); } catch (e) { return r.stop(e); }
             r.Phase = "starting";
             return;
         case "starting":
@@ -180,13 +220,17 @@ if (::BBTalesRunner.Show) {
     };
 }
 
-// A wait's frame budget assumes 60 frames a second; frames are faster here, so it lasts at least that in real time too.
+// A wait's frame budget assumes 60 frames a second; frames are faster here, so it lasts at least that in real time too,
+// for its real-time parts (fades, loading screens, the turn bar's slides). Those take seconds: a long wait (a battle's
+// 36000 frames) holds at most MaxHold, then times out on its frames as in the engine.
+::BBTalesRunner.MaxHold <- 60.0;
 ::BBTalesRunner.holdTimeout <- function () {
     local c = ::BBTales.Current;
     if (c == null || c.wait == null) return;
     local w = c.wait;
     if (!("__since" in w)) w.__since <- ::Time.getRealTimeF();
-    if (w.frames + 1 >= w.max && ::Time.getRealTimeF() - w.__since < w.max / 60.0) w.frames = w.max - 2;
+    local hold = ::Math.minf(w.max / 60.0, ::BBTalesRunner.MaxHold);
+    if (w.frames + 1 >= w.max && ::Time.getRealTimeF() - w.__since < hold) w.frames = w.max - 2;
 }
 
 ::BBTalesRunner.campaignStarted <- function () {

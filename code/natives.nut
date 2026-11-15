@@ -29,11 +29,13 @@ local function noteStub(_name) {
 }
 
 // ── logging ──────────────────────────────────────────────────────────────────
-local function logRow(_level, _msg) {
+local function logRow(_level, _msg, _tag = "SQ") {
     CT.log.push({level = _level, msg = _msg});
-    if (CT.rowSink != null) CT.rowSink(_level, _msg);
+    if (CT.rowSink != null) CT.rowSink(_level, _msg, _tag);
     else if (CT.verbose || _level == "error") print(_level.toupper() + " " + _msg + "\n");
 }
+// The exe's own error rows about scripts (its tag `Script`).
+CT.scriptRow <- @(_msg) logRow("error", _msg, "Script");
 root.logInfo <- @(_m) logRow("info", "" + _m);
 root.logDebug <- @(_m) logRow("debug", "" + _m);
 root.logWarning <- @(_m) logRow("warning", "" + _m);
@@ -44,6 +46,22 @@ root.printStack <- @(...) null;
 ::__ctReportError <- function (_where, _file, _err) {
     logRow("error", _where + " " + _file + ": " + _err);
     if ("lastStack" in CT) foreach (f in CT.lastStack) logRow("debug", "  at " + f);
+}
+// A script error the exe logs with its stack: the engine's SCRIPT_ERROR block under bbtales, a log row otherwise.
+CT.scriptError <- function (_e) {
+    if (CT.rowSink == null) return ::__ctReportError("script", "", _e);
+    print("SCRIPT_ERROR " + CT.oneLine(_e) + "\n");
+    // As the engine's runner writes the exe's: `?` for an anonymous function, ten locals, values cut at 60 characters.
+    if ("lastFrames" in CT) foreach (f in CT.lastFrames) {
+        print("  at " + (f.func != null ? f.func : "?") + " (" + f.src + ":" + f.line + ")\n");
+        local locals = [];
+        foreach (l in f.locals) {
+            if (locals.len() == 10) break;
+            local i = l.find("=");
+            locals.push(l.len() - i - 1 > 60 ? l.slice(0, i + 61) : l);
+        }
+        if (locals.len()) print("     " + CT.oneLine(locals.reduce(@(a, b) a + ", " + b)) + "\n");
+    }
 }
 
 // ── root natives ─────────────────────────────────────────────────────────────
@@ -166,7 +184,7 @@ root.Time <- {
     function getFrame() { return CT.time.frame; }
     function getRound() { return CT.time.round; }
     function setRound(_r) { CT.time.round = _r; }
-    function scheduleEvent(_type, _delay, _fn, _data) { CT.events.push({type = _type, fn = _fn, data = _data}); }
+    function scheduleEvent(_type, _delay, _fn, _data) { CT.events.push({type = _type, fn = _fn, data = _data, env = this}); }
     function hasEventScheduled(_type = null) {
         foreach (e in CT.events) if (_type == null || e.type == _type) return true;
         return false;
@@ -247,7 +265,7 @@ local function sprite(_name) {
 ::__ctInjectEntityNatives <- function (_e, _faction = 0, _id = null) {
     if (_id == null) _id = nextEntityID.v++;
     else if (_id >= nextEntityID.v) nextEntityID.v = _id + 1;
-    local sprites = {}, data = {id = _id, faction = _faction, tile = null, initialized = false};
+    local sprites = {}, data = {id = _id, faction = _faction, tile = null, initialized = false, storingColor = false};
     local natives = {
         function getID() { return data.id; }
         function getFaction() { return data.faction; }
@@ -277,6 +295,10 @@ local function sprite(_name) {
         function moveSpriteOffset(_n, _from, _to, _ms, _start) {
             return (CT.time.virtual - _start) * 1000 >= _ms;
         }
+        // One flag per unit (the colours themselves aren't modelled): darkflight's AI waits on it.
+        function storeSpriteColors() { data.storingColor = true; }
+        function restoreSpriteColors() { data.storingColor = false; }
+        function isStoringColor() { return data.storingColor; }
     };
     // On the base level, like the original's natives: what a script level defines wins.
     local bottom = _e;
@@ -288,8 +310,7 @@ local function sprite(_name) {
                    "setBlockSight", "setSpriteOcclusion",
                    "setAlwaysApplySpriteOffset", "setPreventOcclusion", "setVisibleInFogOfWar",
                    "updateVisibility", "clearVisibility", "createOverlay", "setOverlayIcons",
-                   "setOverlayValues", "storeSpriteColors", "restoreSpriteColors",
-                   "fadeToStoredColors", "setSpriteColorization",
+                   "setOverlayValues", "fadeToStoredColors", "setSpriteColorization",
                    "setSpriteScaling", "setSpriteRenderToTexture", "copySpritesFrom", "setZ",
                    "setPos", "die", "setSpriteRenderToTexture"])
         if (!bottom.rawin(k)) bottom[k] <- stub[k];
@@ -297,12 +318,23 @@ local function sprite(_name) {
     return data;
 }
 
+// A native's call of a script callback: through `acall`, so an error is logged as the exe's sq_call logs it, and
+// the native goes on.
+::__ctCall <- function (_fn, _env, ...) {
+    return ::__ctCallv(_fn, _env, vargv);
+}
+::__ctCallv <- function (_fn, _env, _args) {
+    local a = [_env];
+    a.extend(_args);
+    try { return _fn.acall(a); } catch (e) { CT.goOn(e); }
+}
+
 // Run `_obj`'s `_name` if it has one, as the exe's ignore-missing calls: `in` sees only an
 // object's own level, not the inherited methods.
 ::__ctCallIf <- function (_obj, _name) {
     local f;
     try { f = _obj[_name]; } catch (e) { return; }
-    return f.call(_obj);
+    return ::__ctCall(f, _obj);
 }
 
 ::__ctSpawn <- function (_script, _faction = 0) {

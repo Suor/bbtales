@@ -13,13 +13,20 @@ cd "$OUT"
 # Parallel launches build it once.
 exec 9>.lock
 flock 9
-[ -x bin/sq ] && exit 0
+[ -x bin/sq ] && [ -z "$(find "$HERE" \( -name '*.patch' -o -name build.sh \) -newer bin/sq)" ] && exit 0
+echo building
 [ -f src.tar.gz ] || curl -sSfL -o src.tar.gz "$URL"
 echo "$SHA  src.tar.gz" | sha256sum -c --quiet
 rm -rf SQUIRREL3 bin
 tar xzf src.tar.gz
 cd SQUIRREL3
 patch -s -p1 < "$HERE/bb_cnut.patch"
+# The message of a compile error outlives the compiler's frame, as in the game's 3.0.4.
+patch -s -p1 < "$HERE/compiler_error.patch"
+# `in` and `instanceof` bind as in the game's 3.0.4 compiler.
+patch -s -p1 < "$HERE/in_precedence.patch"
+# A tail call into codetest's stubs keeps the caller's frame, as a call of the exe's native.
+patch -s -p1 < "$HERE/stub_tailcall.patch"
 # gnu++98: the 2014 sources' `type` macro breaks newer standard headers.
 CXX="g++ -std=gnu++98 -m32 -O2 -fno-exceptions -fno-rtti -fno-strict-aliasing -ffp-contract=off -w"
 for d in squirrel sqstdlib; do
