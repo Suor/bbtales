@@ -3,6 +3,8 @@
 # Env: BBGAME_PFX (compat data dir), BBGAME_INSTALL (the install mirror), BBGAME_OUT (output file),
 # BBGAME_DISPLAY (an X display number free on this machine), BBGAME_SIZE (its WIDTHxHEIGHT); BBGAME_SHOW=1: on the user's own display instead.
 # BBGAME_REALTIME=1: frames at the display's pace; BBGAME_SOUND=1: Wine's audio drivers on.
+# BBGAME_APP: a script running the engine's windowed game (`--env app`) in place of the original; a Wayland client.
+[ -n "$BBGAME_APP" ] && exec "$BBGAME_APP" > "$BBGAME_OUT" 2>&1
 P="$HOME/.local/share/Steam/steamapps/common/${BBGAME_PROTON:-Proton - Experimental}"
 if [ -z "$BBGAME_SHOW" ]; then
     # No abstract socket: the host (the Steam client among others) must not reach this display.

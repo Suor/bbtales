@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run Battle Brothers mod tests (tales) headless on modern-bb-engine.
 
-Usage: bbtales.py [--env code|engine|ui|game|all|auto] [options] [tale_X.nut | DIR]...
+Usage: bbtales.py [--env code|engine|ui|app|game|all|auto] [options] [tale_X.nut | DIR]...
 
 Each tale file starts with header comments:
     // mode: menu | campaign [seed=S] [origin=scenario.X] [fresh=0] [rng=free] [snapshot=0] [speed=N|combat=N,world=M]
@@ -9,24 +9,25 @@ Each tale file starts with header comments:
     // needs: worldgen          (optional: skipped in envs that lack it)
 Files with the same header share one game launch. See README.md.
 """
-import argparse, concurrent.futures, tempfile, hashlib, html, itertools, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
+import argparse, concurrent.futures, contextlib, tempfile, hashlib, html, itertools, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
 from pathlib import Path
 import store
 from config import HERE, MODS as MODS_ROOT, STDLIB, ENGINE, GAME_DATA, WORK, BIN_DIR, built, engine_bin
 
 BIN = BIN_DIR / "bbtales"
 BIN_UI = BIN_DIR / "bbtales_ui"
-BIN_APP = BIN_DIR / "bb"  # the engine's windowed game: `--env ui --show`
+BIN_APP = BIN_DIR / "bb"  # the engine's windowed game: `--env app`
 # data_014.dat here is a stale Russian translation that breaks the current game's scripts.
 SKIP_DATS = set(os.environ.get("BBTALES_SKIP_DATS", "data_014.dat").split(","))
 CODETEST = HERE / "code"
-ENVS = ("code", "engine", "ui", "game")
+ENVS = ("code", "engine", "ui", "app", "game")
 ALL = ("code", "engine", "ui")
 AUTO = ("code", "engine", "ui")  # cheapest first
 AUTO_ENVS = WORK / "auto_envs.json"  # --env auto: the env each test ran in last time
 # What each env provides of what a test or file may declare in `needs` (README, "Envs").
 HAS = {"code": {"ct"}, "engine": {"worldgen", "map"},
        "ui": {"worldgen", "map", "ui", "page"},
+       "app": {"worldgen", "map", "ui", "page"},
        "game": {"worldgen", "map", "ui", "page"}}
 # The original game under Proton (`--env game`, README "The original game"): its isolated install and prefix.
 GAME_INSTALL = GAME_DATA.parent
@@ -296,13 +297,13 @@ def wrap(path: Path, out: Path):
 SNAPSHOTS = WORK / "snapshots"
 
 
-def snapshot_key(seed, origin, zips, files, env="engine", show=False):
+def snapshot_key(seed, origin, zips, files, env="engine"):
     """The campaign a launch starts, as a cache key; None if its files may change it (`beforeCampaign`) or opt out
     (`snapshot=0`: they read what the campaign's start left in memory)."""
     if any("beforeCampaign(" in t or re.search(r"//\s*mode:.*\ssnapshot=0\b", t)
            for t in (f.read_text() for f in files + [i for f in files for i in includes(f)])):
         return None
-    made_by = GAME_INSTALL / "win32/BattleBrothers.exe" if env == "game" else BIN_APP if show else BIN  # saves differ
+    made_by = GAME_INSTALL / "win32/BattleBrothers.exe" if env == "game" else BIN_APP if env == "app" else BIN  # saves differ
     parts = [seed, origin, str(made_by), str(made_by.stat().st_mtime_ns), *sorted(SKIP_DATS)]
     for p in [*zips, *sorted(GAME_DATA.glob("data_*.dat"))]:
         st = p.stat()
@@ -366,8 +367,9 @@ class Launch:
             scripts.append(w)
         if self.env == "code":
             return self.run_code(scripts[2:], timeout)
-        if self.env == "game" or self.show:
-            with GAME_LOCK:
+        if self.env in ("game", "app"):
+            # One window at a time on the user's screen; hidden, each app launch has a KWin of its own.
+            with GAME_LOCK if self.env == "game" or self.show else contextlib.nullcontext():
                 self.run_game(scripts, timeout, snap)
             self.store_snapshot(snap, unsaved)
             return self
@@ -414,7 +416,7 @@ class Launch:
             tmp.replace(snap)
 
     def run_game(self, scripts, timeout, snap):
-        """In the original game (or the engine's windowed one, `--env ui --show`): the scripts, packed into a runner mod with
+        """In the original game (or the engine's windowed one, `--env app`): the scripts, packed into a runner mod with
         game/runner.nut, run at its main menu."""
         import fcntl
         if self.env != "game":
@@ -426,7 +428,7 @@ class Launch:
             return self.run_game_locked(scripts, timeout, snap)
 
     def run_game_locked(self, scripts, timeout, snap):
-        shown, app = self.show, self.env != "game"
+        shown, app = self.show, self.env == "app"
         runner = self.dir / "zzz_bbtales_runner.zip"
         autoplay = (ENGINE / "bb-engine/src/harness.rs").read_text().split('const AUTOPLAY: &str = r#"', 1)[1].split('"#;', 1)[0]
         names = []
@@ -469,13 +471,17 @@ class Launch:
             settings = {"video.fullscreen": "false", "video.width": "1600", "video.height": "900",
                         "video.vsync": str(self.realtime).lower(), **self.config}
             (docs / "settings.txt").write_text("".join(f"{k} = {v}\n" for k, v in settings.items()))
-            cmd = [BIN_APP, "--data", data, "--mods", "--saves", docs / "savegames", "--logs", docs,
-                   "--settings", docs / "settings.txt", "--no-steam"] + ([] if self.sound else ["--mute"])
+            app_cmd = [BIN_APP, "--data", data, "--mods", "--saves", docs / "savegames", "--logs", docs,
+                       "--settings", docs / "settings.txt", "--no-steam"] + ([] if self.sound else ["--mute"])
+            (self.dir / "app.sh").write_text("#!/bin/sh\nexec " + " ".join(shlex.quote(str(a)) for a in app_cmd) + "\n")
+            (self.dir / "app.sh").chmod(0o755)
             # The page natives bbtales_ui has (t.js, t.shot), shots where its go.
-            env = {"BB_ENGINE_SEED": "1", **os.environ, "BB_ERROR_DIALOG": "0", "BB_TALES_SHOTS": str(self.dir / "logs")}
+            env = {"BB_ENGINE_SEED": "1", **os.environ, "BB_ERROR_DIALOG": "0", "BB_TALES_SHOTS": str(self.dir / "logs"),
+                   "BBGAME_APP": str(self.dir / "app.sh"), "BBGAME_OUT": str(self.dir / "game_out.txt"),
+                   "BBGAME_DISPLAY": f"app{os.getpid()}-{self.idx}", "BBGAME_SHOW": "1" if shown else "",
+                   "BBGAME_SOUND": "1" if self.sound else "", "BBGAME_SIZE": f"{settings['video.width']}x{settings['video.height']}"}
             (self.dir / "logs").mkdir(exist_ok=True)
         else:
-            cmd = [HERE / "game/launch.sh"]
             env = dict(os.environ, BBGAME_PFX=str(GAME_WORK / "pfx"), BBGAME_INSTALL=str(install),
                        BBGAME_OUT=str(self.dir / "game_out.txt"), BBGAME_DISPLAY="103", BBGAME_PROTON=PROTON.name,
                        BBGAME_SHOW="1" if shown else "", BBGAME_REALTIME="1" if self.realtime else "",
@@ -485,8 +491,7 @@ class Launch:
         if not app:
             no_steam_start()
         t0 = time.monotonic()
-        with open(self.dir / "game_out.txt", "w") as out:
-            p = child(cmd, env=env, stdout=out if app else None, stderr=subprocess.STDOUT if app else None)
+        p = child([HERE / "game/launch.sh"], env=env)
         exited, seen = None, 0
         cpu, busy = None, t0  # the game's CPU time at the start of the window, and that window's start
         while (rc := p.poll()) is None:
@@ -949,7 +954,7 @@ class Live:
 
 
 # What a `needs` name stands for, in why a file's tests skip.
-NEED_TEXT = {"page": "the game's UI page (HTML/JS)", "ui": "the UI rendered in Chromium",
+NEED_TEXT = {"page": "the game's UI page (HTML/JS)", "ui": "the UI rendered (layout, paint)",
              "worldgen": "world generation", "map": "the world map", "ct": "codetest's helpers"}
 
 
@@ -1011,11 +1016,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*", type=Path,
                     help="tale files, or dirs searched recursively for tale_*.nut; default: the current dir")
-    ap.add_argument("--env", default="auto",
-                    help="code, engine, ui, game (the original, one launch at a time); several "
+    ap.add_argument("--env",
+                    help="code, engine, ui, app (the engine's windowed game, hidden), game (the original, one launch at a time); several "
                          "comma-separated, or all (code, engine, ui): a matrix of the envs' statuses; or auto (default): each "
                          "test in the first of code, engine, ui that doesn't skip it, starting from the env it "
-                         "ran in last time unless its file changed (work/auto_envs.json); never game, the costly reference")
+                         "ran in last time unless its file changed (work/auto_envs.json); never app or game, the costly ones; "
+                         "app with --show or --watch")
     ap.add_argument("-k", "--only", help="run only tests whose name (file::test) contains this")
     ap.add_argument("-r", dest="mods", action="append", default=[], metavar="SPEC",
                     help="a mod spec (README, \"Mods\") for every launch, replacing the header's of that mod or added; "
@@ -1044,9 +1050,9 @@ def main():
     ap.add_argument("--speed", type=speed, metavar="N|combat=N,world=M",
                     help="battles' and t.days' speed times this, as Swifter (default 1, or the header's speed=)")
     ap.add_argument("--show", action="store_true",
-                    help="ui and game only: in a window on your screen (ui: the engine's windowed game), one launch at "
-                         "a time, each until you close its window")
-    ap.add_argument("--sound", action="store_true", help="game, or ui with --show: sound on (off by default)")
+                    help="app and game only: in a window on your screen, one launch at a time, each until you close "
+                         "its window")
+    ap.add_argument("--sound", action="store_true", help="app and game only: sound on (off by default)")
     ap.add_argument("--realtime", action="store_true",
                     help="with --show: 60 frames a second, the game's clock as a player's")
     ap.add_argument("--watch", action="store_true", help="--show --sound --realtime")
@@ -1075,6 +1081,8 @@ def main():
     if not files:
         sys.exit("bbtales: no tale files found")
     args.files = files
+    if args.env is None:
+        args.env = "app" if args.show or args.watch else "auto"
     auto = args.env == "auto"
     envs = list(ALL) if args.env == "all" else list(AUTO) if auto else args.env.split(",")
     snapshots = lambda env: args.snapshot if args.snapshot is not None else env == "game" and not args.no_stable_rng
@@ -1099,12 +1107,12 @@ def main():
     print(f"{len(args.files)} tales, {ntests} tests", flush=True)
     if args.watch:
         args.show = args.sound = args.realtime = True
-    if args.show and (bad := [e for e in envs if e not in ("ui", "game")]):
-        sys.exit(f"bbtales: --show is only for --env ui and game, not {bad[0]}")
+    if args.show and (bad := [e for e in envs if e not in ("app", "game")]):
+        sys.exit(f"bbtales: --show is only for --env app and game, not {bad[0]}")
     if args.realtime and not args.show:
         sys.exit("bbtales: --realtime is only with --show")
-    if args.sound and (bad := [e for e in envs if e != "game" and not (e == "ui" and args.show)]):
-        sys.exit(f"bbtales: --sound is only for --env game, or ui with --show: {bad[0]} has none")
+    if args.sound and (bad := [e for e in envs if e not in ("app", "game")]):
+        sys.exit(f"bbtales: --sound is only for --env app and game: {bad[0]} has none")
 
     data = shadow_data()
     built_zips = {}
@@ -1209,10 +1217,9 @@ def main():
             if env in ("engine", "ui"):
                 ensure_engine()
             if env == "ui":
-                if args.show:
-                    built(ENGINE / "bb-app", "bb", "--bin", "bb", "--features", "ui")
-                else:
-                    ensure_ui_engine()
+                ensure_ui_engine()
+            if env == "app":
+                built(ENGINE / "bb-app", "bb", "--bin", "bb", "--features", "ui")
             if env == "code":
                 sys.path.insert(0, str(CODETEST))
                 import codetest
@@ -1227,7 +1234,7 @@ def main():
     def new_launch(col, env, spec, entries, zips, fs, only):
         mode, seed, origin, fresh, free, fspeed = spec
         idx = len(launches) + 1
-        snap = snapshot_key(seed, origin, zips, fs, env, args.show) \
+        snap = snapshot_key(seed, origin, zips, fs, env) \
             if snapshots(env) and mode == "campaign" and env != "code" and not free else None
         l = Launch(idx, mode, seed, origin, fresh, zips, fs, only, runs / stamp / str(idx), snap, env)
         l.stable_rng = not free and (not args.no_stable_rng or args.snapshot)

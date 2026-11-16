@@ -23,7 +23,7 @@
     Reseeds = 0
     Rand0 = 1            // the state of Math.rand()'s stream, see stableRng()
     Speed = {combat = 1.0, world = 1.0, js = null}  // --speed, see speedUp()
-    Env = "engine"       // code | engine | ui | game: what runs the scenarios, see bbtales.py --env
+    Env = "engine"       // code | engine | ui | app | game: what runs the scenarios, see bbtales.py --env
     Has = {}             // the `needs` this env satisfies, set by the driver
     Skip = null          // why the current test is skipped, set by Unsupported()
 }
@@ -852,7 +852,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 // The engine envs stamp these lines in their binaries, their real time being the frames'.
 ::BBTales.stamp <- function () {
     if ("__ctClock" in getroottable()) return " @ cpu=" + ::__ctClock();
-    return ::BBTales.Env == "game" ? " @ wall=" + ::Time.getRealTimeF() : "";
+    return ::BBTales.Env == "game" || ::BBTales.Env == "app" ? " @ wall=" + ::Time.getRealTimeF() : "";
 }
 
 // One step of the current test per frame. Not wrapped in try: see the top.

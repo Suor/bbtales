@@ -104,8 +104,8 @@ checkout (`squirrel-sys` is a submodule).
 
 ## Envs
 
-`--env` picks what runs the files: `code`, `engine`, `ui`, `game` or `auto` (the default). Several go
-comma-separated; `all` is `code`, `engine` and `ui`. `game` runs only when named.
+`--env` picks what runs the files: `code`, `engine`, `ui`, `app`, `game` or `auto` (the default; `app` with `--show`). Several go
+comma-separated; `all` is `code`, `engine` and `ui`. `app` and `game` run only when named.
 
 `auto` runs each test once, in the cheapest env that doesn't skip it: `code`, then `engine`, `ui`, never
 `game`. A test that skips is run again in the next env, with the other skipped tests of its file in one launch; one
@@ -118,6 +118,7 @@ marks each file's line with its env, `statuses.json` has each test under the env
 | `code` | codetest (`code/`, its `scenario.nut` drives the tests frame by frame): the game's compiled scripts, the mods (`.nut` and `.cnut`) and `bbtales.nut` in the original's own Squirrel 3.0 VM (3.0.5, `code/sqbb`), over stubbed natives. The real root, main menu, world and tactical states; no world map. `--sq32`: the engine's 3.2 fork, embedded the same way | seconds | `t.days` (no world simulation), settlements and other world-map parts, battles off `tactical.plains`, main-menu scenario battles, multi-tile entities, `t.js`/`t.untilJs`/`t.shot` |
 | `engine` | modern-bb-engine headless | ~10 s–1 min | `t.js`/`t.untilJs`/`t.shot` |
 | `ui` | the engine with the real page in headless Chromium ("The real UI page") | ~3× engine | — |
+| `app` | the engine's windowed game (`bb`, built from the engine checkout with `--features ui`) with the real page, drawn on the GPU in a KWin of its own on a virtual output, as `game`; on your screen with `--show` (Watching). The same runner mod as the original's (`game/runner.nut`) and the page natives of `ui`; `t.shot` is the whole frame, the map under the page | a launch ~2–3× ui, an AI battle ~20× ui (`RESOURCES.md`, as `ui --show`) | — |
 | `game` | the original game under Proton, headless, no Steam client needed ("The original game") | ~45 s a campaign launch, one launch at a time (`-j` above 1 is an error), battles in real time | — |
 
 What an env can't do raises `::BBTales.Unsupported("<what>")`. The test ends as **SKIP** with that reason, not FAIL;
@@ -159,11 +160,7 @@ Which env when:
 
 ### Watching
 
-`--show` runs each launch in a window on your screen, with `--env ui` or `game` only. `game` shows the original
-("The original game"). `ui` shows the engine's windowed game (`bb`, built from the engine checkout with `--features
-ui`) with the same runner mod as the original's (`game/runner.nut`), and the page natives of headless `ui` (`t.js`,
-`t.shot`): it runs everything headless `ui` does. Its `t.shot` is the whole window's last frame, the map under the
-page.
+`--show` runs each launch of `--env app` or `game` in a window on your screen instead of the hidden KWin's.
 
 Launches run one at a time. After the tests the game stays open, and bbtales goes on once you close its window.
 Frames are as fast as the window lets them: VSync off, no frame cap, the virtual clock held to a 60th of a second a
@@ -171,7 +168,7 @@ frame, times `--speed`.
 
 - `--realtime` (only with `--show`): frames at the display's pace (VSync, 60 Hz here) and the game's own clock, as a
   player sees it.
-- `--sound` (`game`, or `ui` with `--show`): sound on. It's off by default everywhere.
+- `--sound` (`app` and `game`): sound on. It's off by default everywhere.
 - `--watch` is `--show --sound --realtime`.
 - `--config FILE|KEY=VALUE,...`: the engine's settings over bbtales' own (1600×900, UI scale 1.0), its
   `settings.txt` keys, e.g. `--config video.width=1920,video.height=1080,video.ui_scale=1.3`. The original takes
@@ -603,7 +600,7 @@ differs from headless, resources: `UI_VARIANTS.md`.
 | `t.js(code)` | the value of the JS expression `code` in the page (objects and arrays as tables and arrays); a JS exception raises. The page's calls into the scripts run inline |
 | `t.untilJs(code, maxFrames = 600)` | a wait: until `code` is truthy in the page |
 | `t.hover(selector)`, `t.unhover(selector)` | the mouse onto (off) the page's first element matching the jQuery selector: its `mouseenter` (`mouseleave`); a tooltip shows after its delay |
-| `t.shot(name)` | a PNG of the page, `<run dir>/logs/<name>.png` (with `--show`, the whole frame, map included); returns its path |
+| `t.shot(name)` | a PNG of the page, `<run dir>/logs/<name>.png`; returns its path (in `app`, the whole frame, map included) |
 
 - A page error (`console.error`, an uncaught exception) is a `[Error UI]` line. In a test it fails the test; outside
   tests it fails the launch, as a script error does.
@@ -720,7 +717,7 @@ third-party mods' smoke results are in `docs/ENGINE_ISSUES.md`.
   (`src/bin/`), and `sqbb_transcode/`, the engine's `.cnut` transcoder as
   a static lib for `--env code --sq32`.
 - `code/` — codetest, the `code` env's interpreter and stubs (`code/README.md`).
-- `game/` — `--env game`: `runner.nut`, `launch.sh`, `session.sh`.
+- `game/` — `--env game` and `app`: `runner.nut`, `launch.sh`, `session.sh`.
 - `known_errors.txt` — regexes of known boot errors that don't fail a run.
 - `examples/` — `tale_menu_smoke.nut`, `tale_nicknames_campaign.nut`, `tale_battle.nut`. The first two each have one
   deliberately failing test, to show how failures and errors are reported, so `./bbtales.py examples/` exits 1.
