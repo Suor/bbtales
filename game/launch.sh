@@ -1,7 +1,7 @@
 #!/bin/bash
 # One launch of the original game, headless: a KWin of its own on a virtual output (nothing on any screen)
-# runs session.sh. Env as session.sh's. The game's PIDs must stay the host's: Steam tracks them (README).
-# Exits when the game does; killing this kills the whole tree (bwrap --die-with-parent).
+# runs session.sh. Env as session.sh's.
+# Exits when the game does; bwrap --die-with-parent kills only its child, so the runner kills the process group.
 W="$(dirname "$BBGAME_OUT")"
 # Watching a launch (--show): the game in a window on the user's display.
 [ -n "$BBGAME_SHOW" ] && exec "$(dirname "$(readlink -f "$0")")/session.sh"

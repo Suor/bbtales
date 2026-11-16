@@ -73,6 +73,31 @@ def patched(z: Path) -> Path:
 
 CHILDREN = set()  # launches' processes, killed on Ctrl-C
 STOP = threading.Event()
+# Kills the launches' process groups once this process is gone, by any signal: its stdin, our pipe, hits EOF.
+REAPER = """import os, signal, sys
+groups = set()
+for line in sys.stdin:
+    pg = int(line)
+    groups.add(pg) if pg > 0 else groups.discard(-pg)
+for pg in groups:
+    try:
+        os.killpg(pg, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+"""
+REAPER_LOCK = threading.Lock()
+reaper_fd = None
+
+
+def reap(pg):
+    """The reaper kills group pg if we die: pg > 0 adds it, -pg drops it once its leader is reaped."""
+    global reaper_fd
+    with REAPER_LOCK:
+        if reaper_fd is None:
+            r, reaper_fd = os.pipe()
+            subprocess.Popen([sys.executable, "-c", REAPER], stdin=r, start_new_session=True)
+            os.close(r)
+        os.write(reaper_fd, b"%d\n" % pg)
 
 
 class Stopped(Exception):
@@ -83,9 +108,18 @@ def child(cmd, **kw):
     """A launch's process, started unless Ctrl-C was pressed."""
     if STOP.is_set():
         raise Stopped()
-    p = subprocess.Popen([HERE / "intel_gpu.sh", *cmd], **kw)
+    p = subprocess.Popen([HERE / "intel_gpu.sh", *cmd], start_new_session=True, **kw)
     CHILDREN.add(p)
+    reap(p.pid)
     return p
+
+
+def kill(p):
+    """The launch's whole process group: bwrap --die-with-parent reaches only its own child, not KWin under it."""
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
 
 
 def run_child(cmd, timeout, stdout=subprocess.PIPE, **kw):
@@ -94,11 +128,12 @@ def run_child(cmd, timeout, stdout=subprocess.PIPE, **kw):
         try:
             out, err = p.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
-            p.kill()
+            kill(p)
             out, err = p.communicate()
             raise subprocess.TimeoutExpired(cmd, timeout, out, err)
         finally:
             CHILDREN.discard(p)
+            reap(-p.pid)
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
@@ -547,7 +582,7 @@ class Launch:
             if shown and exited:
                 pass  # the window stays until the user closes it
             elif now - t0 > timeout or exited and now - exited > GAME_QUIT_GRACE:
-                p.kill()  # bwrap --die-with-parent takes the rest with it
+                kill(p)
                 p.wait()
                 rc = 0 if exited else 124
                 break
@@ -564,6 +599,7 @@ class Launch:
                 p.wait(0.5)
             except subprocess.TimeoutExpired:
                 pass
+        reap(-p.pid)
         self.rc = rc
         self.wall = time.monotonic() - t0
         if not app:
@@ -1509,7 +1545,7 @@ def main():
             for fut in futs:
                 fut.cancel()
             for p in list(CHILDREN):
-                p.kill()
+                kill(p)
             refresh(stop=True)
             print(color("Interrupted", 31))
     walls = json.loads(walls_file.read_text()) if walls_file.exists() else {}
