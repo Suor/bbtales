@@ -418,6 +418,8 @@ def field(obj, key, facts):
         return facts.tables.get(obj[6:], {}).get(key)
     if obj.startswith(("instance#", "class#")):
         return facts.member(obj.split("#", 1)[1], key)[1]
+    if obj.startswith("native#"):
+        return native_kind(facts.natives.get("props", {}).get(obj[7:], {}).get(key))
     return None
 
 

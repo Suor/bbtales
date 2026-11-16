@@ -6,14 +6,14 @@
   "GameInfo.getRevisionNumber": "string",
   "GameInfo.getVersionName": "string",
   "GameInfo.getVersionNumber": "string",
-  "IO.enumerateFiles": null,
-  "IO.scriptFilenameByHash": null,
-  "IO.scriptHashByFilename": null,
+  "IO.enumerateFiles": "array",
+  "IO.scriptFilenameByHash": "string",
+  "IO.scriptHashByFilename": "integer",
   "Math.abs": "integer",
   "Math.absf": "float",
   "Math.ceil": "float",
   "Math.floor": "float",
-  "Math.getAngleTo": null,
+  "Math.getAngleTo": "float",
   "Math.max": "integer",
   "Math.maxf": "float",
   "Math.min": "integer",
@@ -21,85 +21,84 @@
   "Math.pow": "float",
   "Math.rand": "integer",
   "Math.round": "integer",
-  "Math.seedRandomString": null,
-  "Music.isPlaying": null,
-  "Music.setTrackList": null,
-  "PersistenceManager.createStorage": null,
-  "PersistenceManager.deleteStorage": null,
-  "PersistenceManager.deleteStorages": null,
-  "PersistenceManager.loadStorage": null,
+  "Math.seedRandom": "null",
+  "Math.seedRandomString": "null",
+  "Music.isPlaying": "?",
+  "Music.setTrackList": "null",
+  "PersistenceManager.createStorage": "instance:PersistenceManager.createStorage",
+  "PersistenceManager.deleteStorage": "bool",
+  "PersistenceManager.deleteStorages": "null",
+  "PersistenceManager.loadStorage": "instance:PersistenceManager.createStorage",
   "PersistenceManager.queryStorages": "array",
-  "Root.add": null,
-  "Root.base": null,
-  "Root.finish": null,
-  "Root.finishChildren": null,
-  "Root.get": null,
+  "Root.base": "table:state",
+  "Root.finish": "?",
+  "Root.finishChildren": "?",
+  "Root.get": "table:state",
   "Root.getName": "string",
   "Root.getParent": "null",
   "Root.hasChildren": "bool",
-  "Root.hide": null,
+  "Root.hide": "?",
   "Root.isBackgroundTaskSuspended": "bool",
   "Root.isVisible": "bool",
-  "Root.renderScene": null,
-  "Root.self": null,
-  "Root.sendMessageToSiblings": null,
-  "Root.setBackgroundTaskCallback": null,
-  "Root.show": null,
-  "Root.toBack": null,
-  "Root.toFront": null,
-  "Root.updateScene": null,
-  "RootState.add": null,
-  "RootState.base": null,
-  "RootState.finish": null,
-  "RootState.finishChildren": null,
-  "RootState.get": null,
+  "Root.renderScene": "null",
+  "Root.self": "table:root_state",
+  "Root.sendMessageToSiblings": "null",
+  "Root.setBackgroundTaskCallback": "null",
+  "Root.show": "null",
+  "Root.toBack": "null",
+  "Root.toFront": "null",
+  "Root.updateScene": "null",
+  "RootState.base": "table:state",
+  "RootState.finish": "?",
+  "RootState.finishChildren": "?",
+  "RootState.get": "table:state",
   "RootState.getName": "string",
   "RootState.getParent": "null",
   "RootState.hasChildren": "bool",
-  "RootState.hide": null,
+  "RootState.hide": "?",
   "RootState.isBackgroundTaskSuspended": "bool",
   "RootState.isVisible": "bool",
-  "RootState.renderScene": null,
-  "RootState.self": null,
-  "RootState.sendMessageToSiblings": null,
-  "RootState.setBackgroundTaskCallback": null,
-  "RootState.show": null,
-  "RootState.toBack": null,
-  "RootState.toFront": null,
-  "RootState.updateScene": null,
+  "RootState.renderScene": "null",
+  "RootState.self": "table:root_state",
+  "RootState.sendMessageToSiblings": "null",
+  "RootState.setBackgroundTaskCallback": "null",
+  "RootState.show": "null",
+  "RootState.toBack": "null",
+  "RootState.toFront": "null",
+  "RootState.updateScene": "null",
   "Settings.getControlSettings": "instance:ControlSettings",
   "Settings.getGameplaySettings": "instance:GameplaySettings",
-  "Settings.getSoundVolume": null,
+  "Settings.getSoundVolume": "float",
   "Settings.getTempGameplaySettings": "instance:TempGameplaySettings",
   "Settings.getVideoMode": "instance:VideoMode",
   "Settings.isHardwareSound": "bool",
-  "Settings.load": null,
-  "Settings.queryResolutionByIndex": null,
-  "Settings.queryResolutionIndexByVideoMode": null,
-  "Settings.queryResolutions": null,
-  "Settings.save": null,
-  "Settings.saveWithCustomVideoMode": null,
-  "Settings.setHardwareSound": null,
-  "Settings.setSoundVolume": null,
-  "Settings.setVideoMode": null,
-  "Sound.play": null,
-  "Sound.setAmbience": null,
-  "Sound.setAmbienceVolume": null,
-  "Sound.stopAmbience": null,
-  "Sound.update": null,
+  "Settings.load": "?",
+  "Settings.queryResolutionByIndex": "null",
+  "Settings.queryResolutionIndexByVideoMode": "integer",
+  "Settings.queryResolutions": "array",
+  "Settings.save": "null",
+  "Settings.saveWithCustomVideoMode": "null",
+  "Settings.setHardwareSound": "null",
+  "Settings.setSoundVolume": "null",
+  "Settings.setVideoMode": "null",
+  "Sound.play": "null",
+  "Sound.setAmbience": "null",
+  "Sound.setAmbienceVolume": "null",
+  "Sound.stopAmbience": "null",
+  "Sound.update": "null",
   "String.contains": "bool",
   "String.remove": "string",
   "String.replace": "string",
-  "Tactical.addEntityToMap": null,
-  "Tactical.addResource": null,
-  "Tactical.calculateTacticalValuesForTerrain": null,
-  "Tactical.clearBlockedTileHighlights": null,
-  "Tactical.clearHeat": null,
-  "Tactical.clearScene": null,
-  "Tactical.clearVisibility": null,
-  "Tactical.createBlockedTileHighlights": null,
-  "Tactical.fillHeat": null,
-  "Tactical.fillVisibility": null,
+  "Tactical.addEntityToMap": "null",
+  "Tactical.addResource": "null",
+  "Tactical.calculateTacticalValuesForTerrain": "null",
+  "Tactical.clearBlockedTileHighlights": "null",
+  "Tactical.clearHeat": "null",
+  "Tactical.clearScene": "?",
+  "Tactical.clearVisibility": "null",
+  "Tactical.createBlockedTileHighlights": "null",
+  "Tactical.fillHeat": "null",
+  "Tactical.fillVisibility": "null",
   "Tactical.getCamera": "instance:TacticalCameraBridge",
   "Tactical.getCasualtyRoster": "instance:Roster",
   "Tactical.getEntityByID": "table:entity",
@@ -117,28 +116,29 @@
   "Tactical.isValidTile": "bool",
   "Tactical.isValidTileSquare": "bool",
   "Tactical.isVisible": "bool",
-  "Tactical.loadResources": null,
-  "Tactical.queryActorsInRange": null,
-  "Tactical.queryTilesInRange": null,
-  "Tactical.render": null,
-  "Tactical.resizeScene": null,
-  "Tactical.screenToTile": null,
-  "Tactical.setActive": null,
-  "Tactical.setAmbientColor": null,
-  "Tactical.setBlockedTileHighlightsVisibility": null,
-  "Tactical.setTransitions": null,
-  "Tactical.setVisible": null,
-  "Tactical.spawnAttackEffect": null,
-  "Tactical.spawnEntity": null,
-  "Tactical.spawnHeadEffect": null,
-  "Tactical.spawnIconEffect": null,
-  "Tactical.spawnParticleEffect": null,
-  "Tactical.spawnPoolEffect": null,
-  "Tactical.spawnProjectileEffect": null,
-  "Tactical.spawnSpriteEffect": null,
+  "Tactical.loadResources": "null",
+  "Tactical.queryActorsInRange": "null",
+  "Tactical.queryTilesInRange": "null",
+  "Tactical.render": "null",
+  "Tactical.resizeScene": "?",
+  "Tactical.screenToTile": "instance:vec2i",
+  "Tactical.setActive": "null",
+  "Tactical.setAmbientColor": "null",
+  "Tactical.setBlockedTileHighlightsVisibility": "null",
+  "Tactical.setTransitions": "null",
+  "Tactical.setVisible": "null",
+  "Tactical.spawnAttackEffect": "null",
+  "Tactical.spawnEntity": "table:entity",
+  "Tactical.spawnHeadEffect": "array",
+  "Tactical.spawnIconEffect": "null",
+  "Tactical.spawnParticleEffect": "instance:Tactical.spawnParticleEffect",
+  "Tactical.spawnPoolEffect": "null",
+  "Tactical.spawnProjectileEffect": "integer",
+  "Tactical.spawnSpriteEffect": "instance:Sprite",
   "Tactical.tileToWorld": "instance:vec2f",
-  "Tactical.update": null,
+  "Tactical.update": "null",
   "Tactical.worldToTile": "instance:vec2i",
+  "Time.clearEvents": "null",
   "Time.getDelta": "float",
   "Time.getExactTime": "float",
   "Time.getFPS": "integer",
@@ -147,38 +147,41 @@
   "Time.getRealTimeF": "float",
   "Time.getRound": "integer",
   "Time.getVirtualDelta": "float",
+  "Time.getVirtualSpeed": "float",
   "Time.getVirtualTime": "integer",
   "Time.getVirtualTimeF": "float",
   "Time.hasEventScheduled": "bool",
-  "Time.scheduleEvent": null,
-  "Time.setRound": null,
-  "UI.connect": null,
-  "UI.disconnect": null,
+  "Time.scheduleEvent": "null",
+  "Time.setRound": "null",
+  "Time.setVirtualSpeed": "null",
+  "Time.setVirtualTime": "null",
+  "UI.connect": "instance:UI.connect",
+  "UI.disconnect": "null",
   "UI.getCursorOffsets": "table",
   "UI.getCursorPosition": "table",
   "UI.getCursorSize": "table",
   "UI.isCursorHardware": "bool",
   "UI.isMouseOver": "bool",
-  "UI.setCursor": null,
-  "UI.setCursorHardware": null,
-  "UI.setCursorPosition": null,
-  "World.canLoad": null,
-  "World.clearScene": null,
-  "World.clearTiles": null,
-  "World.createRoster": null,
-  "World.deleteRoster": null,
-  "World.findNextRegion": null,
-  "World.findNextTileOfType": null,
-  "World.getAllEntitiesAndOneLocationAtPos": null,
+  "UI.setCursor": "null",
+  "UI.setCursorHardware": "null",
+  "UI.setCursorPosition": "bool",
+  "World.canLoad": "bool",
+  "World.clearScene": "null",
+  "World.clearTiles": "null",
+  "World.createRoster": "instance:Roster",
+  "World.deleteRoster": "null",
+  "World.findNextRegion": "integer",
+  "World.findNextTileOfType": "bool",
+  "World.getAllEntitiesAndOneLocationAtPos": "array",
   "World.getAllEntitiesAtPos": "array",
   "World.getAllEntitiesVisibleAtPos": "array",
-  "World.getAllFootprintsAtPos": null,
+  "World.getAllFootprintsAtPos": "array",
   "World.getAllRosters": "array",
-  "World.getAllTilesOfRegion": null,
+  "World.getAllTilesOfRegion": "array",
   "World.getCamera": "instance:WorldCameraBridge",
-  "World.getDirection8FromTo": null,
-  "World.getEntityAtPos": null,
-  "World.getEntityAtTile": null,
+  "World.getDirection8FromTo": "integer",
+  "World.getEntityAtPos": "null",
+  "World.getEntityAtTile": "table:world_entity",
   "World.getEntityByID": "table:world_entity",
   "World.getGlobalVisibilityMult": "float",
   "World.getGuestRoster": "instance:Roster",
@@ -190,6 +193,7 @@
   "World.getPlayerRoster": "instance:Roster",
   "World.getPlayerVisionRadius": "float",
   "World.getRoster": "instance:Roster",
+  "World.getSpeedMult": "float",
   "World.getTemporaryRoster": "instance:Roster",
   "World.getTile": "instance:WorldTile",
   "World.getTileSquare": "instance:WorldTile",
@@ -200,75 +204,76 @@
   "World.isValidTile": "bool",
   "World.isValidTileSquare": "bool",
   "World.isVisible": "bool",
-  "World.load": null,
-  "World.move": null,
-  "World.prepareRender": null,
-  "World.presave": null,
-  "World.queryTilesInRange": null,
-  "World.render": null,
-  "World.resizeScene": null,
-  "World.save": null,
-  "World.screenToTile": null,
-  "World.setAmbientColor": null,
-  "World.setFogOfWar": null,
-  "World.setOnBeforeLoadCallback": null,
-  "World.setOnBeforeSaveCallback": null,
-  "World.setOnLoadCallback": null,
-  "World.setOnSaveCallback": null,
-  "World.setPlayerPos": null,
-  "World.setPlayerVisionRadius": null,
-  "World.setVisible": null,
-  "World.spawnEntity": null,
-  "World.spawnFootprint": null,
-  "World.spawnLocation": null,
-  "World.spawnParticleEffect": null,
-  "World.spawnRegionText": null,
-  "World.spawnWaveSprite": null,
+  "World.load": "bool",
+  "World.move": "?",
+  "World.prepareRender": "null",
+  "World.presave": "null",
+  "World.queryTilesInRange": "null",
+  "World.render": "null",
+  "World.resizeScene": "?",
+  "World.save": "bool",
+  "World.screenToTile": "instance:vec2i",
+  "World.setAmbientColor": "null",
+  "World.setFogOfWar": "null",
+  "World.setOnBeforeLoadCallback": "null",
+  "World.setOnBeforeSaveCallback": "null",
+  "World.setOnLoadCallback": "null",
+  "World.setOnSaveCallback": "null",
+  "World.setPlayerPos": "null",
+  "World.setPlayerVisionRadius": "null",
+  "World.setSpeedMult": "null",
+  "World.setVisible": "null",
+  "World.spawnEntity": "table:world_entity",
+  "World.spawnFootprint": "null",
+  "World.spawnLocation": "table:world_entity",
+  "World.spawnParticleEffect": "null",
+  "World.spawnRegionText": "null",
+  "World.spawnWaveSprite": "null",
   "World.tileToWorld": "instance:vec2f",
-  "World.uncoverFogOfWar": null,
-  "World.update": null,
-  "World.updateTilesWithHeat": null,
+  "World.uncoverFogOfWar": "null",
+  "World.update": "null",
+  "World.updateTilesWithHeat": "null",
   "World.worldToTile": "instance:vec2i",
-  "__ping": null,
+  "__ping": "null",
   "abs": "integer",
   "acos": "float",
   "array": "array",
   "asin": "float",
-  "assert": null,
+  "assert": "?",
   "atan": "float",
   "atan2": "float",
-  "buildTextFromTemplate": null,
-  "callee": null,
+  "buildTextFromTemplate": "string",
+  "callee": "function",
   "ceil": "float",
-  "collectgarbage": null,
-  "compilestring": null,
+  "collectgarbage": "integer",
+  "compilestring": "function",
   "cos": "float",
-  "crash": null,
+  "crash": "?",
   "createColor": "instance:color",
   "createColorRGB": "instance:color",
   "createColorWhite": "instance:color",
-  "createTileTransition": null,
+  "createTileTransition": "instance:createTileTransition",
   "createVec": "instance:vec2f",
   "doesBrushExist": "bool",
-  "dummy": null,
-  "enabledebuginfo": null,
-  "error": null,
-  "execute": null,
+  "dummy": "null",
+  "enabledebuginfo": "null",
+  "error": "?",
+  "execute": "null",
   "exp": "float",
   "fabs": "float",
   "floor": "float",
   "format": "string",
-  "getPersistentStat": null,
+  "getPersistentStat": "integer",
   "getVecDir": "instance:vec2f",
   "getVecDistance": "float",
   "getconsttable": "table",
   "getroottable": "table",
   "getstackinfos": "table",
-  "hasAchievement": null,
+  "hasAchievement": "bool",
   "hasDLC": "bool",
-  "hexStringToInt": null,
-  "include": null,
-  "inherit": null,
+  "hexStringToInt": "integer",
+  "include": "null",
+  "inherit": "table",
   "isDevmode": "bool",
   "isFirstCharacter": "bool",
   "isKindOf": "bool",
@@ -279,59 +284,87 @@
   "isSteamBuild": "bool",
   "log": "float",
   "log10": "float",
-  "logBeginGroup": null,
-  "logDebug": null,
-  "logEndGroup": null,
-  "logError": null,
-  "logInfo": null,
-  "logWarning": null,
+  "logBeginGroup": "null",
+  "logDebug": "null",
+  "logEndGroup": "null",
+  "logError": "null",
+  "logInfo": "null",
+  "logWarning": "null",
   "lstrip": "string",
-  "new": null,
-  "newthread": null,
+  "new": "table",
+  "newthread": "thread",
   "pow": "float",
-  "print": null,
-  "printStack": null,
+  "print": "null",
+  "printStack": "null",
   "rand": "integer",
-  "reloadTextures": null,
+  "reloadTextures": "null",
   "removeFromBeginningOfText": "string",
-  "resurrectunreachable": null,
+  "resurrectunreachable": "null",
   "rstrip": "string",
-  "setPersistentStat": null,
-  "setconsttable": null,
-  "setdebughook": null,
-  "seterrorhandler": null,
-  "setroottable": null,
+  "setPersistentStat": "null",
+  "setconsttable": "?",
+  "setdebughook": "?",
+  "seterrorhandler": "?",
+  "setroottable": "?",
   "sin": "float",
   "split": "array",
   "sqrt": "float",
-  "srand": null,
-  "storeStatistics": null,
+  "srand": "null",
+  "storeStatistics": "null",
   "strip": "string",
-  "suspend": null,
+  "suspend": "?",
   "tan": "float",
   "toHash": "integer",
   "type": "string",
-  "updateAchievement": null
+  "updateAchievement": "null"
  },
  "classes": {
   "Brush": {
-   "constructor": null,
-   "weakref": null
+   "constructor": "?",
+   "weakref": "?"
   },
   "ControlSettings": {
-   "constructor": null,
-   "weakref": null
+   "constructor": "?",
+   "weakref": "?"
   },
   "GameplaySettings": {
-   "constructor": null,
-   "weakref": null
+   "constructor": "?",
+   "weakref": "?"
   },
   "Label": {
-   "constructor": null,
-   "weakref": null
+   "constructor": "?",
+   "weakref": "?"
+  },
+  "PersistenceManager.createStorage": {
+   "beginRead": "bool",
+   "beginWrite": "bool",
+   "constructor": "?",
+   "endRead": "bool",
+   "endWrite": "bool",
+   "getFileName": "string",
+   "getMetaData": "instance:PersistenceStorageMetaData",
+   "readBool": "bool",
+   "readF32": "float",
+   "readI16": "integer",
+   "readI32": "integer",
+   "readI8": "integer",
+   "readString": "string",
+   "readU16": "integer",
+   "readU32": "integer",
+   "readU8": "integer",
+   "weakref": "?",
+   "writeBool": "null",
+   "writeF32": "null",
+   "writeI16": "null",
+   "writeI32": "null",
+   "writeI8": "null",
+   "writeString": "null",
+   "writeU16": "null",
+   "writeU32": "null",
+   "writeU8": "null"
   },
   "PersistenceStorageMetaData": {
-   "constructor": null,
+   "constructor": "?",
    "getCreationDate": "string",
    "getFileName": "string",
    "getFloat": "float",
@@ -341,135 +374,140 @@
    "getString": "string",
    "getVersion": "integer",
    "hasData": "bool",
-   "setFloat": null,
-   "setInt": null,
-   "setString": null,
-   "setVersion": null,
-   "weakref": null
+   "setFloat": "null",
+   "setInt": "null",
+   "setString": "null",
+   "setVersion": "null",
+   "weakref": "?"
   },
   "Roster": {
-   "add": null,
-   "clear": null,
-   "constructor": null,
-   "create": null,
+   "add": "null",
+   "clear": "null",
+   "constructor": "?",
+   "create": "table:entity",
    "get": "table:entity",
    "getAll": "array",
    "getSize": "integer",
-   "remove": null,
-   "weakref": null
+   "remove": "null",
+   "weakref": "?"
   },
   "Sprite": {
-   "constructor": null,
-   "fade": null,
-   "fadeIn": null,
-   "fadeOut": null,
-   "fadeOutAndHide": null,
-   "fadeToAlpha": null,
-   "finish": null,
+   "constructor": "?",
+   "fade": "null",
+   "fadeIn": "null",
+   "fadeOut": "null",
+   "fadeOutAndHide": "null",
+   "fadeToAlpha": "null",
+   "finish": "?",
    "getBrush": "instance:Brush",
    "isFlippedHorizontally": "bool",
-   "play": null,
-   "resetBrush": null,
-   "setBrightness": null,
-   "setBrush": null,
-   "setHorizontalFlipping": null,
-   "setOffset": null,
-   "stop": null,
-   "varyBrightness": null,
-   "varyColor": null,
-   "varySaturation": null,
-   "weakref": null
+   "play": "null",
+   "resetBrush": "null",
+   "setBrightness": "null",
+   "setBrush": "null",
+   "setHorizontalFlipping": "null",
+   "setOffset": "null",
+   "stop": "null",
+   "varyBrightness": "null",
+   "varyColor": "null",
+   "varySaturation": "null",
+   "weakref": "?"
+  },
+  "Tactical.spawnParticleEffect": {
+   "constructor": "?",
+   "die": "?",
+   "weakref": "?"
   },
   "TacticalCameraBridge": {
-   "addEntityOverlay": null,
-   "cancelMovement": null,
-   "climbBy": null,
-   "constructor": null,
-   "getBestLevelForTile": null,
+   "addEntityOverlay": "null",
+   "cancelMovement": "null",
+   "climbBy": "null",
+   "constructor": "?",
+   "getBestLevelForTile": "integer",
    "getPos": "instance:vec2f",
-   "isCenteredOn": null,
-   "isCenteredOnPos": null,
-   "isCenteredOnTile": null,
-   "isInsideScreen": null,
+   "isCenteredOn": "bool",
+   "isCenteredOnPos": "bool",
+   "isCenteredOnTile": "bool",
+   "isInsideScreen": "bool",
    "isMoving": "bool",
-   "isMovingToTile": null,
-   "jumpTo": null,
-   "move": null,
-   "moveTo": null,
-   "moveToExactly": null,
-   "moveToPos": null,
-   "moveToTile": null,
-   "moveToTileSlowly": null,
-   "quake": null,
-   "queryEntityOverlays": null,
-   "registerCallbacks": null,
-   "removeEntityOverlay": null,
-   "removeEntityOverlays": null,
-   "render": null,
-   "screenToWorld": null,
-   "setLevelToHighestOnMap": null,
-   "setPos": null,
-   "unregisterCallbacks": null,
-   "update": null,
-   "updateEntityOverlays": null,
-   "weakref": null,
-   "worldToScreen": null,
-   "zoomBy": null,
-   "zoomTo": null
+   "isMovingToTile": "bool",
+   "jumpTo": "null",
+   "move": "null",
+   "moveTo": "null",
+   "moveToExactly": "null",
+   "moveToPos": "null",
+   "moveToTile": "null",
+   "moveToTileSlowly": "null",
+   "quake": "null",
+   "queryEntityOverlays": "array",
+   "registerCallbacks": "null",
+   "removeEntityOverlay": "null",
+   "removeEntityOverlays": "null",
+   "render": "null",
+   "screenToWorld": "instance:vec2f",
+   "setLevelToHighestOnMap": "null",
+   "setPos": "null",
+   "unregisterCallbacks": "null",
+   "update": "null",
+   "updateEntityOverlays": "null",
+   "weakref": "?",
+   "worldToScreen": "instance:vec2i",
+   "zoomBy": "null",
+   "zoomTo": "null"
   },
   "TacticalHighlighter": {
-   "addOverlayIcon": null,
-   "clear": null,
-   "clearHighlights": null,
-   "clearOverlayIcons": null,
-   "constructor": null,
-   "highlightRangeOfSkill": null,
-   "highlightZoneOfControl": null,
-   "weakref": null
+   "addOverlayIcon": "null",
+   "clear": "null",
+   "clearHighlights": "null",
+   "clearOverlayIcons": "null",
+   "constructor": "?",
+   "highlightRangeOfSkill": "null",
+   "highlightZoneOfControl": "null",
+   "weakref": "?"
   },
   "TacticalNavigator": {
-   "buildVisualisation": null,
-   "clearPath": null,
-   "clearVisualisation": null,
-   "clipPathToDistance": null,
-   "constructor": null,
-   "createSettings": null,
-   "findPath": null,
-   "getCostForPath": null,
+   "buildVisualisation": "null",
+   "clearPath": "null",
+   "clearVisualisation": "null",
+   "clipPathToDistance": "null",
+   "constructor": "?",
+   "createSettings": "instance:TacticalNavigator.getLastSettings",
+   "findPath": "bool",
+   "getCostForPath": "table",
    "getLastSettings": "instance:TacticalNavigator.getLastSettings",
-   "getTurnsRequiredForPath": null,
-   "isTravelling": null,
-   "popLastWaypoint": null,
-   "render": null,
-   "switchEntities": null,
-   "teleport": null,
-   "travel": null,
-   "update": null,
-   "weakref": null
+   "getTurnsRequiredForPath": "float",
+   "isTravelling": "bool",
+   "popLastWaypoint": "null",
+   "render": "null",
+   "switchEntities": "bool",
+   "teleport": "bool",
+   "travel": "bool",
+   "update": "null",
+   "weakref": "?"
   },
   "TacticalNavigator.getLastSettings": {
-   "constructor": null,
-   "weakref": null
+   "constructor": "?",
+   "weakref": "?"
   },
   "TacticalShaker": {
-   "cancel": null,
-   "constructor": null,
-   "shake": null,
-   "weakref": null
+   "cancel": "null",
+   "constructor": "?",
+   "shake": "null",
+   "weakref": "?"
   },
   "TacticalTile": {
-   "addVisibilityForCurrentEntity": null,
-   "addVisibilityForFaction": null,
-   "addZoneOfControl": null,
-   "addZoneOfOccupation": null,
-   "clear": null,
-   "constructor": null,
+   "addVisibilityForCurrentEntity": "null",
+   "addVisibilityForFaction": "null",
+   "addZoneOfControl": "null",
+   "addZoneOfOccupation": "null",
+   "clear": "null",
+   "constructor": "?",
    "getDirection8To": "integer",
    "getDirectionTo": "integer",
    "getDistanceTo": "integer",
    "getEntity": "table:entity",
    "getNextTile": "instance:TacticalTile",
-   "getPosBetweenThisAnd": null,
+   "getPosBetweenThisAnd": "instance:vec2f",
    "getTileBetweenThisAnd": "instance:TacticalTile",
    "getZoneOfControlCount": "integer",
    "getZoneOfControlCountOtherThan": "integer",
@@ -480,143 +518,198 @@
    "hasZoneOfControlOtherThan": "bool",
    "hasZoneOfOccupationOtherThan": "bool",
    "isSameTileAs": "bool",
-   "removeObject": null,
-   "removeZoneOfControl": null,
-   "removeZoneOfOccupation": null,
-   "setBrush": null,
-   "setColor": null,
-   "spawnDetail": null,
-   "spawnObject": null,
-   "weakref": null
+   "removeObject": "null",
+   "removeZoneOfControl": "null",
+   "removeZoneOfOccupation": "null",
+   "setBrush": "null",
+   "setColor": "null",
+   "spawnDetail": "instance:Sprite",
+   "spawnObject": "table:entity",
+   "weakref": "?"
   },
   "TacticalWeather": {
-   "buildCloudCover": null,
-   "buildRain": null,
-   "clear": null,
-   "constructor": null,
-   "createCloudSettings": null,
-   "createRainSettings": null,
-   "setAmbientLightingColor": null,
-   "setAmbientLightingPreset": null,
-   "setAmbientLightingSaturation": null,
-   "weakref": null
+   "buildCloudCover": "null",
+   "buildRain": "null",
+   "clear": "null",
+   "constructor": "?",
+   "createCloudSettings": "instance:TacticalWeather.createCloudSettings",
+   "createRainSettings": "instance:TacticalWeather.createRainSettings",
+   "setAmbientLightingColor": "null",
+   "setAmbientLightingPreset": "null",
+   "setAmbientLightingSaturation": "null",
+   "weakref": "?"
+  },
+  "TacticalWeather.createCloudSettings": {
+   "constructor": "?",
+   "weakref": "?"
+  },
+  "TacticalWeather.createRainSettings": {
+   "addDropBrush": "null",
+   "clearDropBrushes": "null",
+   "constructor": "?",
+   "weakref": "?"
   },
   "TempGameplaySettings": {
-   "constructor": null,
-   "weakref": null
+   "constructor": "?",
+   "weakref": "?"
+  },
+  "UI.connect": {
+   "asyncCall": "null",
+   "call": "null",
+   "connectToModule": "?",
+   "constructor": "?",
+   "disconnect": "?",
+   "weakref": "?"
   },
   "VideoMode": {
-   "constructor": null,
-   "weakref": null
+   "constructor": "?",
+   "weakref": "?"
   },
   "World.getTime": {
-   "constructor": null,
-   "weakref": null
+   "constructor": "?",
+   "weakref": "?"
   },
   "WorldCameraBridge": {
-   "addEntityOverlay": null,
-   "cancelMovement": null,
-   "climbBy": null,
-   "constructor": null,
+   "addEntityOverlay": "?",
+   "cancelMovement": "null",
+   "climbBy": "null",
+   "constructor": "?",
    "getPos": "instance:vec2f",
-   "isCenteredOnPos": null,
-   "isInsideScreen": null,
-   "isMovingToTile": null,
-   "jumpTo": null,
-   "move": null,
-   "moveTo": null,
-   "moveToPos": null,
-   "moveToTile": null,
-   "queryEntityOverlays": null,
-   "registerCallbacks": null,
-   "removeEntityOverlay": null,
-   "removeEntityOverlays": null,
-   "render": null,
-   "screenToWorld": null,
-   "setPos": null,
-   "unregisterCallbacks": null,
-   "update": null,
-   "updateEntityOverlays": null,
-   "weakref": null,
-   "worldToScreen": null,
-   "zoomBy": null,
-   "zoomTo": null
+   "isCenteredOnPos": "bool",
+   "isInsideScreen": "bool",
+   "isMovingToTile": "bool",
+   "jumpTo": "null",
+   "move": "null",
+   "moveTo": "null",
+   "moveToPos": "null",
+   "moveToTile": "null",
+   "queryEntityOverlays": "array",
+   "registerCallbacks": "null",
+   "removeEntityOverlay": "null",
+   "removeEntityOverlays": "null",
+   "render": "null",
+   "screenToWorld": "instance:vec2f",
+   "setPos": "null",
+   "unregisterCallbacks": "null",
+   "update": "null",
+   "updateEntityOverlays": "null",
+   "weakref": "?",
+   "worldToScreen": "instance:vec2i",
+   "zoomBy": "null",
+   "zoomTo": "null"
   },
   "WorldNavigationPath": {
-   "constructor": null,
-   "getCurrent": null,
-   "getLast": null,
-   "getNext": null,
-   "getNextNext": null,
-   "getSize": null,
-   "isAtWaypoint": null,
-   "isEmpty": null,
-   "pop": null,
-   "pushBack": null,
-   "pushFront": null,
-   "weakref": null
+   "constructor": "?",
+   "getCurrent": "instance:vec2i",
+   "getLast": "instance:vec2i",
+   "getNext": "instance:vec2i",
+   "getNextNext": "instance:vec2i",
+   "getSize": "integer",
+   "isAtWaypoint": "bool",
+   "isEmpty": "bool",
+   "pop": "null",
+   "pushBack": "null",
+   "pushFront": "null",
+   "weakref": "?"
   },
   "WorldNavigator": {
-   "constructor": null,
-   "createSettings": null,
-   "findPath": null,
+   "constructor": "?",
+   "createSettings": "instance:WorldNavigator.getLastSettings",
+   "findPath": "instance:WorldNavigationPath",
    "getLastSettings": "instance:WorldNavigator.getLastSettings",
-   "render": null,
-   "update": null,
-   "weakref": null
+   "render": "null",
+   "update": "null",
+   "weakref": "?"
   },
   "WorldNavigator.getLastSettings": {
-   "constructor": null,
-   "weakref": null
+   "constructor": "?",
+   "weakref": "?"
   },
   "WorldTile": {
-   "clear": null,
-   "clearAllBut": null,
-   "clearAndFade": null,
-   "constructor": null,
+   "clear": "null",
+   "clearAllBut": "null",
+   "clearAndFade": "null",
+   "constructor": "?",
    "getBrush": "string",
    "getDirection8To": "integer",
    "getDirectionTo": "integer",
    "getDistanceTo": "integer",
    "getNextTile": "instance:WorldTile",
-   "getPosBetweenThisAnd": null,
+   "getPosBetweenThisAnd": "instance:vec2f",
    "getSurroundingTilesNotOfType": "integer",
    "getSurroundingTilesOfType": "integer",
    "getTileBetweenThisAnd": "instance:WorldTile",
-   "hasDetailType": null,
+   "hasDetailType": "?",
    "hasNextTile": "bool",
    "isSameTileAs": "bool",
-   "resetBrush": null,
-   "setBrush": null,
-   "setColor": null,
-   "spawnDetail": null,
-   "weakref": null
+   "resetBrush": "null",
+   "setBrush": "null",
+   "setColor": "null",
+   "spawnDetail": "instance:WorldTile.spawnDetail",
+   "weakref": "?"
+  },
+  "WorldTile.spawnDetail": {
+   "constructor": "?",
+   "fade": "?",
+   "fadeIn": "null",
+   "fadeOut": "null",
+   "fadeOutAndHide": "null",
+   "fadeToAlpha": "null",
+   "finish": "?",
+   "getBrush": "instance:Brush",
+   "isFlippedHorizontally": "bool",
+   "play": "?",
+   "resetBrush": "null",
+   "setBrightness": "null",
+   "setBrush": "null",
+   "setHorizontalFlipping": "null",
+   "setOffset": "null",
+   "stop": "?",
+   "varyBrightness": "null",
+   "varyColor": "null",
+   "varySaturation": "null",
+   "weakref": "?"
   },
   "WorldWeather": {
-   "buildBirds": null,
-   "buildCloudCover": null,
-   "clear": null,
-   "constructor": null,
-   "createBirdSettings": null,
-   "createCloudSettings": null,
-   "weakref": null
+   "buildBirds": "null",
+   "buildCloudCover": "null",
+   "clear": "null",
+   "constructor": "?",
+   "createBirdSettings": "instance:WorldWeather.createBirdSettings",
+   "createCloudSettings": "instance:WorldWeather.createCloudSettings",
+   "weakref": "?"
+  },
+  "WorldWeather.createBirdSettings": {
+   "constructor": "?",
+   "weakref": "?"
+  },
+  "WorldWeather.createCloudSettings": {
+   "constructor": "?",
+   "weakref": "?"
   },
   "color": {
-   "constructor": null,
-   "varyRGB": null,
-   "weakref": null
+   "constructor": "?",
+   "varyRGB": "null",
+   "weakref": "?"
+  },
+  "createTileTransition": {
+   "constructor": "?",
+   "setBlendIntoSockets": "null",
+   "setBrush": "null",
+   "setSocket": "null",
+   "weakref": "?"
   },
   "entity": {
-   "addSprite": null,
-   "base": null,
-   "clearVisibility": null,
-   "copySpritesFrom": null,
-   "createOverlay": null,
-   "die": null,
-   "fadeIn": null,
-   "fadeOut": null,
-   "fadeTo": null,
-   "fadeToStoredColors": null,
+   "addSprite": "instance:Sprite",
+   "base": "table:entity",
+   "clearVisibility": "null",
+   "copySpritesFrom": "null",
+   "createOverlay": "null",
+   "die": "null",
+   "fadeIn": "null",
+   "fadeOut": "null",
+   "fadeTo": "null",
+   "fadeToStoredColors": "null",
    "getFaction": "integer",
    "getID": "integer",
    "getPos": "instance:vec2f",
@@ -625,7 +718,7 @@
    "getSpriteOffset": "instance:vec2f",
    "getTile": "instance:TacticalTile",
    "hasSprite": "bool",
-   "insertSprite": null,
+   "insertSprite": "instance:Sprite",
    "isActor": "bool",
    "isBlockingSight": "bool",
    "isDiscovered": "bool",
@@ -635,61 +728,99 @@
    "isPlacedOnMap": "bool",
    "isStoringColor": "bool",
    "isVisibleToEntity": "bool",
-   "moveSpriteOffset": null,
-   "moveSpriteScale": null,
-   "removeFromMap": null,
-   "removeSprite": null,
-   "restoreSpriteColors": null,
-   "self": null,
-   "setAlpha": null,
-   "setAlwaysApplySpriteOffset": null,
-   "setBlockSight": null,
-   "setDiscovered": null,
-   "setFactionEx": null,
-   "setOverlayIcons": null,
-   "setOverlayValues": null,
-   "setPos": null,
-   "setPreventOcclusion": null,
-   "setRenderCallbackEnabled": null,
-   "setSpriteColorization": null,
-   "setSpriteOcclusion": null,
-   "setSpriteOffset": null,
-   "setSpriteRenderToTexture": null,
-   "setSpriteScaling": null,
-   "setTile": null,
-   "setVisibleInFogOfWar": null,
-   "setZ": null,
-   "storeSpriteColors": null,
-   "updateVisibility": null
+   "moveSpriteOffset": "bool",
+   "moveSpriteScale": "bool",
+   "removeFromMap": "null",
+   "removeSprite": "null",
+   "restoreSpriteColors": "null",
+   "self": "table:entity",
+   "setAlpha": "null",
+   "setAlwaysApplySpriteOffset": "null",
+   "setBlockSight": "null",
+   "setDiscovered": "null",
+   "setFactionEx": "null",
+   "setOverlayIcons": "null",
+   "setOverlayValues": "null",
+   "setPos": "null",
+   "setPreventOcclusion": "null",
+   "setRenderCallbackEnabled": "null",
+   "setSpriteColorization": "null",
+   "setSpriteOcclusion": "null",
+   "setSpriteOffset": "null",
+   "setSpriteRenderToTexture": "null",
+   "setSpriteScaling": "null",
+   "setTile": "null",
+   "setVisibleInFogOfWar": "null",
+   "setZ": "null",
+   "storeSpriteColors": "null",
+   "updateVisibility": "null"
   },
   "regexp": {
    "capture": "array",
-   "constructor": null,
+   "constructor": "?",
    "match": "bool",
    "search": "table",
    "subexpcount": "integer"
   },
+  "root_state": {
+   "base": "table:state",
+   "finish": "?",
+   "finishChildren": "?",
+   "get": "?",
+   "getName": "string",
+   "getParent": "null",
+   "hasChildren": "bool",
+   "hide": "?",
+   "isBackgroundTaskSuspended": "bool",
+   "isVisible": "bool",
+   "renderScene": "?",
+   "self": "table:root_state",
+   "sendMessageToSiblings": "?",
+   "setBackgroundTaskCallback": "?",
+   "show": "?",
+   "toBack": "?",
+   "toFront": "?",
+   "updateScene": "?"
+  },
+  "state": {
+   "base": "table:state",
+   "finish": "?",
+   "finishChildren": "?",
+   "get": "?",
+   "getName": "string",
+   "getParent": "table:root_state",
+   "hasChildren": "bool",
+   "hide": "?",
+   "isVisible": "bool",
+   "renderScene": "?",
+   "self": "table:root_state|table:state",
+   "sendMessageToSiblings": "?",
+   "show": "?",
+   "toBack": "?",
+   "toFront": "?",
+   "updateScene": "?"
+  },
   "vec2f": {
-   "constructor": null,
-   "weakref": null
+   "constructor": "?",
+   "weakref": "?"
   },
   "vec2i": {
-   "constructor": null,
-   "weakref": null
+   "constructor": "?",
+   "weakref": "?"
   },
   "world_entity": {
-   "addLabel": null,
-   "addSprite": null,
-   "base": null,
-   "die": null,
-   "fadeAndDie": null,
-   "fadeIn": null,
-   "fadeOut": null,
-   "fadeTo": null,
-   "fadeToStoredColors": null,
-   "getDirection8To": null,
+   "addLabel": "instance:Label",
+   "addSprite": "instance:WorldTile.spawnDetail",
+   "base": "table:world_entity",
+   "die": "null",
+   "fadeAndDie": "null",
+   "fadeIn": "null",
+   "fadeOut": "null",
+   "fadeTo": "null",
+   "fadeToStoredColors": "null",
+   "getDirection8To": "integer",
    "getDirectionTo": "integer",
-   "getDirectionToPos": null,
+   "getDirectionToPos": "integer",
    "getDistanceTo": "float",
    "getFaction": "integer",
    "getID": "integer",
@@ -703,7 +834,7 @@
    "getZOffset": "integer",
    "hasLabel": "bool",
    "hasSprite": "bool",
-   "insertSprite": null,
+   "insertSprite": "instance:WorldTile.spawnDetail",
    "isDiscovered": "bool",
    "isHiddenToPlayer": "bool",
    "isIgnoringCollision": "bool",
@@ -714,48 +845,538 @@
    "isStoringColor": "bool",
    "isVisible": "bool",
    "isVisibleInFogOfWar": "bool",
-   "isVisibleToEntity": null,
-   "move": null,
-   "moveSpriteOffset": null,
-   "moveSpriteScale": null,
-   "registerThinker": null,
-   "removeAllLabels": null,
-   "removeLabel": null,
-   "removeSprite": null,
-   "restoreSpriteColors": null,
-   "self": null,
-   "setAlpha": null,
-   "setAlwaysApplySpriteOffset": null,
-   "setDiscovered": null,
-   "setFactionEx": null,
-   "setIgnoreCollision": null,
-   "setImportant": null,
-   "setPos": null,
-   "setRenderCallbackEnabled": null,
-   "setRenderedTop": null,
-   "setSpriteColorization": null,
-   "setSpriteOcclusion": null,
-   "setSpriteOffset": null,
-   "setSpriteRenderToTexture": null,
-   "setSpriteScaling": null,
-   "setVisibility": null,
-   "setVisible": null,
-   "setVisibleInFogOfWar": null,
-   "setZ": null,
-   "setZOffset": null,
-   "storeSpriteColors": null,
-   "unregisterThinker": null
+   "isVisibleToEntity": "bool",
+   "move": "bool",
+   "moveSpriteOffset": "bool",
+   "moveSpriteScale": "bool",
+   "registerThinker": "null",
+   "removeAllLabels": "null",
+   "removeLabel": "null",
+   "removeSprite": "null",
+   "restoreSpriteColors": "null",
+   "self": "table:world_entity",
+   "setAlpha": "null",
+   "setAlwaysApplySpriteOffset": "null",
+   "setDiscovered": "null",
+   "setFactionEx": "null",
+   "setIgnoreCollision": "null",
+   "setImportant": "null",
+   "setPos": "null",
+   "setRenderCallbackEnabled": "null",
+   "setRenderedTop": "null",
+   "setSpriteColorization": "null",
+   "setSpriteOcclusion": "null",
+   "setSpriteOffset": "null",
+   "setSpriteRenderToTexture": "null",
+   "setSpriteScaling": "null",
+   "setVisibility": "null",
+   "setVisible": "null",
+   "setVisibleInFogOfWar": "null",
+   "setZ": "null",
+   "setZOffset": "null",
+   "storeSpriteColors": "null",
+   "unregisterThinker": "null"
   }
  },
  "arrays": {
+  "IO.enumerateFiles": "string",
   "PersistenceManager.queryStorages": "instance:PersistenceStorageMetaData",
   "Roster.getAll": "table:entity",
+  "Tactical.spawnHeadEffect": "instance:Sprite",
+  "TacticalCameraBridge.queryEntityOverlays": "table",
+  "World.getAllEntitiesAndOneLocationAtPos": "table:world_entity",
   "World.getAllEntitiesAtPos": "table:world_entity",
   "World.getAllEntitiesVisibleAtPos": "table:world_entity",
+  "World.getAllFootprintsAtPos": "bool",
   "World.getAllRosters": "instance:Roster",
+  "World.getAllTilesOfRegion": "instance:WorldTile",
   "array": "null",
   "regexp.capture": "table",
   "split": "string"
+ },
+ "props": {
+  "Brush": {
+   "ID": "?",
+   "Name": "string",
+   "TextureName": "string"
+  },
+  "ControlSettings": {
+   "UseDragStyleScrolling": "bool",
+   "UseHardwareCursor": "bool"
+  },
+  "GameplaySettings": {
+   "AdjustCameraLevel": "bool",
+   "AlwaysFocusCamera": "bool",
+   "AlwaysHideTrees": "bool",
+   "AutoLoot": "bool",
+   "AutoPauseAfterCity": "bool",
+   "DontAutoEndTurns": "bool",
+   "FasterAIMovement": "bool",
+   "FasterPlayerMovement": "bool",
+   "RestoreEquipment": "bool",
+   "ShowOrientationOverlays": "bool",
+   "ShowOverlayStats": "bool"
+  },
+  "Label": {
+   "BackgroundColor": "?",
+   "BackgroundVisible": "?",
+   "Color": "instance:color",
+   "HAlign": "?",
+   "Offset": "?",
+   "Size": "?",
+   "Text": "string",
+   "VAlign": "?",
+   "Visible": "bool",
+   "Z": "?"
+  },
+  "Sprite": {
+   "Alpha": "integer",
+   "Color": "instance:color",
+   "Fading": "bool",
+   "Finished": "bool",
+   "HasBrush": "bool",
+   "Highlight": "instance:color",
+   "HighlightFactor": "float",
+   "IgnoreAmbientColor": "bool",
+   "IgnoreCameraFlip": "bool",
+   "IsFadingDone": "bool",
+   "Rotation": "float",
+   "Saturation": "float",
+   "Scale": "float",
+   "Torque": "float",
+   "Visible": "bool"
+  },
+  "TacticalCameraBridge": {
+   "IsFlipped": "bool",
+   "Level": "integer",
+   "Zoom": "float"
+  },
+  "TacticalNavigator": {
+   "HasValidPath": "bool",
+   "IsTravelling": "bool",
+   "NumPathWaypoints": "integer"
+  },
+  "TacticalNavigator.getLastSettings": {
+   "ActionPointCostPerLevel": "integer",
+   "ActionPointCosts": "null",
+   "AlliedFactions": "null",
+   "AllowZoneOfControlPassing": "bool",
+   "AvoidCost": "integer",
+   "AvoidMaxDistance": "integer",
+   "AvoidTile": "instance:TacticalTile",
+   "Faction": "integer",
+   "FatigueCostFactor": "float",
+   "FatigueCostPerLevel": "integer",
+   "FatigueCosts": "null",
+   "HeatCost": "integer",
+   "HeightLevelCost": "integer",
+   "HiddenCost": "integer",
+   "IgnoreEntitiesOfFaction": "integer",
+   "IsPlayer": "bool",
+   "MaxLevelDifference": "integer",
+   "TileToConsiderEmpty": "instance:TacticalTile",
+   "ZoneOfControlCost": "integer"
+  },
+  "TacticalTile": {
+   "BlendPriority": "integer",
+   "Coords": "instance:vec2i",
+   "ID": "integer",
+   "IsBadTerrain": "bool",
+   "IsContainingItems": "bool",
+   "IsContainingItemsFlipped": "bool",
+   "IsCorpseSpawned": "bool",
+   "IsDefensibleTerrain": "bool",
+   "IsDiscovered": "bool",
+   "IsEmpty": "bool",
+   "IsHidingEntity": "bool",
+   "IsOccupiedByActor": "bool",
+   "IsSpecialTerrain": "bool",
+   "IsVisibleForEntity": "bool",
+   "IsVisibleForPlayer": "bool",
+   "Items": "array",
+   "Level": "integer",
+   "Pos": "instance:vec2f",
+   "Properties": "table",
+   "SquareCoords": "instance:vec2i",
+   "Subtype": "integer",
+   "TVHeight": "integer",
+   "TVLevelDisadvantage": "integer",
+   "TVTerrain": "integer",
+   "TVTotal": "integer",
+   "Type": "integer",
+   "X": "integer",
+   "Y": "integer"
+  },
+  "TacticalWeather": {
+   "IsRaining": "bool"
+  },
+  "TacticalWeather.createCloudSettings": {
+   "Color": "instance:color",
+   "Direction": "instance:vec2f",
+   "MaxAlpha": "float",
+   "MaxClouds": "integer",
+   "MaxScale": "float",
+   "MaxVelocity": "float",
+   "MinAlpha": "float",
+   "MinClouds": "integer",
+   "MinScale": "float",
+   "MinVelocity": "float",
+   "RandomizeDirection": "bool",
+   "RandomizeRotation": "bool",
+   "Sprite": "string",
+   "Type": "integer"
+  },
+  "TacticalWeather.createRainSettings": {
+   "Direction": "instance:vec2f",
+   "DropLifetime": "integer",
+   "MaxAlpha": "float",
+   "MaxDrops": "integer",
+   "MaxScale": "float",
+   "MaxVelocity": "float",
+   "MinAlpha": "float",
+   "MinDrops": "integer",
+   "MinScale": "float",
+   "MinVelocity": "float",
+   "NumSplats": "integer",
+   "ScaleDropsWithTime": "bool",
+   "SplatAlpha": "float",
+   "SplatBrush": "string"
+  },
+  "TempGameplaySettings": {
+   "CameraLocked": "bool",
+   "FasterAIMovement": "bool",
+   "FasterPlayerMovement": "bool",
+   "HideTrees": "bool",
+   "HighlightBlockedTiles": "bool",
+   "ShowOverlayStats": "bool",
+   "ShowTracking": "bool"
+  },
+  "VideoMode": {
+   "Borderless": "bool",
+   "Brightness": "float",
+   "ColorBits": "integer",
+   "DepthOfField": "bool",
+   "Fullscreen": "bool",
+   "Gamma": "float",
+   "Height": "integer",
+   "LimitFrameRate": "bool",
+   "RefreshRate": "integer",
+   "SceneScale": "float",
+   "UIScale": "float",
+   "VSync": "bool",
+   "Width": "integer"
+  },
+  "World.getTime": {
+   "Days": "integer",
+   "Hours": "integer",
+   "IsDaytime": "bool",
+   "IsPaused": "bool",
+   "Minutes": "integer",
+   "SecondsOfDay": "float",
+   "SecondsPerDay": "float",
+   "SecondsPerHour": "float",
+   "SecondsPerMinute": "float",
+   "Time": "float",
+   "TimeOfDay": "integer"
+  },
+  "WorldCameraBridge": {
+   "IsFlipped": "bool",
+   "Level": "integer",
+   "Zoom": "float"
+  },
+  "WorldNavigator.getLastSettings": {
+   "ActionPointCosts": "null",
+   "HeatCost": "integer",
+   "RoadMult": "float",
+   "RoadOnly": "bool",
+   "StopAtRoad": "bool"
+  },
+  "WorldTile": {
+   "Coords": "instance:vec2i",
+   "HasRiver": "bool",
+   "HasRoad": "bool",
+   "HeatFromSettlements": "integer",
+   "ID": "integer",
+   "IsDiscovered": "bool",
+   "IsFlipped": "bool",
+   "IsOccupied": "bool",
+   "Pos": "instance:vec2f",
+   "Properties": "?",
+   "Region": "integer",
+   "RiverDirections": "integer",
+   "RoadDirections": "integer",
+   "SquareCoords": "instance:vec2i",
+   "Subregion": "integer",
+   "Subtype": "integer",
+   "TacticalType": "integer",
+   "Type": "integer",
+   "X": "integer",
+   "Y": "integer",
+   "ZOffset": "integer"
+  },
+  "WorldTile.spawnDetail": {
+   "Alpha": "integer",
+   "Color": "instance:color",
+   "Fading": "bool",
+   "Finished": "bool",
+   "HasBrush": "bool",
+   "Highlight": "instance:color",
+   "HighlightFactor": "float",
+   "IgnoreAmbientColor": "bool",
+   "IgnoreCameraFlip": "bool",
+   "IsFadingDone": "bool",
+   "Rotation": "float",
+   "Saturation": "float",
+   "Scale": "float",
+   "Torque": "float",
+   "Visible": "bool"
+  },
+  "WorldWeather.createBirdSettings": {
+   "MaxBirds": "integer",
+   "MaxVelocity": "float",
+   "MinBirds": "integer",
+   "MinVelocity": "float"
+  },
+  "WorldWeather.createCloudSettings": {
+   "Color": "instance:color",
+   "MaxAlpha": "float",
+   "MaxClouds": "integer",
+   "MaxScale": "float",
+   "MaxVelocity": "float",
+   "MinAlpha": "float",
+   "MinClouds": "integer",
+   "MinScale": "float",
+   "MinVelocity": "float",
+   "Type": "integer"
+  },
+  "color": {
+   "A": "integer",
+   "B": "integer",
+   "G": "integer",
+   "R": "integer",
+   "RGBA": "integer"
+  },
+  "vec2f": {
+   "X": "float",
+   "Y": "float"
+  },
+  "vec2i": {
+   "X": "integer",
+   "Y": "integer"
+  }
+ },
+ "writable": {
+  "ControlSettings": [
+   "UseDragStyleScrolling",
+   "UseHardwareCursor"
+  ],
+  "GameplaySettings": [
+   "AdjustCameraLevel",
+   "AlwaysFocusCamera",
+   "AlwaysHideTrees",
+   "AutoLoot",
+   "AutoPauseAfterCity",
+   "DontAutoEndTurns",
+   "FasterAIMovement",
+   "FasterPlayerMovement",
+   "RestoreEquipment",
+   "ShowOrientationOverlays",
+   "ShowOverlayStats"
+  ],
+  "Label": [
+   "BackgroundColor",
+   "BackgroundVisible",
+   "Color",
+   "HAlign",
+   "Offset",
+   "Size",
+   "Text",
+   "VAlign",
+   "Visible",
+   "Z"
+  ],
+  "Sprite": [
+   "Alpha",
+   "Color",
+   "Highlight",
+   "HighlightFactor",
+   "IgnoreAmbientColor",
+   "IgnoreCameraFlip",
+   "Rotation",
+   "Saturation",
+   "Scale",
+   "Torque",
+   "Visible"
+  ],
+  "TacticalCameraBridge": [
+   "Level",
+   "Zoom"
+  ],
+  "TacticalNavigator.getLastSettings": [
+   "ActionPointCostPerLevel",
+   "ActionPointCosts",
+   "AlliedFactions",
+   "AllowZoneOfControlPassing",
+   "AvoidCost",
+   "AvoidMaxDistance",
+   "AvoidTile",
+   "Faction",
+   "FatigueCostFactor",
+   "FatigueCostPerLevel",
+   "FatigueCosts",
+   "HeatCost",
+   "HeightLevelCost",
+   "HiddenCost",
+   "IgnoreEntitiesOfFaction",
+   "IsPlayer",
+   "MaxLevelDifference",
+   "TileToConsiderEmpty",
+   "ZoneOfControlCost"
+  ],
+  "TacticalTile": [
+   "BlendPriority",
+   "IsBadTerrain",
+   "IsContainingItems",
+   "IsContainingItemsFlipped",
+   "IsDefensibleTerrain",
+   "IsHidingEntity",
+   "IsSpecialTerrain",
+   "Level",
+   "Subtype",
+   "Type"
+  ],
+  "TacticalWeather.createCloudSettings": [
+   "Color",
+   "Direction",
+   "MaxAlpha",
+   "MaxClouds",
+   "MaxScale",
+   "MaxVelocity",
+   "MinAlpha",
+   "MinClouds",
+   "MinScale",
+   "MinVelocity",
+   "RandomizeDirection",
+   "RandomizeRotation",
+   "Sprite",
+   "Type"
+  ],
+  "TacticalWeather.createRainSettings": [
+   "Direction",
+   "DropLifetime",
+   "MaxAlpha",
+   "MaxDrops",
+   "MaxScale",
+   "MaxVelocity",
+   "MinAlpha",
+   "MinDrops",
+   "MinScale",
+   "MinVelocity",
+   "NumSplats",
+   "ScaleDropsWithTime",
+   "SplatAlpha",
+   "SplatBrush"
+  ],
+  "TempGameplaySettings": [
+   "CameraLocked",
+   "FasterAIMovement",
+   "FasterPlayerMovement",
+   "HideTrees",
+   "HighlightBlockedTiles",
+   "ShowOverlayStats",
+   "ShowTracking"
+  ],
+  "VideoMode": [
+   "Borderless",
+   "Brightness",
+   "ColorBits",
+   "DepthOfField",
+   "Fullscreen",
+   "Gamma",
+   "Height",
+   "LimitFrameRate",
+   "RefreshRate",
+   "SceneScale",
+   "UIScale",
+   "VSync",
+   "Width"
+  ],
+  "World.getTime": [
+   "IsPaused"
+  ],
+  "WorldCameraBridge": [
+   "Level",
+   "Zoom"
+  ],
+  "WorldNavigator.getLastSettings": [
+   "ActionPointCosts",
+   "HeatCost",
+   "RoadMult",
+   "RoadOnly",
+   "StopAtRoad"
+  ],
+  "WorldTile": [
+   "HasRiver",
+   "HasRoad",
+   "HeatFromSettlements",
+   "IsDiscovered",
+   "IsFlipped",
+   "IsOccupied",
+   "Region",
+   "RiverDirections",
+   "RoadDirections",
+   "Subregion",
+   "Subtype",
+   "TacticalType",
+   "Type",
+   "ZOffset"
+  ],
+  "WorldTile.spawnDetail": [
+   "Alpha",
+   "Color",
+   "Highlight",
+   "HighlightFactor",
+   "IgnoreAmbientColor",
+   "IgnoreCameraFlip",
+   "Rotation",
+   "Saturation",
+   "Scale",
+   "Torque",
+   "Visible"
+  ],
+  "WorldWeather.createBirdSettings": [
+   "MaxBirds",
+   "MaxVelocity",
+   "MinBirds",
+   "MinVelocity"
+  ],
+  "WorldWeather.createCloudSettings": [
+   "Color",
+   "MaxAlpha",
+   "MaxClouds",
+   "MaxScale",
+   "MaxVelocity",
+   "MinAlpha",
+   "MinClouds",
+   "MinScale",
+   "MinVelocity",
+   "Type"
+  ],
+  "color": [
+   "A",
+   "B",
+   "G",
+   "R",
+   "RGBA"
+  ],
+  "vec2f": [
+   "X",
+   "Y"
+  ],
+  "vec2i": [
+   "X",
+   "Y"
+  ]
  },
  "arity": {
   "Brush.constructor": [
@@ -866,7 +1487,15 @@
    3,
    null
   ],
+  "Math.rand": [
+   0,
+   null
+  ],
   "Math.round": [
+   2,
+   null
+  ],
+  "Math.seedRandom": [
    2,
    null
   ],
@@ -883,6 +1512,110 @@
    null
   ],
   "PersistenceManager.createStorage": [
+   2,
+   null
+  ],
+  "PersistenceManager.createStorage.beginRead": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.beginWrite": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.constructor": [
+   0,
+   null
+  ],
+  "PersistenceManager.createStorage.endRead": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.endWrite": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.getFileName": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.getMetaData": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.readBool": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.readF32": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.readI16": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.readI32": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.readI8": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.readString": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.readU16": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.readU32": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.readU8": [
+   1,
+   null
+  ],
+  "PersistenceManager.createStorage.weakref": [
+   0,
+   null
+  ],
+  "PersistenceManager.createStorage.writeBool": [
+   2,
+   null
+  ],
+  "PersistenceManager.createStorage.writeF32": [
+   2,
+   null
+  ],
+  "PersistenceManager.createStorage.writeI16": [
+   2,
+   null
+  ],
+  "PersistenceManager.createStorage.writeI32": [
+   2,
+   null
+  ],
+  "PersistenceManager.createStorage.writeI8": [
+   2,
+   null
+  ],
+  "PersistenceManager.createStorage.writeString": [
+   2,
+   null
+  ],
+  "PersistenceManager.createStorage.writeU16": [
+   2,
+   null
+  ],
+  "PersistenceManager.createStorage.writeU32": [
+   2,
+   null
+  ],
+  "PersistenceManager.createStorage.writeU8": [
    2,
    null
   ],
@@ -962,10 +1695,6 @@
    0,
    null
   ],
-  "Root.add": [
-   3,
-   null
-  ],
   "Root.base": [
    1,
    null
@@ -1036,10 +1765,6 @@
   ],
   "Root.updateScene": [
    1,
-   null
-  ],
-  "RootState.add": [
-   3,
    null
   ],
   "RootState.base": [
@@ -1494,6 +2219,18 @@
    0,
    null
   ],
+  "Tactical.spawnParticleEffect.constructor": [
+   0,
+   null
+  ],
+  "Tactical.spawnParticleEffect.die": [
+   1,
+   null
+  ],
+  "Tactical.spawnParticleEffect.weakref": [
+   0,
+   null
+  ],
   "Tactical.spawnPoolEffect": [
    6,
    null
@@ -1926,8 +2663,32 @@
    1,
    null
   ],
+  "TacticalWeather.createCloudSettings.constructor": [
+   0,
+   null
+  ],
+  "TacticalWeather.createCloudSettings.weakref": [
+   0,
+   null
+  ],
   "TacticalWeather.createRainSettings": [
    1,
+   null
+  ],
+  "TacticalWeather.createRainSettings.addDropBrush": [
+   2,
+   null
+  ],
+  "TacticalWeather.createRainSettings.clearDropBrushes": [
+   1,
+   null
+  ],
+  "TacticalWeather.createRainSettings.constructor": [
+   0,
+   null
+  ],
+  "TacticalWeather.createRainSettings.weakref": [
+   0,
    null
   ],
   "TacticalWeather.setAmbientLightingColor": [
@@ -1952,6 +2713,10 @@
   ],
   "TempGameplaySettings.weakref": [
    0,
+   null
+  ],
+  "Time.clearEvents": [
+   1,
    null
   ],
   "Time.getDelta": [
@@ -1986,6 +2751,10 @@
    1,
    null
   ],
+  "Time.getVirtualSpeed": [
+   1,
+   null
+  ],
   "Time.getVirtualTime": [
    1,
    null
@@ -2006,8 +2775,40 @@
    2,
    null
   ],
+  "Time.setVirtualSpeed": [
+   2,
+   null
+  ],
+  "Time.setVirtualTime": [
+   2,
+   null
+  ],
   "UI.connect": [
    3,
+   null
+  ],
+  "UI.connect.asyncCall": [
+   3,
+   null
+  ],
+  "UI.connect.call": [
+   3,
+   null
+  ],
+  "UI.connect.connectToModule": [
+   3,
+   null
+  ],
+  "UI.connect.constructor": [
+   0,
+   null
+  ],
+  "UI.connect.disconnect": [
+   1,
+   null
+  ],
+  "UI.connect.weakref": [
+   0,
    null
   ],
   "UI.disconnect": [
@@ -2166,6 +2967,10 @@
    2,
    null
   ],
+  "World.getSpeedMult": [
+   1,
+   null
+  ],
   "World.getTemporaryRoster": [
    1,
    null
@@ -2279,6 +3084,10 @@
    null
   ],
   "World.setPlayerVisionRadius": [
+   2,
+   null
+  ],
+  "World.setSpeedMult": [
    2,
    null
   ],
@@ -2602,6 +3411,86 @@
    0,
    null
   ],
+  "WorldTile.spawnDetail.constructor": [
+   0,
+   null
+  ],
+  "WorldTile.spawnDetail.fade": [
+   3,
+   null
+  ],
+  "WorldTile.spawnDetail.fadeIn": [
+   2,
+   null
+  ],
+  "WorldTile.spawnDetail.fadeOut": [
+   2,
+   null
+  ],
+  "WorldTile.spawnDetail.fadeOutAndHide": [
+   2,
+   null
+  ],
+  "WorldTile.spawnDetail.fadeToAlpha": [
+   3,
+   null
+  ],
+  "WorldTile.spawnDetail.finish": [
+   1,
+   null
+  ],
+  "WorldTile.spawnDetail.getBrush": [
+   1,
+   null
+  ],
+  "WorldTile.spawnDetail.isFlippedHorizontally": [
+   1,
+   null
+  ],
+  "WorldTile.spawnDetail.play": [
+   1,
+   null
+  ],
+  "WorldTile.spawnDetail.resetBrush": [
+   1,
+   null
+  ],
+  "WorldTile.spawnDetail.setBrightness": [
+   2,
+   null
+  ],
+  "WorldTile.spawnDetail.setBrush": [
+   2,
+   null
+  ],
+  "WorldTile.spawnDetail.setHorizontalFlipping": [
+   2,
+   null
+  ],
+  "WorldTile.spawnDetail.setOffset": [
+   2,
+   null
+  ],
+  "WorldTile.spawnDetail.stop": [
+   1,
+   null
+  ],
+  "WorldTile.spawnDetail.varyBrightness": [
+   2,
+   null
+  ],
+  "WorldTile.spawnDetail.varyColor": [
+   4,
+   null
+  ],
+  "WorldTile.spawnDetail.varySaturation": [
+   2,
+   null
+  ],
+  "WorldTile.spawnDetail.weakref": [
+   0,
+   null
+  ],
   "WorldTile.weakref": [
    0,
    null
@@ -2626,8 +3515,24 @@
    1,
    null
   ],
+  "WorldWeather.createBirdSettings.constructor": [
+   0,
+   null
+  ],
+  "WorldWeather.createBirdSettings.weakref": [
+   0,
+   null
+  ],
   "WorldWeather.createCloudSettings": [
    1,
+   null
+  ],
+  "WorldWeather.createCloudSettings.constructor": [
+   0,
+   null
+  ],
+  "WorldWeather.createCloudSettings.weakref": [
+   0,
    null
   ],
   "WorldWeather.weakref": [
@@ -2749,6 +3654,26 @@
   ],
   "createTileTransition": [
    1,
+   null
+  ],
+  "createTileTransition.constructor": [
+   0,
+   null
+  ],
+  "createTileTransition.setBlendIntoSockets": [
+   2,
+   null
+  ],
+  "createTileTransition.setBrush": [
+   3,
+   null
+  ],
+  "createTileTransition.setSocket": [
+   2,
+   null
+  ],
+  "createTileTransition.weakref": [
+   0,
    null
   ],
   "createVec": [
@@ -3222,6 +4147,78 @@
    0,
    null
   ],
+  "root_state.base": [
+   1,
+   null
+  ],
+  "root_state.finish": [
+   1,
+   null
+  ],
+  "root_state.finishChildren": [
+   1,
+   null
+  ],
+  "root_state.get": [
+   2,
+   null
+  ],
+  "root_state.getName": [
+   1,
+   null
+  ],
+  "root_state.getParent": [
+   1,
+   null
+  ],
+  "root_state.hasChildren": [
+   1,
+   null
+  ],
+  "root_state.hide": [
+   1,
+   null
+  ],
+  "root_state.isBackgroundTaskSuspended": [
+   1,
+   null
+  ],
+  "root_state.isVisible": [
+   1,
+   null
+  ],
+  "root_state.renderScene": [
+   1,
+   null
+  ],
+  "root_state.self": [
+   1,
+   null
+  ],
+  "root_state.sendMessageToSiblings": [
+   2,
+   null
+  ],
+  "root_state.setBackgroundTaskCallback": [
+   2,
+   null
+  ],
+  "root_state.show": [
+   1,
+   null
+  ],
+  "root_state.toBack": [
+   1,
+   null
+  ],
+  "root_state.toFront": [
+   1,
+   null
+  ],
+  "root_state.updateScene": [
+   1,
+   null
+  ],
   "rstrip": [
    2,
    [
@@ -3277,6 +4274,70 @@
     "any",
     "integer|float"
    ]
+  ],
+  "state.base": [
+   1,
+   null
+  ],
+  "state.finish": [
+   1,
+   null
+  ],
+  "state.finishChildren": [
+   1,
+   null
+  ],
+  "state.get": [
+   2,
+   null
+  ],
+  "state.getName": [
+   1,
+   null
+  ],
+  "state.getParent": [
+   1,
+   null
+  ],
+  "state.hasChildren": [
+   1,
+   null
+  ],
+  "state.hide": [
+   1,
+   null
+  ],
+  "state.isVisible": [
+   1,
+   null
+  ],
+  "state.renderScene": [
+   1,
+   null
+  ],
+  "state.self": [
+   1,
+   null
+  ],
+  "state.sendMessageToSiblings": [
+   2,
+   null
+  ],
+  "state.show": [
+   1,
+   null
+  ],
+  "state.toBack": [
+   1,
+   null
+  ],
+  "state.toFront": [
+   1,
+   null
+  ],
+  "state.updateScene": [
+   1,
+   null
   ],
   "storeStatistics": [
    1,
@@ -3598,7 +4659,178 @@
   ]
  },
  "natives_engine_diff": {
+  "harness_wrapped": {
+   "game": {
+    "Math.__sqrat_ol_ rand_0": true,
+    "Math.rand": true,
+    "Math.seedRandom": true,
+    "Time.clearEvents": true,
+    "Time.getVirtualSpeed": true,
+    "Time.setVirtualSpeed": true,
+    "Time.setVirtualTime": true,
+    "World.getSpeedMult": true,
+    "World.setSpeedMult": true
+   },
+   "engine": {
+    "Math.__sqrat_ol_ rand_0": false,
+    "Math.rand": false,
+    "Math.seedRandom": false
+   }
+  },
   "only_game": [
+   "Arity Brush.constructor",
+   "Arity Brush.weakref",
+   "Arity ControlSettings.constructor",
+   "Arity ControlSettings.weakref",
+   "Arity GameplaySettings.constructor",
+   "Arity GameplaySettings.weakref",
+   "Arity Label.constructor",
+   "Arity Label.weakref",
+   "Arity PersistenceManager.createStorage.constructor",
+   "Arity PersistenceManager.createStorage.weakref",
+   "Arity PersistenceStorageMetaData.constructor",
+   "Arity PersistenceStorageMetaData.weakref",
+   "Arity Roster.constructor",
+   "Arity Roster.weakref",
+   "Arity Sprite.constructor",
+   "Arity Sprite.weakref",
+   "Arity Tactical.spawnParticleEffect.constructor",
+   "Arity Tactical.spawnParticleEffect.weakref",
+   "Arity TacticalCameraBridge.constructor",
+   "Arity TacticalCameraBridge.weakref",
+   "Arity TacticalHighlighter.constructor",
+   "Arity TacticalHighlighter.weakref",
+   "Arity TacticalNavigator.constructor",
+   "Arity TacticalNavigator.getLastSettings.constructor",
+   "Arity TacticalNavigator.getLastSettings.weakref",
+   "Arity TacticalNavigator.weakref",
+   "Arity TacticalShaker.constructor",
+   "Arity TacticalShaker.weakref",
+   "Arity TacticalTile.constructor",
+   "Arity TacticalTile.weakref",
+   "Arity TacticalWeather.constructor",
+   "Arity TacticalWeather.createCloudSettings.constructor",
+   "Arity TacticalWeather.createCloudSettings.weakref",
+   "Arity TacticalWeather.createRainSettings.constructor",
+   "Arity TacticalWeather.createRainSettings.weakref",
+   "Arity TacticalWeather.weakref",
+   "Arity TempGameplaySettings.constructor",
+   "Arity TempGameplaySettings.weakref",
+   "Arity UI.connect.constructor",
+   "Arity UI.connect.weakref",
+   "Arity VideoMode.constructor",
+   "Arity VideoMode.weakref",
+   "Arity World.getTime.constructor",
+   "Arity World.getTime.weakref",
+   "Arity WorldCameraBridge.constructor",
+   "Arity WorldCameraBridge.weakref",
+   "Arity WorldNavigationPath.constructor",
+   "Arity WorldNavigationPath.weakref",
+   "Arity WorldNavigator.constructor",
+   "Arity WorldNavigator.getLastSettings.constructor",
+   "Arity WorldNavigator.getLastSettings.weakref",
+   "Arity WorldNavigator.weakref",
+   "Arity WorldTile.constructor",
+   "Arity WorldTile.spawnDetail.constructor",
+   "Arity WorldTile.spawnDetail.weakref",
+   "Arity WorldTile.weakref",
+   "Arity WorldWeather.constructor",
+   "Arity WorldWeather.createBirdSettings.constructor",
+   "Arity WorldWeather.createBirdSettings.weakref",
+   "Arity WorldWeather.createCloudSettings.constructor",
+   "Arity WorldWeather.createCloudSettings.weakref",
+   "Arity WorldWeather.weakref",
+   "Arity __ping",
+   "Arity abs",
+   "Arity acos",
+   "Arity array",
+   "Arity asin",
+   "Arity assert",
+   "Arity atan",
+   "Arity atan2",
+   "Arity buildTextFromTemplate",
+   "Arity callee",
+   "Arity ceil",
+   "Arity collectgarbage",
+   "Arity color.constructor",
+   "Arity color.weakref",
+   "Arity compilestring",
+   "Arity cos",
+   "Arity crash",
+   "Arity createColor",
+   "Arity createColorRGB",
+   "Arity createColorWhite",
+   "Arity createTileTransition",
+   "Arity createTileTransition.constructor",
+   "Arity createTileTransition.weakref",
+   "Arity createVec",
+   "Arity doesBrushExist",
+   "Arity dummy",
+   "Arity enabledebuginfo",
+   "Arity error",
+   "Arity execute",
+   "Arity exp",
+   "Arity fabs",
+   "Arity floor",
+   "Arity format",
+   "Arity getPersistentStat",
+   "Arity getVecDir",
+   "Arity getVecDistance",
+   "Arity getconsttable",
+   "Arity getroottable",
+   "Arity getstackinfos",
+   "Arity hasAchievement",
+   "Arity hasDLC",
+   "Arity hexStringToInt",
+   "Arity include",
+   "Arity inherit",
+   "Arity isDevmode",
+   "Arity isFirstCharacter",
+   "Arity isKindOf",
+   "Arity isModified",
+   "Arity isReleaseBuild",
+   "Arity isScenarioDemo",
+   "Arity isSomethingToSee",
+   "Arity isSteamBuild",
+   "Arity log",
+   "Arity log10",
+   "Arity logBeginGroup",
+   "Arity logDebug",
+   "Arity logEndGroup",
+   "Arity logError",
+   "Arity logInfo",
+   "Arity logWarning",
+   "Arity lstrip",
+   "Arity new",
+   "Arity newthread",
+   "Arity pow",
+   "Arity print",
+   "Arity printStack",
+   "Arity rand",
+   "Arity reloadTextures",
+   "Arity removeFromBeginningOfText",
+   "Arity resurrectunreachable",
+   "Arity rstrip",
+   "Arity setPersistentStat",
+   "Arity setconsttable",
+   "Arity setdebughook",
+   "Arity seterrorhandler",
+   "Arity setroottable",
+   "Arity sin",
+   "Arity split",
+   "Arity sqrt",
+   "Arity srand",
+   "Arity storeStatistics",
+   "Arity strip",
+   "Arity suspend",
+   "Arity tan",
+   "Arity toHash",
+   "Arity type",
+   "Arity updateAchievement",
+   "Arity vec2f.constructor",
+   "Arity vec2f.weakref",
+   "Arity vec2i.constructor",
+   "Arity vec2i.weakref",
    "M Brush.constructor",
    "M Brush.weakref",
    "M ControlSettings.constructor",
@@ -3607,12 +4839,16 @@
    "M GameplaySettings.weakref",
    "M Label.constructor",
    "M Label.weakref",
+   "M PersistenceManager.createStorage.constructor",
+   "M PersistenceManager.createStorage.weakref",
    "M PersistenceStorageMetaData.constructor",
    "M PersistenceStorageMetaData.weakref",
    "M Roster.constructor",
    "M Roster.weakref",
    "M Sprite.constructor",
    "M Sprite.weakref",
+   "M Tactical.spawnParticleEffect.constructor",
+   "M Tactical.spawnParticleEffect.weakref",
    "M TacticalCameraBridge.constructor",
    "M TacticalCameraBridge.weakref",
    "M TacticalHighlighter.constructor",
@@ -3626,9 +4862,15 @@
    "M TacticalTile.constructor",
    "M TacticalTile.weakref",
    "M TacticalWeather.constructor",
+   "M TacticalWeather.createCloudSettings.constructor",
+   "M TacticalWeather.createCloudSettings.weakref",
+   "M TacticalWeather.createRainSettings.constructor",
+   "M TacticalWeather.createRainSettings.weakref",
    "M TacticalWeather.weakref",
    "M TempGameplaySettings.constructor",
    "M TempGameplaySettings.weakref",
+   "M UI.connect.constructor",
+   "M UI.connect.weakref",
    "M VideoMode.constructor",
    "M VideoMode.weakref",
    "M World.getTime.constructor",
@@ -3642,169 +4884,171 @@
    "M WorldNavigator.getLastSettings.weakref",
    "M WorldNavigator.weakref",
    "M WorldTile.constructor",
+   "M WorldTile.spawnDetail.constructor",
+   "M WorldTile.spawnDetail.weakref",
    "M WorldTile.weakref",
    "M WorldWeather.constructor",
+   "M WorldWeather.createBirdSettings.constructor",
+   "M WorldWeather.createBirdSettings.weakref",
+   "M WorldWeather.createCloudSettings.constructor",
+   "M WorldWeather.createCloudSettings.weakref",
    "M WorldWeather.weakref",
    "M color.constructor",
    "M color.weakref",
+   "M createTileTransition.constructor",
+   "M createTileTransition.weakref",
    "M vec2f.constructor",
    "M vec2f.weakref",
    "M vec2i.constructor",
    "M vec2i.weakref",
-   "P Brush.constructor",
-   "P Brush.weakref",
-   "P ControlSettings.constructor",
-   "P ControlSettings.weakref",
-   "P GameplaySettings.constructor",
-   "P GameplaySettings.weakref",
-   "P Label.constructor",
-   "P Label.weakref",
-   "P PersistenceStorageMetaData.constructor",
-   "P PersistenceStorageMetaData.weakref",
-   "P Roster.constructor",
-   "P Roster.weakref",
-   "P Sprite.constructor",
-   "P Sprite.weakref",
-   "P TacticalCameraBridge.constructor",
-   "P TacticalCameraBridge.weakref",
-   "P TacticalHighlighter.constructor",
-   "P TacticalHighlighter.weakref",
-   "P TacticalNavigator.constructor",
-   "P TacticalNavigator.getLastSettings.constructor",
-   "P TacticalNavigator.getLastSettings.weakref",
-   "P TacticalNavigator.weakref",
-   "P TacticalShaker.constructor",
-   "P TacticalShaker.weakref",
-   "P TacticalTile.constructor",
-   "P TacticalTile.weakref",
-   "P TacticalWeather.constructor",
-   "P TacticalWeather.weakref",
-   "P TempGameplaySettings.constructor",
-   "P TempGameplaySettings.weakref",
-   "P VideoMode.constructor",
-   "P VideoMode.weakref",
-   "P World.getTime.constructor",
-   "P World.getTime.weakref",
-   "P WorldCameraBridge.constructor",
-   "P WorldCameraBridge.weakref",
-   "P WorldNavigationPath.constructor",
-   "P WorldNavigationPath.weakref",
-   "P WorldNavigator.constructor",
-   "P WorldNavigator.getLastSettings.constructor",
-   "P WorldNavigator.getLastSettings.weakref",
-   "P WorldNavigator.weakref",
-   "P WorldTile.constructor",
-   "P WorldTile.weakref",
-   "P WorldWeather.constructor",
-   "P WorldWeather.weakref",
-   "P __ping",
-   "P abs",
-   "P acos",
-   "P array",
-   "P asin",
-   "P assert",
-   "P atan",
-   "P atan2",
-   "P buildTextFromTemplate",
-   "P callee",
-   "P ceil",
-   "P collectgarbage",
-   "P color.constructor",
-   "P color.weakref",
-   "P compilestring",
-   "P cos",
-   "P crash",
-   "P createColor",
-   "P createColorRGB",
-   "P createColorWhite",
-   "P createTileTransition",
-   "P createVec",
-   "P doesBrushExist",
-   "P dummy",
-   "P enabledebuginfo",
-   "P error",
-   "P execute",
-   "P exp",
-   "P fabs",
-   "P floor",
-   "P format",
-   "P getPersistentStat",
-   "P getVecDir",
-   "P getVecDistance",
-   "P getconsttable",
-   "P getroottable",
-   "P getstackinfos",
-   "P hasAchievement",
-   "P hasDLC",
-   "P hexStringToInt",
-   "P include",
-   "P inherit",
-   "P isDevmode",
-   "P isFirstCharacter",
-   "P isKindOf",
-   "P isModified",
-   "P isReleaseBuild",
-   "P isScenarioDemo",
-   "P isSomethingToSee",
-   "P isSteamBuild",
-   "P log",
-   "P log10",
-   "P logBeginGroup",
-   "P logDebug",
-   "P logEndGroup",
-   "P logError",
-   "P logInfo",
-   "P logWarning",
-   "P lstrip",
-   "P new",
-   "P newthread",
-   "P pow",
-   "P print",
-   "P printStack",
-   "P rand",
-   "P reloadTextures",
-   "P removeFromBeginningOfText",
-   "P resurrectunreachable",
-   "P rstrip",
-   "P setPersistentStat",
-   "P setconsttable",
-   "P setdebughook",
-   "P seterrorhandler",
-   "P setroottable",
-   "P sin",
-   "P split",
-   "P sqrt",
-   "P srand",
-   "P storeStatistics",
-   "P strip",
-   "P suspend",
-   "P tan",
-   "P toHash",
-   "P type",
-   "P updateAchievement",
-   "P vec2f.constructor",
-   "P vec2f.weakref",
-   "P vec2i.constructor",
-   "P vec2i.weakref"
+   "Prop Brush.ID",
+   "Prop Brush.Name",
+   "Prop Brush.TextureName",
+   "Prop GameplaySettings.AdjustCameraLevel",
+   "Prop GameplaySettings.AlwaysFocusCamera",
+   "Prop GameplaySettings.AlwaysHideTrees",
+   "Prop GameplaySettings.AutoLoot",
+   "Prop GameplaySettings.AutoPauseAfterCity",
+   "Prop GameplaySettings.DontAutoEndTurns",
+   "Prop GameplaySettings.FasterAIMovement",
+   "Prop GameplaySettings.FasterPlayerMovement",
+   "Prop GameplaySettings.RestoreEquipment",
+   "Prop GameplaySettings.ShowOrientationOverlays",
+   "Prop GameplaySettings.ShowOverlayStats",
+   "Prop TacticalWeather.createCloudSettings.Color",
+   "Prop TacticalWeather.createCloudSettings.Direction",
+   "Prop TacticalWeather.createCloudSettings.MaxAlpha",
+   "Prop TacticalWeather.createCloudSettings.MaxClouds",
+   "Prop TacticalWeather.createCloudSettings.MaxScale",
+   "Prop TacticalWeather.createCloudSettings.MaxVelocity",
+   "Prop TacticalWeather.createCloudSettings.MinAlpha",
+   "Prop TacticalWeather.createCloudSettings.MinClouds",
+   "Prop TacticalWeather.createCloudSettings.MinScale",
+   "Prop TacticalWeather.createCloudSettings.MinVelocity",
+   "Prop TacticalWeather.createCloudSettings.RandomizeDirection",
+   "Prop TacticalWeather.createCloudSettings.RandomizeRotation",
+   "Prop TacticalWeather.createCloudSettings.Sprite",
+   "Prop TacticalWeather.createCloudSettings.Type",
+   "Prop TempGameplaySettings.CameraLocked",
+   "Prop TempGameplaySettings.FasterAIMovement",
+   "Prop TempGameplaySettings.FasterPlayerMovement",
+   "Prop TempGameplaySettings.HideTrees",
+   "Prop TempGameplaySettings.HighlightBlockedTiles",
+   "Prop TempGameplaySettings.ShowOverlayStats",
+   "Prop TempGameplaySettings.ShowTracking",
+   "Prop WorldNavigator.getLastSettings.ActionPointCosts",
+   "Prop WorldNavigator.getLastSettings.HeatCost",
+   "Prop WorldNavigator.getLastSettings.RoadMult",
+   "Prop WorldNavigator.getLastSettings.RoadOnly",
+   "Prop WorldNavigator.getLastSettings.StopAtRoad",
+   "Prop WorldTile.Properties",
+   "Prop WorldTile.Subtype",
+   "Prop WorldWeather.createBirdSettings.MaxBirds",
+   "Prop WorldWeather.createBirdSettings.MaxVelocity",
+   "Prop WorldWeather.createBirdSettings.MinBirds",
+   "Prop WorldWeather.createBirdSettings.MinVelocity",
+   "Prop WorldWeather.createCloudSettings.Color",
+   "Prop WorldWeather.createCloudSettings.MaxAlpha",
+   "Prop WorldWeather.createCloudSettings.MaxClouds",
+   "Prop WorldWeather.createCloudSettings.MaxScale",
+   "Prop WorldWeather.createCloudSettings.MaxVelocity",
+   "Prop WorldWeather.createCloudSettings.MinAlpha",
+   "Prop WorldWeather.createCloudSettings.MinClouds",
+   "Prop WorldWeather.createCloudSettings.MinScale",
+   "Prop WorldWeather.createCloudSettings.MinVelocity",
+   "Prop WorldWeather.createCloudSettings.Type",
+   "Writable GameplaySettings.AdjustCameraLevel",
+   "Writable GameplaySettings.AlwaysFocusCamera",
+   "Writable GameplaySettings.AlwaysHideTrees",
+   "Writable GameplaySettings.AutoLoot",
+   "Writable GameplaySettings.AutoPauseAfterCity",
+   "Writable GameplaySettings.DontAutoEndTurns",
+   "Writable GameplaySettings.FasterAIMovement",
+   "Writable GameplaySettings.FasterPlayerMovement",
+   "Writable GameplaySettings.RestoreEquipment",
+   "Writable GameplaySettings.ShowOrientationOverlays",
+   "Writable GameplaySettings.ShowOverlayStats",
+   "Writable TacticalWeather.createCloudSettings.Color",
+   "Writable TacticalWeather.createCloudSettings.Direction",
+   "Writable TacticalWeather.createCloudSettings.MaxAlpha",
+   "Writable TacticalWeather.createCloudSettings.MaxClouds",
+   "Writable TacticalWeather.createCloudSettings.MaxScale",
+   "Writable TacticalWeather.createCloudSettings.MaxVelocity",
+   "Writable TacticalWeather.createCloudSettings.MinAlpha",
+   "Writable TacticalWeather.createCloudSettings.MinClouds",
+   "Writable TacticalWeather.createCloudSettings.MinScale",
+   "Writable TacticalWeather.createCloudSettings.MinVelocity",
+   "Writable TacticalWeather.createCloudSettings.RandomizeDirection",
+   "Writable TacticalWeather.createCloudSettings.RandomizeRotation",
+   "Writable TacticalWeather.createCloudSettings.Sprite",
+   "Writable TacticalWeather.createCloudSettings.Type",
+   "Writable TempGameplaySettings.CameraLocked",
+   "Writable TempGameplaySettings.FasterAIMovement",
+   "Writable TempGameplaySettings.FasterPlayerMovement",
+   "Writable TempGameplaySettings.HideTrees",
+   "Writable TempGameplaySettings.HighlightBlockedTiles",
+   "Writable TempGameplaySettings.ShowOverlayStats",
+   "Writable TempGameplaySettings.ShowTracking",
+   "Writable WorldNavigator.getLastSettings.ActionPointCosts",
+   "Writable WorldNavigator.getLastSettings.HeatCost",
+   "Writable WorldNavigator.getLastSettings.RoadMult",
+   "Writable WorldNavigator.getLastSettings.RoadOnly",
+   "Writable WorldNavigator.getLastSettings.StopAtRoad",
+   "Writable WorldTile.Subtype",
+   "Writable WorldWeather.createBirdSettings.MaxBirds",
+   "Writable WorldWeather.createBirdSettings.MaxVelocity",
+   "Writable WorldWeather.createBirdSettings.MinBirds",
+   "Writable WorldWeather.createBirdSettings.MinVelocity",
+   "Writable WorldWeather.createCloudSettings.Color",
+   "Writable WorldWeather.createCloudSettings.MaxAlpha",
+   "Writable WorldWeather.createCloudSettings.MaxClouds",
+   "Writable WorldWeather.createCloudSettings.MaxScale",
+   "Writable WorldWeather.createCloudSettings.MaxVelocity",
+   "Writable WorldWeather.createCloudSettings.MinAlpha",
+   "Writable WorldWeather.createCloudSettings.MinClouds",
+   "Writable WorldWeather.createCloudSettings.MinScale",
+   "Writable WorldWeather.createCloudSettings.MinVelocity",
+   "Writable WorldWeather.createCloudSettings.Type"
   ],
   "only_engine": [
+   "A Settings.queryResolutions",
+   "Arity KeyEvent.getFire",
+   "Arity KeyEvent.getKey",
+   "Arity KeyEvent.getModifier",
+   "Arity KeyEvent.getState",
+   "Arity ModernEngine.registerFont",
+   "Arity MouseEvent.getID",
+   "Arity MouseEvent.getModifier",
+   "Arity MouseEvent.getState",
+   "Arity MouseEvent.getX",
+   "Arity MouseEvent.getY",
+   "Arity Root.add",
+   "Arity RootState.add",
+   "Arity Sprite.setRenderCallbackEnabled",
+   "Arity Tactical.getTile.Properties.__setCorpse",
+   "Arity Tactical.getTileSquare.Properties.__setCorpse",
+   "Arity TacticalTile.getNextTile.Properties.__setCorpse",
+   "Arity TacticalTile.getTileBetweenThisAnd.Properties.__setCorpse",
+   "Arity World.spawnParticleEffect.die",
+   "Arity WorldTile.onRoadPass",
+   "Arity WorldTile.spawnDetail.setDirty",
+   "Arity entity.addDefaultStatusSprites",
+   "Arity entity.getTile.Properties.__setCorpse",
+   "Arity entity.setVisibility",
+   "Arity entity.updateOverlay",
+   "Arity root_state.add",
+   "Arity state.add",
+   "Arity state.isBackgroundTaskSuspended",
+   "Arity state.setBackgroundTaskCallback",
    "G ModernEngine.registerFont",
-   "G Time.clearEvents",
-   "G Time.getVirtualSpeed",
-   "G Time.setVirtualSpeed",
-   "G Time.setVirtualTime",
-   "G World.getSpeedMult",
-   "G World.setSpeedMult",
+   "G Root.add",
+   "G RootState.add",
    "G endswith",
    "G escape",
    "G format3_2",
    "G printf",
    "G split3_2",
    "G startswith",
-   "M JSHandle.asyncCall",
-   "M JSHandle.call",
-   "M JSHandle.connectToModule",
-   "M JSHandle.disconnect",
    "M KeyEvent.getFire",
    "M KeyEvent.getKey",
    "M KeyEvent.getModifier",
@@ -3814,227 +5058,558 @@
    "M MouseEvent.getState",
    "M MouseEvent.getX",
    "M MouseEvent.getY",
-   "M ParticleSystem.die",
-   "M SaveInputStream.beginRead",
-   "M SaveInputStream.beginWrite",
-   "M SaveInputStream.endRead",
-   "M SaveInputStream.endWrite",
-   "M SaveInputStream.getFileName",
-   "M SaveInputStream.getMetaData",
-   "M SaveInputStream.readBool",
-   "M SaveInputStream.readF32",
-   "M SaveInputStream.readI16",
-   "M SaveInputStream.readI32",
-   "M SaveInputStream.readI8",
-   "M SaveInputStream.readString",
-   "M SaveInputStream.readU16",
-   "M SaveInputStream.readU32",
-   "M SaveInputStream.readU8",
-   "M SaveInputStream.writeBool",
-   "M SaveInputStream.writeF32",
-   "M SaveInputStream.writeI16",
-   "M SaveInputStream.writeI32",
-   "M SaveInputStream.writeI8",
-   "M SaveInputStream.writeString",
-   "M SaveInputStream.writeU16",
-   "M SaveInputStream.writeU32",
-   "M SaveInputStream.writeU8",
-   "M SaveOutputStream.beginRead",
-   "M SaveOutputStream.beginWrite",
-   "M SaveOutputStream.endRead",
-   "M SaveOutputStream.endWrite",
-   "M SaveOutputStream.getFileName",
-   "M SaveOutputStream.getMetaData",
-   "M SaveOutputStream.readBool",
-   "M SaveOutputStream.readF32",
-   "M SaveOutputStream.readI16",
-   "M SaveOutputStream.readI32",
-   "M SaveOutputStream.readI8",
-   "M SaveOutputStream.readString",
-   "M SaveOutputStream.readU16",
-   "M SaveOutputStream.readU32",
-   "M SaveOutputStream.readU8",
-   "M SaveOutputStream.writeBool",
-   "M SaveOutputStream.writeF32",
-   "M SaveOutputStream.writeI16",
-   "M SaveOutputStream.writeI32",
-   "M SaveOutputStream.writeI8",
-   "M SaveOutputStream.writeString",
-   "M SaveOutputStream.writeU16",
-   "M SaveOutputStream.writeU32",
-   "M SaveOutputStream.writeU8",
-   "M TacticalDetail.fade",
-   "M TacticalDetail.fadeIn",
-   "M TacticalDetail.fadeOut",
-   "M TacticalDetail.fadeOutAndHide",
-   "M TacticalDetail.fadeToAlpha",
-   "M TacticalDetail.finish",
-   "M TacticalDetail.getBrush",
-   "M TacticalDetail.isFlippedHorizontally",
-   "M TacticalDetail.play",
-   "M TacticalDetail.resetBrush",
-   "M TacticalDetail.setBrightness",
-   "M TacticalDetail.setBrush",
-   "M TacticalDetail.setHorizontalFlipping",
-   "M TacticalDetail.setOffset",
-   "M TacticalDetail.stop",
-   "M TacticalDetail.varyBrightness",
-   "M TacticalDetail.varyColor",
-   "M TacticalDetail.varySaturation",
-   "M TacticalWeather.buildBirds",
-   "M TacticalWeather.createBirdSettings",
-   "M TileTransition.setBlendIntoSockets",
-   "M TileTransition.setBrush",
-   "M TileTransition.setSocket",
-   "M WorldDetail.fade",
-   "M WorldDetail.fadeIn",
-   "M WorldDetail.fadeOut",
-   "M WorldDetail.fadeOutAndHide",
-   "M WorldDetail.fadeToAlpha",
-   "M WorldDetail.finish",
-   "M WorldDetail.getBrush",
-   "M WorldDetail.isFlippedHorizontally",
-   "M WorldDetail.play",
-   "M WorldDetail.resetBrush",
-   "M WorldDetail.setBrightness",
-   "M WorldDetail.setBrush",
-   "M WorldDetail.setDirty",
-   "M WorldDetail.setHorizontalFlipping",
-   "M WorldDetail.setOffset",
-   "M WorldDetail.stop",
-   "M WorldDetail.varyBrightness",
-   "M WorldDetail.varyColor",
-   "M WorldDetail.varySaturation",
+   "M Sprite.setRenderCallbackEnabled",
+   "M Tactical.getTile.Properties.__setCorpse",
+   "M Tactical.getTileSquare.Properties.__setCorpse",
+   "M TacticalTile.getNextTile.Properties.__setCorpse",
+   "M TacticalTile.getTileBetweenThisAnd.Properties.__setCorpse",
+   "M World.spawnParticleEffect.die",
    "M WorldTile.onRoadPass",
-   "M WorldWeather.buildRain",
-   "M WorldWeather.createRainSettings",
-   "M WorldWeather.setAmbientLightingColor",
-   "M WorldWeather.setAmbientLightingPreset",
-   "M WorldWeather.setAmbientLightingSaturation",
+   "M WorldTile.spawnDetail.setDirty",
+   "M entity.addDefaultStatusSprites",
+   "M entity.getTile.Properties.__setCorpse",
    "M entity.setVisibility",
-   "P JSHandle.asyncCall",
-   "P JSHandle.call",
-   "P JSHandle.connectToModule",
-   "P JSHandle.disconnect",
-   "P KeyEvent.getFire",
-   "P KeyEvent.getKey",
-   "P KeyEvent.getModifier",
-   "P KeyEvent.getState",
-   "P ModernEngine.registerFont",
-   "P MouseEvent.getID",
-   "P MouseEvent.getModifier",
-   "P MouseEvent.getState",
-   "P MouseEvent.getX",
-   "P MouseEvent.getY",
-   "P ParticleSystem.die",
-   "P SaveInputStream.beginRead",
-   "P SaveInputStream.beginWrite",
-   "P SaveInputStream.endRead",
-   "P SaveInputStream.endWrite",
-   "P SaveInputStream.getFileName",
-   "P SaveInputStream.getMetaData",
-   "P SaveInputStream.readBool",
-   "P SaveInputStream.readF32",
-   "P SaveInputStream.readI16",
-   "P SaveInputStream.readI32",
-   "P SaveInputStream.readI8",
-   "P SaveInputStream.readString",
-   "P SaveInputStream.readU16",
-   "P SaveInputStream.readU32",
-   "P SaveInputStream.readU8",
-   "P SaveInputStream.writeBool",
-   "P SaveInputStream.writeF32",
-   "P SaveInputStream.writeI16",
-   "P SaveInputStream.writeI32",
-   "P SaveInputStream.writeI8",
-   "P SaveInputStream.writeString",
-   "P SaveInputStream.writeU16",
-   "P SaveInputStream.writeU32",
-   "P SaveInputStream.writeU8",
-   "P SaveOutputStream.beginRead",
-   "P SaveOutputStream.beginWrite",
-   "P SaveOutputStream.endRead",
-   "P SaveOutputStream.endWrite",
-   "P SaveOutputStream.getFileName",
-   "P SaveOutputStream.getMetaData",
-   "P SaveOutputStream.readBool",
-   "P SaveOutputStream.readF32",
-   "P SaveOutputStream.readI16",
-   "P SaveOutputStream.readI32",
-   "P SaveOutputStream.readI8",
-   "P SaveOutputStream.readString",
-   "P SaveOutputStream.readU16",
-   "P SaveOutputStream.readU32",
-   "P SaveOutputStream.readU8",
-   "P SaveOutputStream.writeBool",
-   "P SaveOutputStream.writeF32",
-   "P SaveOutputStream.writeI16",
-   "P SaveOutputStream.writeI32",
-   "P SaveOutputStream.writeI8",
-   "P SaveOutputStream.writeString",
-   "P SaveOutputStream.writeU16",
-   "P SaveOutputStream.writeU32",
-   "P SaveOutputStream.writeU8",
-   "P TacticalDetail.fade",
-   "P TacticalDetail.fadeIn",
-   "P TacticalDetail.fadeOut",
-   "P TacticalDetail.fadeOutAndHide",
-   "P TacticalDetail.fadeToAlpha",
-   "P TacticalDetail.finish",
-   "P TacticalDetail.getBrush",
-   "P TacticalDetail.isFlippedHorizontally",
-   "P TacticalDetail.play",
-   "P TacticalDetail.resetBrush",
-   "P TacticalDetail.setBrightness",
-   "P TacticalDetail.setBrush",
-   "P TacticalDetail.setHorizontalFlipping",
-   "P TacticalDetail.setOffset",
-   "P TacticalDetail.stop",
-   "P TacticalDetail.varyBrightness",
-   "P TacticalDetail.varyColor",
-   "P TacticalDetail.varySaturation",
-   "P TacticalWeather.buildBirds",
-   "P TacticalWeather.createBirdSettings",
-   "P TileTransition.setBlendIntoSockets",
-   "P TileTransition.setBrush",
-   "P TileTransition.setSocket",
-   "P Time.clearEvents",
-   "P Time.getVirtualSpeed",
-   "P Time.setVirtualSpeed",
-   "P Time.setVirtualTime",
-   "P World.getSpeedMult",
-   "P World.setSpeedMult",
-   "P WorldDetail.fade",
-   "P WorldDetail.fadeIn",
-   "P WorldDetail.fadeOut",
-   "P WorldDetail.fadeOutAndHide",
-   "P WorldDetail.fadeToAlpha",
-   "P WorldDetail.finish",
-   "P WorldDetail.getBrush",
-   "P WorldDetail.isFlippedHorizontally",
-   "P WorldDetail.play",
-   "P WorldDetail.resetBrush",
-   "P WorldDetail.setBrightness",
-   "P WorldDetail.setBrush",
-   "P WorldDetail.setDirty",
-   "P WorldDetail.setHorizontalFlipping",
-   "P WorldDetail.setOffset",
-   "P WorldDetail.stop",
-   "P WorldDetail.varyBrightness",
-   "P WorldDetail.varyColor",
-   "P WorldDetail.varySaturation",
-   "P WorldTile.onRoadPass",
-   "P WorldWeather.buildRain",
-   "P WorldWeather.createRainSettings",
-   "P WorldWeather.setAmbientLightingColor",
-   "P WorldWeather.setAmbientLightingPreset",
-   "P WorldWeather.setAmbientLightingSaturation",
-   "P entity.setVisibility"
+   "M entity.updateOverlay",
+   "M root_state.add",
+   "M state.add",
+   "M state.isBackgroundTaskSuspended",
+   "M state.setBackgroundTaskCallback",
+   "Prop Sprite.IsLoweringShield",
+   "Prop Sprite.IsLoweringWeapon",
+   "Prop Sprite.IsRaisingShield",
+   "Prop Sprite.IsRaisingWeapon",
+   "Prop Sprite.RenderAnimationStartTime",
+   "Prop Tactical.getTile.Properties.Effect",
+   "Prop Tactical.getTile.Properties.Flags",
+   "Prop Tactical.getTile.Properties.IsMarkedForImpact",
+   "Prop Tactical.getTile.Properties.__tile",
+   "Prop Tactical.getTileSquare.Properties.Effect",
+   "Prop Tactical.getTileSquare.Properties.Flags",
+   "Prop Tactical.getTileSquare.Properties.IsMarkedForImpact",
+   "Prop Tactical.getTileSquare.Properties.__tile",
+   "Prop TacticalTile.getNextTile.Properties.Effect",
+   "Prop TacticalTile.getNextTile.Properties.Flags",
+   "Prop TacticalTile.getNextTile.Properties.IsMarkedForImpact",
+   "Prop TacticalTile.getNextTile.Properties.__tile",
+   "Prop TacticalTile.getTileBetweenThisAnd.Properties.Effect",
+   "Prop TacticalTile.getTileBetweenThisAnd.Properties.Flags",
+   "Prop TacticalTile.getTileBetweenThisAnd.Properties.IsMarkedForImpact",
+   "Prop TacticalTile.getTileBetweenThisAnd.Properties.__tile",
+   "Writable Sprite.IsLoweringShield",
+   "Writable Sprite.IsLoweringWeapon",
+   "Writable Sprite.IsRaisingShield",
+   "Writable Sprite.IsRaisingWeapon",
+   "Writable Sprite.RenderAnimationStartTime",
+   "Writable Tactical.getTile.Properties.Effect",
+   "Writable Tactical.getTile.Properties.Flags",
+   "Writable Tactical.getTile.Properties.IsMarkedForImpact",
+   "Writable Tactical.getTile.Properties.__tile",
+   "Writable Tactical.getTileSquare.Properties.Effect",
+   "Writable Tactical.getTileSquare.Properties.Flags",
+   "Writable Tactical.getTileSquare.Properties.IsMarkedForImpact",
+   "Writable Tactical.getTileSquare.Properties.__tile",
+   "Writable TacticalTile.getNextTile.Properties.Effect",
+   "Writable TacticalTile.getNextTile.Properties.Flags",
+   "Writable TacticalTile.getNextTile.Properties.IsMarkedForImpact",
+   "Writable TacticalTile.getNextTile.Properties.__tile",
+   "Writable TacticalTile.getTileBetweenThisAnd.Properties.Effect",
+   "Writable TacticalTile.getTileBetweenThisAnd.Properties.Flags",
+   "Writable TacticalTile.getTileBetweenThisAnd.Properties.IsMarkedForImpact",
+   "Writable TacticalTile.getTileBetweenThisAnd.Properties.__tile",
+   "Writable TacticalWeather.IsRaining"
   ],
   "differ": {
+   "Arity Music.setTrackList": [
+    0,
+    -1
+   ],
+   "Arity PersistenceManager.createStorage.beginRead": [
+    1,
+    -1
+   ],
+   "Arity PersistenceManager.createStorage.endRead": [
+    1,
+    -1
+   ],
+   "Arity PersistenceManager.createStorage.readBool": [
+    1,
+    -1
+   ],
+   "Arity PersistenceManager.createStorage.readF32": [
+    1,
+    -1
+   ],
+   "Arity PersistenceManager.createStorage.readI16": [
+    1,
+    -1
+   ],
+   "Arity PersistenceManager.createStorage.readI32": [
+    1,
+    -1
+   ],
+   "Arity PersistenceManager.createStorage.readI8": [
+    1,
+    -1
+   ],
+   "Arity PersistenceManager.createStorage.readString": [
+    1,
+    -1
+   ],
+   "Arity PersistenceManager.createStorage.readU16": [
+    1,
+    -1
+   ],
+   "Arity PersistenceManager.createStorage.readU32": [
+    1,
+    -1
+   ],
+   "Arity PersistenceManager.createStorage.readU8": [
+    1,
+    -1
+   ],
+   "Arity Root.base": [
+    1,
+    -1
+   ],
+   "Arity Root.self": [
+    1,
+    -1
+   ],
+   "Arity Root.toBack": [
+    1,
+    -1
+   ],
+   "Arity Root.toFront": [
+    1,
+    -1
+   ],
+   "Arity RootState.base": [
+    1,
+    -1
+   ],
+   "Arity RootState.self": [
+    1,
+    -1
+   ],
+   "Arity RootState.toBack": [
+    1,
+    -1
+   ],
+   "Arity RootState.toFront": [
+    1,
+    -1
+   ],
+   "Arity Sound.play": [
+    0,
+    -1
+   ],
+   "Arity Sound.update": [
+    1,
+    -1
+   ],
+   "Arity Sprite.finish": [
+    1,
+    -1
+   ],
+   "Arity Sprite.play": [
+    1,
+    -1
+   ],
+   "Arity Sprite.stop": [
+    1,
+    -1
+   ],
+   "Arity Tactical.getTile": [
+    0,
+    -1
+   ],
+   "Arity Tactical.queryTilesInRange": [
+    0,
+    -1
+   ],
+   "Arity Tactical.setAmbientColor": [
+    2,
+    -1
+   ],
+   "Arity Tactical.spawnAttackEffect": [
+    12,
+    -3
+   ],
+   "Arity Tactical.spawnEntity": [
+    0,
+    -1
+   ],
+   "Arity Tactical.spawnHeadEffect": [
+    6,
+    -3
+   ],
+   "Arity Tactical.spawnIconEffect": [
+    10,
+    -3
+   ],
+   "Arity Tactical.spawnParticleEffect": [
+    0,
+    -1
+   ],
+   "Arity Tactical.spawnPoolEffect": [
+    6,
+    -3
+   ],
+   "Arity Tactical.spawnProjectileEffect": [
+    8,
+    -6
+   ],
+   "Arity Tactical.spawnSpriteEffect": [
+    11,
+    -4
+   ],
+   "Arity Tactical.tileToWorld": [
+    0,
+    -1
+   ],
+   "Arity TacticalCameraBridge.isCenteredOn": [
+    2,
+    -1
+   ],
+   "Arity TacticalCameraBridge.isCenteredOnTile": [
+    2,
+    -1
+   ],
+   "Arity TacticalCameraBridge.isInsideScreen": [
+    0,
+    -1
+   ],
+   "Arity TacticalCameraBridge.isMovingToTile": [
+    2,
+    -1
+   ],
+   "Arity TacticalCameraBridge.jumpTo": [
+    0,
+    -1
+   ],
+   "Arity TacticalCameraBridge.move": [
+    0,
+    -1
+   ],
+   "Arity TacticalCameraBridge.moveTo": [
+    0,
+    -1
+   ],
+   "Arity TacticalCameraBridge.moveToExactly": [
+    2,
+    -1
+   ],
+   "Arity TacticalCameraBridge.moveToPos": [
+    0,
+    -1
+   ],
+   "Arity TacticalCameraBridge.moveToTile": [
+    0,
+    -1
+   ],
+   "Arity TacticalCameraBridge.moveToTileSlowly": [
+    2,
+    -1
+   ],
+   "Arity TacticalCameraBridge.quake": [
+    0,
+    -1
+   ],
+   "Arity TacticalCameraBridge.queryEntityOverlays": [
+    1,
+    -1
+   ],
+   "Arity TacticalCameraBridge.screenToWorld": [
+    0,
+    -1
+   ],
+   "Arity TacticalCameraBridge.setPos": [
+    0,
+    -1
+   ],
+   "Arity TacticalNavigator.getTurnsRequiredForPath": [
+    0,
+    -1
+   ],
+   "Arity TacticalNavigator.render": [
+    1,
+    -1
+   ],
+   "Arity TacticalNavigator.switchEntities": [
+    6,
+    -1
+   ],
+   "Arity TacticalNavigator.teleport": [
+    0,
+    -1
+   ],
+   "Arity TacticalNavigator.update": [
+    1,
+    -1
+   ],
+   "Arity TacticalShaker.shake": [
+    0,
+    -1
+   ],
+   "Arity TacticalTile.clear": [
+    0,
+    -1
+   ],
+   "Arity TacticalTile.getDistanceTo": [
+    0,
+    -1
+   ],
+   "Arity TacticalTile.setColor": [
+    0,
+    -1
+   ],
+   "Arity TacticalTile.spawnDetail": [
+    0,
+    -1
+   ],
+   "Arity World.getEntityAtPos": [
+    0,
+    -1
+   ],
+   "Arity World.getTile": [
+    0,
+    -1
+   ],
+   "Arity World.spawnEntity": [
+    0,
+    -1
+   ],
+   "Arity World.spawnLocation": [
+    0,
+    -1
+   ],
+   "Arity World.spawnParticleEffect": [
+    0,
+    -1
+   ],
+   "Arity World.tileToWorld": [
+    0,
+    -1
+   ],
+   "Arity WorldCameraBridge.isInsideScreen": [
+    0,
+    -1
+   ],
+   "Arity WorldCameraBridge.move": [
+    0,
+    -1
+   ],
+   "Arity WorldCameraBridge.moveToPos": [
+    0,
+    -1
+   ],
+   "Arity WorldCameraBridge.queryEntityOverlays": [
+    1,
+    -1
+   ],
+   "Arity WorldCameraBridge.render": [
+    1,
+    -1
+   ],
+   "Arity WorldCameraBridge.screenToWorld": [
+    0,
+    -1
+   ],
+   "Arity WorldCameraBridge.setPos": [
+    0,
+    -1
+   ],
+   "Arity WorldCameraBridge.updateEntityOverlays": [
+    1,
+    -1
+   ],
+   "Arity WorldNavigator.getLastSettings": [
+    1,
+    -1
+   ],
+   "Arity WorldNavigator.render": [
+    1,
+    -1
+   ],
+   "Arity WorldNavigator.update": [
+    1,
+    -1
+   ],
+   "Arity WorldTile.clear": [
+    0,
+    -1
+   ],
+   "Arity WorldTile.clearAllBut": [
+    0,
+    -1
+   ],
+   "Arity WorldTile.clearAndFade": [
+    2,
+    -1
+   ],
+   "Arity WorldTile.getDistanceTo": [
+    0,
+    -1
+   ],
+   "Arity WorldTile.setColor": [
+    0,
+    -1
+   ],
+   "Arity WorldTile.spawnDetail": [
+    0,
+    -1
+   ],
+   "Arity WorldTile.spawnDetail.finish": [
+    1,
+    -1
+   ],
+   "Arity WorldTile.spawnDetail.play": [
+    1,
+    -1
+   ],
+   "Arity WorldTile.spawnDetail.stop": [
+    1,
+    -1
+   ],
+   "Arity WorldWeather.clear": [
+    1,
+    -1
+   ],
+   "Arity entity.base": [
+    1,
+    -1
+   ],
+   "Arity entity.clearVisibility": [
+    1,
+    -1
+   ],
+   "Arity entity.createOverlay": [
+    1,
+    -1
+   ],
+   "Arity entity.insertSprite": [
+    2,
+    -2
+   ],
+   "Arity entity.restoreSpriteColors": [
+    0,
+    -1
+   ],
+   "Arity entity.self": [
+    1,
+    -1
+   ],
+   "Arity entity.setDiscovered": [
+    0,
+    -1
+   ],
+   "Arity entity.setSpriteScaling": [
+    3,
+    -1
+   ],
+   "Arity entity.setZ": [
+    2,
+    -1
+   ],
+   "Arity entity.storeSpriteColors": [
+    0,
+    -1
+   ],
+   "Arity root_state.base": [
+    1,
+    -1
+   ],
+   "Arity root_state.self": [
+    1,
+    -1
+   ],
+   "Arity root_state.toBack": [
+    1,
+    -1
+   ],
+   "Arity root_state.toFront": [
+    1,
+    -1
+   ],
+   "Arity state.base": [
+    1,
+    -1
+   ],
+   "Arity state.self": [
+    1,
+    -1
+   ],
+   "Arity state.toBack": [
+    1,
+    -1
+   ],
+   "Arity state.toFront": [
+    1,
+    -1
+   ],
+   "Arity world_entity.base": [
+    1,
+    -1
+   ],
+   "Arity world_entity.fadeTo": [
+    3,
+    -1
+   ],
+   "Arity world_entity.fadeToStoredColors": [
+    2,
+    -1
+   ],
+   "Arity world_entity.moveSpriteOffset": [
+    6,
+    -1
+   ],
+   "Arity world_entity.moveSpriteScale": [
+    6,
+    -1
+   ],
+   "Arity world_entity.restoreSpriteColors": [
+    0,
+    -1
+   ],
+   "Arity world_entity.self": [
+    1,
+    -1
+   ],
+   "Arity world_entity.setDiscovered": [
+    2,
+    -1
+   ],
+   "Arity world_entity.setRenderCallbackEnabled": [
+    2,
+    -1
+   ],
+   "Arity world_entity.setSpriteOcclusion": [
+    5,
+    -1
+   ],
+   "Arity world_entity.setZ": [
+    2,
+    -1
+   ],
+   "Arity world_entity.storeSpriteColors": [
+    0,
+    -1
+   ],
    "G GameInfo.getRevisionNumber": [
     "string",
     "integer"
+   ],
+   "G PersistenceManager.deleteStorage": [
+    "bool",
+    "null"
+   ],
+   "G Root.base": [
+    "table:state",
+    "table"
+   ],
+   "G RootState.base": [
+    "table:state",
+    "table"
    ],
    "G Settings.getGameplaySettings": [
     "instance:GameplaySettings",
@@ -4043,6 +5618,10 @@
    "G Settings.getTempGameplaySettings": [
     "instance:TempGameplaySettings",
     "table"
+   ],
+   "G Settings.queryResolutionByIndex": [
+    "null",
+    "instance:VideoMode"
    ],
    "G Tactical.getWeather": [
     "instance:TacticalWeather",
@@ -4060,413 +5639,149 @@
     "instance:WorldWeather",
     "table:WorldWeather"
    ],
+   "G World.load": [
+    "bool",
+    "null"
+   ],
+   "G World.save": [
+    "bool",
+    "null"
+   ],
+   "G World.spawnParticleEffect": [
+    "null",
+    "instance:World.spawnParticleEffect"
+   ],
+   "M PersistenceManager.createStorage.beginRead": [
+    "bool",
+    "null"
+   ],
+   "M PersistenceManager.createStorage.beginWrite": [
+    "bool",
+    "null"
+   ],
+   "M PersistenceManager.createStorage.endRead": [
+    "bool",
+    "null"
+   ],
+   "M PersistenceManager.createStorage.endWrite": [
+    "bool",
+    "null"
+   ],
+   "M Sprite.fade": [
+    "null",
+    "?"
+   ],
    "M Sprite.getBrush": [
     "instance:Brush",
     "table"
    ],
-   "M TacticalCameraBridge.isCenteredOn": [
-    null,
-    "bool"
+   "M TacticalCameraBridge.worldToScreen": [
+    "instance:vec2i",
+    "instance:vec2f"
    ],
-   "M TacticalCameraBridge.isCenteredOnTile": [
-    null,
-    "bool"
+   "M TacticalWeather.createCloudSettings": [
+    "instance:TacticalWeather.createCloudSettings",
+    "table"
    ],
-   "M TacticalCameraBridge.isMovingToTile": [
-    null,
-    "bool"
+   "M TacticalWeather.createRainSettings": [
+    "instance:TacticalWeather.createRainSettings",
+    "table:TacticalWeather.createRainSettings"
+   ],
+   "M WorldCameraBridge.worldToScreen": [
+    "instance:vec2i",
+    "instance:vec2f"
+   ],
+   "M WorldNavigator.createSettings": [
+    "instance:WorldNavigator.getLastSettings",
+    "table"
    ],
    "M WorldNavigator.getLastSettings": [
     "instance:WorldNavigator.getLastSettings",
     "null"
    ],
-   "P Music.setTrackList": [
-    0,
-    -1
-   ],
-   "P Root.base": [
-    1,
-    -1
-   ],
-   "P Root.self": [
-    1,
-    -1
-   ],
-   "P Root.toBack": [
-    1,
-    -1
-   ],
-   "P Root.toFront": [
-    1,
-    -1
-   ],
-   "P RootState.base": [
-    1,
-    -1
-   ],
-   "P RootState.self": [
-    1,
-    -1
-   ],
-   "P RootState.toBack": [
-    1,
-    -1
-   ],
-   "P RootState.toFront": [
-    1,
-    -1
-   ],
-   "P Sound.play": [
-    0,
-    -1
-   ],
-   "P Sound.update": [
-    1,
-    -1
-   ],
-   "P Sprite.finish": [
-    1,
-    -1
-   ],
-   "P Sprite.play": [
-    1,
-    -1
-   ],
-   "P Sprite.stop": [
-    1,
-    -1
-   ],
-   "P Tactical.getTile": [
-    0,
-    -1
-   ],
-   "P Tactical.queryTilesInRange": [
-    0,
-    -1
-   ],
-   "P Tactical.setAmbientColor": [
-    2,
-    -1
-   ],
-   "P Tactical.spawnAttackEffect": [
-    12,
-    -3
-   ],
-   "P Tactical.spawnEntity": [
-    0,
-    -1
-   ],
-   "P Tactical.spawnHeadEffect": [
-    6,
-    -3
-   ],
-   "P Tactical.spawnIconEffect": [
-    10,
-    -3
-   ],
-   "P Tactical.spawnParticleEffect": [
-    0,
-    -1
-   ],
-   "P Tactical.spawnPoolEffect": [
-    6,
-    -3
-   ],
-   "P Tactical.spawnProjectileEffect": [
-    8,
-    -6
-   ],
-   "P Tactical.spawnSpriteEffect": [
-    11,
-    -4
-   ],
-   "P Tactical.tileToWorld": [
-    0,
-    -1
-   ],
-   "P TacticalCameraBridge.isCenteredOn": [
-    2,
-    -1
-   ],
-   "P TacticalCameraBridge.isCenteredOnTile": [
-    2,
-    -1
-   ],
-   "P TacticalCameraBridge.isInsideScreen": [
-    0,
-    -1
-   ],
-   "P TacticalCameraBridge.isMovingToTile": [
-    2,
-    -1
-   ],
-   "P TacticalCameraBridge.jumpTo": [
-    0,
-    -1
-   ],
-   "P TacticalCameraBridge.move": [
-    0,
-    -1
-   ],
-   "P TacticalCameraBridge.moveTo": [
-    0,
-    -1
-   ],
-   "P TacticalCameraBridge.moveToExactly": [
-    2,
-    -1
-   ],
-   "P TacticalCameraBridge.moveToPos": [
-    0,
-    -1
-   ],
-   "P TacticalCameraBridge.moveToTile": [
-    0,
-    -1
-   ],
-   "P TacticalCameraBridge.moveToTileSlowly": [
-    2,
-    -1
-   ],
-   "P TacticalCameraBridge.quake": [
-    0,
-    -1
-   ],
-   "P TacticalCameraBridge.queryEntityOverlays": [
-    1,
-    -1
-   ],
-   "P TacticalCameraBridge.screenToWorld": [
-    0,
-    -1
-   ],
-   "P TacticalCameraBridge.setPos": [
-    0,
-    -1
-   ],
-   "P TacticalNavigator.getTurnsRequiredForPath": [
-    0,
-    -1
-   ],
-   "P TacticalNavigator.render": [
-    1,
-    -1
-   ],
-   "P TacticalNavigator.switchEntities": [
-    6,
-    -1
-   ],
-   "P TacticalNavigator.teleport": [
-    0,
-    -1
-   ],
-   "P TacticalNavigator.update": [
-    1,
-    -1
-   ],
-   "P TacticalShaker.shake": [
-    0,
-    -1
-   ],
-   "P TacticalTile.clear": [
-    0,
-    -1
-   ],
-   "P TacticalTile.getDistanceTo": [
-    0,
-    -1
-   ],
-   "P TacticalTile.setColor": [
-    0,
-    -1
-   ],
-   "P TacticalTile.spawnDetail": [
-    0,
-    -1
-   ],
-   "P World.getEntityAtPos": [
-    0,
-    -1
-   ],
-   "P World.getTile": [
-    0,
-    -1
-   ],
-   "P World.spawnEntity": [
-    0,
-    -1
-   ],
-   "P World.spawnLocation": [
-    0,
-    -1
-   ],
-   "P World.spawnParticleEffect": [
-    0,
-    -1
-   ],
-   "P World.tileToWorld": [
-    0,
-    -1
-   ],
-   "P WorldCameraBridge.isInsideScreen": [
-    0,
-    -1
-   ],
-   "P WorldCameraBridge.move": [
-    0,
-    -1
-   ],
-   "P WorldCameraBridge.moveToPos": [
-    0,
-    -1
-   ],
-   "P WorldCameraBridge.queryEntityOverlays": [
-    1,
-    -1
-   ],
-   "P WorldCameraBridge.render": [
-    1,
-    -1
-   ],
-   "P WorldCameraBridge.screenToWorld": [
-    0,
-    -1
-   ],
-   "P WorldCameraBridge.setPos": [
-    0,
-    -1
-   ],
-   "P WorldCameraBridge.updateEntityOverlays": [
-    1,
-    -1
-   ],
-   "P WorldNavigator.getLastSettings": [
-    1,
-    -1
-   ],
-   "P WorldNavigator.render": [
-    1,
-    -1
-   ],
-   "P WorldNavigator.update": [
-    1,
-    -1
-   ],
-   "P WorldTile.clear": [
-    0,
-    -1
-   ],
-   "P WorldTile.clearAllBut": [
-    0,
-    -1
-   ],
-   "P WorldTile.clearAndFade": [
-    2,
-    -1
-   ],
-   "P WorldTile.getDistanceTo": [
-    0,
-    -1
-   ],
-   "P WorldTile.setColor": [
-    0,
-    -1
-   ],
-   "P WorldTile.spawnDetail": [
-    0,
-    -1
-   ],
-   "P WorldWeather.clear": [
-    1,
-    -1
-   ],
-   "P entity.base": [
-    1,
-    -1
-   ],
-   "P entity.clearVisibility": [
-    1,
-    -1
-   ],
-   "P entity.createOverlay": [
-    1,
-    -1
-   ],
-   "P entity.insertSprite": [
-    2,
-    -2
-   ],
-   "P entity.restoreSpriteColors": [
-    0,
-    -1
-   ],
-   "P entity.self": [
-    1,
-    -1
-   ],
-   "P entity.setDiscovered": [
-    0,
-    -1
-   ],
-   "P entity.setSpriteScaling": [
-    3,
-    -1
-   ],
-   "P entity.setZ": [
-    2,
-    -1
-   ],
-   "P entity.storeSpriteColors": [
-    0,
-    -1
-   ],
-   "P world_entity.base": [
-    1,
-    -1
-   ],
-   "P world_entity.fadeTo": [
-    3,
-    -1
-   ],
-   "P world_entity.fadeToStoredColors": [
-    2,
-    -1
-   ],
-   "P world_entity.moveSpriteOffset": [
-    6,
-    -1
-   ],
-   "P world_entity.moveSpriteScale": [
-    6,
-    -1
-   ],
-   "P world_entity.restoreSpriteColors": [
-    0,
-    -1
-   ],
-   "P world_entity.self": [
-    1,
-    -1
-   ],
-   "P world_entity.setDiscovered": [
-    2,
-    -1
-   ],
-   "P world_entity.setRenderCallbackEnabled": [
-    2,
-    -1
-   ],
-   "P world_entity.setSpriteOcclusion": [
-    5,
-    -1
-   ],
-   "P world_entity.setZ": [
-    2,
-    -1
-   ],
-   "P world_entity.storeSpriteColors": [
-    0,
-    -1
+   "M WorldTile.spawnDetail.getBrush": [
+    "instance:Brush",
+    "table"
+   ],
+   "M WorldWeather.createBirdSettings": [
+    "instance:WorldWeather.createBirdSettings",
+    "table"
+   ],
+   "M WorldWeather.createCloudSettings": [
+    "instance:WorldWeather.createCloudSettings",
+    "table"
+   ],
+   "M entity.createOverlay": [
+    "null",
+    "instance:Sprite"
+   ],
+   "M root_state.base": [
+    "table:state",
+    "table"
+   ],
+   "M state.base": [
+    "table:state",
+    "table"
+   ],
+   "M state.self": [
+    "table:root_state|table:state",
+    "table:state"
+   ],
+   "M world_entity.getSprite": [
+    "instance:Sprite",
+    "instance:WorldTile.spawnDetail"
+   ],
+   "M world_entity.moveSpriteOffset": [
+    "bool",
+    "null"
+   ],
+   "M world_entity.moveSpriteScale": [
+    "bool",
+    "null"
+   ],
+   "Prop Label.BackgroundColor": [
+    "?",
+    "instance:color"
+   ],
+   "Prop Label.BackgroundVisible": [
+    "?",
+    "bool"
+   ],
+   "Prop Label.HAlign": [
+    "?",
+    "float"
+   ],
+   "Prop Label.Offset": [
+    "?",
+    "instance:vec2f"
+   ],
+   "Prop Label.Size": [
+    "?",
+    "float"
+   ],
+   "Prop Label.VAlign": [
+    "?",
+    "float"
+   ],
+   "Prop Label.Z": [
+    "?",
+    "float"
+   ],
+   "Prop TacticalNavigator.getLastSettings.AvoidTile": [
+    "instance:TacticalTile",
+    "null"
+   ],
+   "Prop TacticalNavigator.getLastSettings.TileToConsiderEmpty": [
+    "instance:TacticalTile",
+    "null"
+   ],
+   "Prop TacticalTile.Properties": [
+    "table",
+    "table:Tactical.getTile.Properties|table:Tactical.getTileSquare.Properties|table:TacticalTile.getNextTile.Properties|table:TacticalTile.getTileBetweenThisAnd.Properties|table:entity.getTile.Properties"
+   ],
+   "Prop WorldTile.ZOffset": [
+    "integer",
+    "float"
    ]
   }
  }

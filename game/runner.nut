@@ -5,6 +5,13 @@
 // log.html; markers start with BBTALES_RUNNER (bbtales.py turns them into the engine's RUNNER lines).
 ::include("bbtales/_launch");
 
+// The natives of the root's tables before the harness wraps any: probes/natives records these.
+::BBTalesNatives <- {};
+foreach (k, v in ::getroottable())
+    if (typeof v == "table")
+        foreach (kk, vv in v)
+            if (typeof vv == "function" && vv.getinfos().native) ::BBTalesNatives[k + "." + kk] <- vv;
+
 ::BBTalesRunner.Phase <- "boot";
 ::BBTalesRunner.Frames <- 0;     // frames of the current phase
 ::BBTalesRunner.TestFrames <- 0;
