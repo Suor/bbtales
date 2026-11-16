@@ -216,7 +216,7 @@ The header is comments in the first 10 lines:
   - `fresh=0`: the tests share one campaign instead of each starting from its reload (Isolation);
   - `rng=free`: no stable-RNG pins (Isolation);
   - `snapshot=0`: never from a snapshot, for tests that read what the campaign's start left in memory (Speed);
-  - `speed=N` or `speed=combat=N,world=M`: as `--speed`, which overrides it (Speed);
+  - `speed=N` or `speed=combat=N,world=M`: as `--speed`, and wins over it (Speed);
   - `launch=NAME`: files that differ only in it run in separate launches, in parallel. For splitting a long suite
     with one setup.
 - `// mods: SPEC ...` — the mods of the launch, as mod specs (Mods). The file's own mod (the dir its `tales/` is in)
@@ -533,7 +533,10 @@ To see where two runs part:
 - `--speed N` (or `combat=N,world=M`, or `speed=` in a file's mode line; default 1) speeds battles and `t.days` up as
   the Swifter mod does: the virtual clock of battles, the AI's turn and evaluation delays and the turn bar's slides
   (`t.js`'s way into the page) by `combat`, `t.days`' world
-  speed by `world`. Code's clock ignores speeds: only the AI delays change there. It changes no outcome measured: all
+  speed by `world`. Scripts read back the speed they set. A mod doing the same stacks with it: a battle speed vanilla
+  never sets, or AI delays not vanilla's at the start or changed after, end the test with that reason; Swifter does it
+  even at its default, re-applying its settings once a campaign starts. Put `speed=1` on such a tale's mode line.
+  Code's clock ignores speeds: only the AI delays change there. It changes no outcome measured: all
   suites (`../mods/` and `thirdparty/`, 548 tests) gave the same statuses in engine at 1, 2, 4 and 8, code at 1 and 2,
   and the battle parity probes stayed draw-exact between engine and game at 1, 4 and 8, with the same draws as at 1
   (2026-11-13, `work/speed/`). Engine suite wall, A/B twice each, on CPUs 0-11 at `-j 15`: 268/232 s at 1, 216/208 at

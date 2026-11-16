@@ -23,6 +23,8 @@
     Reseeds = 0
     Rand0 = 1            // the state of Math.rand()'s stream, see stableRng()
     Speed = {combat = 1.0, world = 1.0, js = null}  // --speed, see speedUp()
+    SpeedClash = null    // why a mod's own speed-up clashes with --speed, see speedUp()
+    OurAgent = null      // the AI delays --speed set
     Env = "engine"       // code | engine | ui | app | game: what runs the scenarios, see bbtales.py --env
     Auto = false         // --env auto: an env may leave to the next what that one does better
     Has = {}             // the `needs` this env satisfies, set by the driver
@@ -629,16 +631,34 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
 // Battles at Swifter's combat speed: the virtual clock where tactical_state sets it (1 unpaused, 1.5 fleeing), the
 // AI's turn and evaluation delays and the turn bar's slides. Only tactical_state sets Time's speed; the engine's
-// World.setSpeedMult sets it too, through the root table, and keeps its own.
+// World.setSpeedMult sets it too, through the root table, and keeps its own. Scripts read back the speed they set.
+// A mod doing the same (Swifter) would stack with it: a speed vanilla never sets, or AI delays not vanilla's, end the
+// test (speedClash).
+::BBTales.VanillaAgent <- {NewTurnDelayWithFasterMovement = 200, NewTurnDelay = 800, NewEvaluationDelay = 800,
+    CameraAdditionalDelay = 400};  // vanilla config/ai.nut
+::BBTales.VanillaSpeeds <- [0.0, 0.1, 1.0, 1.5];  // vanilla tactical_state's Time.setVirtualSpeed
 ::BBTales.speedUp <- function (_k) {
-    foreach (key in ["NewTurnDelayWithFasterMovement", "NewTurnDelay", "NewEvaluationDelay", "CameraAdditionalDelay"])
+    local ours = {};
+    foreach (key, vanilla in ::BBTales.VanillaAgent) {
+        if (::Const.AI.Agent[key] != vanilla)
+            ::BBTales.SpeedClash = "Const.AI.Agent." + key + " is " + ::Const.AI.Agent[key] + ", not vanilla's " + vanilla;
         ::Const.AI.Agent[key] = ::Math.round(::Const.AI.Agent[key] / _k);
-    local setV = ::Time.setVirtualSpeed, setW = ::World.setSpeedMult, world = {on = false};
-    ::Time.setVirtualSpeed = @(_v) setV.call(::Time, world.on ? _v : _v * _k);
+        ours[key] <- ::Const.AI.Agent[key];
+    }
+    ::BBTales.OurAgent = ours;
+    local setV = ::Time.setVirtualSpeed, getV = ::Time.getVirtualSpeed, setW = ::World.setSpeedMult;
+    local st = {world = false, speed = getV.call(::Time)};
+    ::Time.setVirtualSpeed = function (_v) {
+        if (!st.world && ::BBTales.VanillaSpeeds.find(_v.tofloat()) == null && ::BBTales.SpeedClash == null)
+            ::BBTales.SpeedClash = "Time.setVirtualSpeed(" + _v + ") from " + ::BBTales.repr(::getstackinfos(2).src);
+        st.speed = _v;
+        setV.call(::Time, st.world ? _v : _v * _k);
+    };
+    ::Time.getVirtualSpeed = @() st.speed;
     ::World.setSpeedMult = function (_v) {
-        world.on = true;
+        st.world = true;
         setW.call(::World, _v);
-        world.on = false;
+        st.world = false;
     };
     if ("BBTales_js" in ::getroottable()) ::BBTales_js(::BBTales.Speed.js);
 }
@@ -866,6 +886,17 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         return ::BBTales.begin(::BBTales.Tests[::BBTales.Index++]);
     }
     c.frames++;
+    if (::BBTales.SpeedClash == null && ::BBTales.OurAgent != null)
+        foreach (key, v in ::BBTales.OurAgent)
+            if (::Const.AI.Agent[key] != v)
+                ::BBTales.SpeedClash = "Const.AI.Agent." + key + " set to " + ::Const.AI.Agent[key] + " after --speed's " + v;
+    if (::BBTales.SpeedClash != null) {
+        local why = ::BBTales.SpeedClash;
+        ::BBTales.SpeedClash = null;
+        ::BBTales.OurAgent = null;
+        return ::BBTales.end("--speed and a mod both change the battle speed (" + why + "): run without --speed, "
+            + "or put speed=1 on the tale's mode line");
+    }
     if (c.wait != null) {
         local w = c.wait;
         w.frames++;

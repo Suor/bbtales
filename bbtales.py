@@ -200,7 +200,7 @@ def header(path: Path):
             mods += m[1].split()
     return (mode, opts.get("seed", "bbtest"), opts.get("origin", "scenario.early_access"),
             opts.get("fresh", "1" if mode == "campaign" else "0") == "1", tuple(mods), opts.get("launch", ""),
-            opts.get("rng", "stable") == "free", speed(opts.get("speed", "1")))
+            opts.get("rng", "stable") == "free", speed(opts["speed"]) if "speed" in opts else None)
 
 
 # Swifter's turn bar at the combat speed: each AI turn waits for its slides, on the page's own clock.
@@ -1050,7 +1050,7 @@ def main():
     ap.add_argument("--draws", action="store_true",
                     help="log every draw of the tests with its call site (BBTALES_DRAWS rows; rngdiff.py compares two runs)")
     ap.add_argument("--speed", type=speed, metavar="N|combat=N,world=M",
-                    help="battles' and t.days' speed times this, as Swifter (default 1, or the header's speed=)")
+                    help="battles' and t.days' speed times this, as Swifter (default 1); a header's speed= wins")
     ap.add_argument("--show", action="store_true",
                     help="app and game only: in a window on your screen, one launch at a time, each until you close "
                          "its window")
@@ -1193,7 +1193,8 @@ def main():
                     continue
                 if auto and not (picked.setdefault((env, f), [n for n in names(f) if begin(f, n) == env])):
                     continue
-                groups.setdefault((col, env, mode, seed, origin, fresh, mods, own, f.parent, launch, free, args.speed or fspeed), []).append(f)
+                groups.setdefault((col, env, mode, seed, origin, fresh, mods, own, f.parent, launch, free,
+                                  fspeed or args.speed or (1.0, 1.0)), []).append(f)
 
     if args.linter != "skip":
         import lint
