@@ -549,10 +549,12 @@ class Launch:
                        "--settings", docs / "settings.txt", "--no-steam"] + ([] if self.sound else ["--mute"])
             (self.dir / "app.sh").write_text("#!/bin/sh\nexec " + " ".join(shlex.quote(str(a)) for a in app_cmd) + "\n")
             (self.dir / "app.sh").chmod(0o755)
-            # The page natives bbtales_ui has (t.js, t.shot), shots where its go.
-            env = {"BB_ENGINE_SEED": "1", **os.environ, "BB_ERROR_DIALOG": "0", "BB_TALES_SHOTS": str(self.dir / "logs"),
+            # The page natives bbtales_ui has (t.js, t.shot), shots where its go. Frames as fast as made, as the
+            # original's with vblank off: a test's time is in frames.
+            env = {"BB_ENGINE_SEED": "1", "BB_FRAME_CAP": "1000", **os.environ, "BB_ERROR_DIALOG": "0",
+                   "BB_TALES_SHOTS": str(self.dir / "logs"),
                    "BBGAME_APP": str(self.dir / "app.sh"), "BBGAME_OUT": str(self.dir / "game_out.txt"),
-                   "BBGAME_DISPLAY": f"app{os.getpid()}-{self.idx}", "BBGAME_SHOW": "1" if shown else "",
+                   "BBGAME_DISPLAY": str(200 + (os.getpid() * 64 + self.idx) % 30000), "BBGAME_SHOW": "1" if shown else "",
                    "BBGAME_SOUND": "1" if self.sound else "", "BBGAME_SIZE": f"{settings['video.width']}x{settings['video.height']}"}
             (self.dir / "logs").mkdir(exist_ok=True)
         else:

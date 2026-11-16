@@ -12,7 +12,9 @@ MUTE=(--tmpfs /dev/snd --tmpfs "$R/pulse" --ro-bind /dev/null "$R/pipewire-0" --
 UNSET=(-u PULSE_SERVER -u PIPEWIRE_REMOTE)
 [ -n "$BBGAME_SOUND" ] && MUTE=() UNSET=()
 # Own bus, config and ksycoca, so it leaves the desktop's alone. The GPU: the runner's intel_gpu.sh around this.
-exec bwrap --dev-bind / / --die-with-parent --tmpfs /tmp/.X11-unix \
+# Own network namespace: X clients try a display's abstract socket first, which the private /tmp/.X11-unix doesn't hide,
+# so `:0` inside would be the user's display.
+exec bwrap --dev-bind / / --die-with-parent --unshare-net --tmpfs /tmp/.X11-unix \
     "${MUTE[@]}" \
     env -u DISPLAY -u WAYLAND_DISPLAY "${UNSET[@]}" KWIN_COMPOSE=O2 XDG_CONFIG_HOME="$W/kwin" KDESYCOCA="$W/kwin/ksycoca" \
     dbus-run-session kwin_wayland --virtual --no-lockscreen --socket "bbgame-$BBGAME_DISPLAY" \

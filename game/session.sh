@@ -3,8 +3,7 @@
 # Env: BBGAME_PFX (compat data dir), BBGAME_INSTALL (the install mirror), BBGAME_OUT (output file),
 # BBGAME_DISPLAY (an X display number free on this machine), BBGAME_SIZE (its WIDTHxHEIGHT); BBGAME_SHOW=1: on the user's own display instead.
 # BBGAME_REALTIME=1: frames at the display's pace; BBGAME_SOUND=1: Wine's audio drivers on.
-# BBGAME_APP: a script running the engine's windowed game (`--env app`) in place of the original; a Wayland client.
-[ -n "$BBGAME_APP" ] && exec "$BBGAME_APP" > "$BBGAME_OUT" 2>&1
+# BBGAME_APP: a script running the engine's windowed game (`--env app`) in place of the original.
 P="$HOME/.local/share/Steam/steamapps/common/${BBGAME_PROTON:-Proton - Experimental}"
 if [ -z "$BBGAME_SHOW" ]; then
     # No abstract socket: the host (the Steam client among others) must not reach this display.
@@ -14,6 +13,8 @@ if [ -z "$BBGAME_SHOW" ]; then
     unset XAUTHORITY
     [ -z "$BBTALES_NVIDIA" ] && export __GLX_VENDOR_LIBRARY_NAME=mesa __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 fi
+# An X11 client, as the original: on Wayland the compositor paces its frames at the output's 60 Hz.
+[ -n "$BBGAME_APP" ] && exec env -u WAYLAND_DISPLAY "$BBGAME_APP" > "$BBGAME_OUT" 2>&1
 # BBTALES_NVIDIA=1: the game's OpenGL on the NVIDIA GPU (PRIME offload), KWin and Xwayland stay on Intel.
 [ -n "$BBTALES_NVIDIA" ] && export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia
 export STEAM_COMPAT_DATA_PATH="$BBGAME_PFX"

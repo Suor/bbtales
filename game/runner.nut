@@ -27,12 +27,16 @@ local Page = class {
     function result(_r) { this.Result = _r; }
 };
 ::BBTalesRunner.Page <- Page();
-::BBTalesRunner.js <- function (_code) {
+::BBTalesRunner.page <- function () {
     local p = ::BBTalesRunner.Page;
     if (p.Handle == null) {
         p.Handle = ::UI.connect("ConsoleScreen", p);
         p.Handle.asyncCall("switchExecutionEnviroment", 0);  // ConsoleScreenIdentifier.ExecutionEnviroment.JS
     }
+    return p;
+}
+::BBTalesRunner.js <- function (_code) {
+    local p = ::BBTalesRunner.page();
     local quoted = "\"";
     foreach (c in _code)
         quoted += c == '"' ? "\\\"" : c == '\\' ? "\\\\" : c == '\n' ? "\\n" : c == '\r' ? "\\r" : c.tochar();
@@ -133,6 +137,7 @@ if (::BBTalesRunner.Show) {
             r.Loaded = true;
             if (r.Mode != "campaign") return r.startTests();
             ::BBTales.runBeforeCampaign();
+            r.fades(false);
             r.Frames = 0;
             r.PhaseStart = ::Time.getRealTimeF();
             if (r.Load != null) {
@@ -143,8 +148,14 @@ if (::BBTalesRunner.Show) {
             r.Phase = "new";
             return;
         case "load":
-            // world_state ignores a load within 4 s of real time after the game's start; the windowed engine boots faster.
-            if (::Time.getRealTimeF() <= 4.1) return;
+            // world_state ignores a load within 4 s of real time after the game's start: its last load is set long
+            // past as it's added, before its onInit loads.
+            local add = ::RootState.add;
+            ::RootState.add = function (_name, _script) {
+                local o = add.call(this, _name, _script);
+                if (_name == "WorldState" && o != null) o.m.CampaignLoadTime = -100.0;
+                return o;
+            };
             // A snapshot (bbtales.py --snapshot): the campaign a launch with the same seed, origin and mods saved.
             ::RootState.get("MainMenuState").campaign_menu_module_onLoadPressed(r.Load);
             r.PhaseStart = ::Time.getRealTimeF();
@@ -240,8 +251,15 @@ if (::BBTalesRunner.Show) {
     if (w.frames + 1 >= w.max && ::Time.getRealTimeF() - w.__since < hold) w.frames = w.max - 2;
 }
 
+// The loading screen's fades in and out (800 ms each, real time), off while the runner starts the campaign.
+::BBTalesRunner.fades <- function (_on) {
+    ::BBTales_js("(function (s) { if (!s) return; if (!('bbDelay' in s)) s.bbDelay = s.mFadeInOutDelay; "
+        + "s.mFadeInOutDelay = " + (_on ? "s.bbDelay" : "0") + "; })(Screens.LoadingScreen)");
+}
+
 ::BBTalesRunner.campaignStarted <- function () {
     local r = ::BBTalesRunner;
+    r.fades(true);
     r.mark("campaign");
     ::World.State.setPause(true);
     if (r.Snapshot != null) ::World.State.saveCampaign(r.Snapshot);
