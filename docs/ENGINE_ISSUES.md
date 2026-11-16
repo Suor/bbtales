@@ -1,7 +1,30 @@
 # Engine issues and divergences that matter for mod tests
 
 The engine is not the original game. Here is where the difference showed, with the probes and the evidence. The
-README's "Engine issues" lists them one line each; `upstream/probes/` holds probes of several.
+short list is first; `upstream/probes/` holds probes of several.
+
+## In short
+
+- Without `--env ui` the UI is a stub client: the mods' `ui/` JS and CSS never run. JS→Squirrel callbacks
+  can be called by hand (`screen.onButtonPressed(0)`).
+- `typeof x = y` doesn't compile in the engine's 3.2. Legends 19.4.23 has one, so bbtales mounts a patched copy
+  (`ZIP_PATCHES` in `bbtales.py`, `work/patched/`).
+- `World.getRoster(id)` of a missing id returns null in the engine and raises in the original. `::BBT.recruit` handles
+  it.
+- No Fangshire DLC here: the starting stash lacks its helm, which shifts the RNG.
+- The AI playing the company reports `PlayerRetreated` (3) even after a win: assert on `t.result.survivors`.
+- Modern Hooks' "error and quit" doesn't quit headless: assert on `::Hooks.Popup.m.ForceQuit`, allow the errors.
+- An error inside a script a native calls (`create()` under `::new(...)`, an `acall`) is a `SCRIPT_ERROR` a `try` around
+  the native never sees: the native returns (`::new` the half-built instance) and the caller goes on.
+- Unreachable objects are collected only when a battle ends, so weak refs to things destroyed in battle stay non-null
+  until then.
+- Reforged 0.8.18's experimental AI logs `onRemovedFromMap activeEntity null` in some AI battles headless:
+  `::BBT.tolerateRfAI()`.
+- A script error at a file's top level is logged (`Failed to execute script file`) and the load goes on, as in the
+  original: `::new` of that class gives null.
+- `tofloat()` keeps 64 bits while float literals are f32, so `require("stdlib >= 2.6")` fails at boot.
+- `DialogScreen.show` starts animating a frame late with the stub, unlike the original and the real page.
+- `setBrightness` scales the current color, as the original's: `0.1` then `1.0` leaves a sprite dark.
 
 ## The engine
 
@@ -49,7 +72,7 @@ README's "Engine issues" lists them one line each; `upstream/probes/` holds prob
   divergence; Legends boots and plays anyway.
 - **`data_014.dat` breaks vanilla.** The install's `data_014.dat` (a Russian translation from May 2026) overrides
   ~2000 scripts from before the Nov 9 game update. With it, booting fails with `the index 'BanditMarauder' does not
-  exist`. bbtales leaves it out (`BBTALES_SKIP_DATS`), so tests run in English vanilla 1.5.2.
+  exist`. bbtales mounts only the game's own archives (`INTERNALS.md`), so tests run in English vanilla 1.5.2.
 - **No Fangshire DLC here** (`dlc_fangshire`, `data_002`). The starting stash lacks the Fangshire helm, which shifts
   the RNG from there on. That is why the engine's `parity` test fails here on 155 campaign probe keys (all menu
   probes match): not an engine bug.

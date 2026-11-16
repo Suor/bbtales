@@ -35,7 +35,7 @@ From the two versions' `sqbaselib.cpp`, and met in the full `--env game` run (20
   hash, an RNG) gives other numbers than on 3.2.
 
 A lambda reading the enclosing function's `vargv` works in both. `World.getRoster(id)` of a missing id raises in the
-game (README, "Engine issues").
+game (`ENGINE_ISSUES.md`).
 
 ## The lint
 

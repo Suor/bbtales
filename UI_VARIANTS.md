@@ -1,10 +1,10 @@
 # UI variants for mod tests: the mods' JS in bbtales
 
-bbtales's default UI is a stub client (README, "Engine issues"): the mods' `ui/` JS never runs. Two ways to run it.
+bbtales's default UI is a stub client (`docs/ENGINE_ISSUES.md`): the mods' `ui/` JS never runs. Two ways to run it.
 
 ## Variant 1: jsdom
 
-Removed after `60993e5`: no faster than Chromium, and it lacked layout, paint and the mouse (README, "The real UI page").
+Removed after `60993e5`: no faster than Chromium, and it lacked layout, paint and the mouse (`docs/INTERNALS.md`, "The real UI page").
 
 The game's real UI page — vanilla `ui/` from the archives (~51k lines of JS with jQuery, jQuery UI, Velocity) and
 every mod's registered JS and CSS — in jsdom 30.1.3 under Node 26, joined to the engine by the Coherent protocol.
@@ -189,7 +189,7 @@ bbtales --env ui autopilot/tales/tale_ui_page*.nut    # files with `// needs: ui
 
 Engine: branch `bbtales` of `~/projects/bbm/3rdparty/modern-bb-engine` (`BBTALES_ENGINE`); `bbtales.py` builds
 `engine/`'s `bbtales_ui` with the `cef` feature (CEF's ~1.8 GB distribution in `target/`). Scenario API (`t.js`, `t.untilJs`, `t.shot`) and
-pitfalls: README, "The real UI page".
+pitfalls: README, "Pitfalls".
 
 Commits on `bbtales`:
 

@@ -1,7 +1,28 @@
 # The original game under bbtales
 
 How `--env game` runs a launch in the original Battle Brothers, how it's kept away from the user's game, and what it
-measured. The README's "The original game" says how to use it.
+measured.
+
+## In short
+
+The Steam install's Windows build, 1.5.2.3, under Proton, with nothing on the screen. Use it to check what the engine
+may get wrong: the Squirrel 3.0 VM, the natives, the real page. `--env engine,game` gives the divergences matrix.
+
+- One launch at a time on the machine: `-j` above 1 is an error, parallel bbtales runs queue.
+- No Steam client needed, running or not: the game's `steam_api.dll` is replaced by an emulator, so launches don't
+  show you in game in Steam or count as playtime. The game files still come from the Steam install.
+- The exe is unpacked: `work/game/install/win32/` is symlinks to the Steam install's `win32/`, but `BattleBrothers.exe`
+  there is the Steam one with its DRM wrapper (SteamStub) removed by Steamless (set up once, README's Setup). bbtales
+  makes it at the first launch and again when the Steam exe changes (its sha256 is in `BattleBrothers.exe.sha256`
+  beside it).
+- Steam's API is emulated: `win32/steam_api.dll` is gbe_fork's (release-2026_09_27, x86, downloaded by bbtales into
+  `work/tools/gbe_fork/` and checked by sha256; `7z` extracts it), with as owned exactly the DLCs your Steam installed.
+- Your prefix, saves, config and log aren't touched: the install and the Proton prefix are bbtales' own, in
+  `work/game/`. The display is the launch's own KWin and Xwayland, silent unless `--sound`.
+- Campaign launches load a snapshot of the campaign start by default (`--snapshot`, keyed by the game's exe): ~15 s
+  less a launch than generating the world. The first run with a key makes them.
+- The page: `t.js` evaluates through the vanilla `ConsoleScreen`'s eval, its calls run inline as in the engine, no
+  Modern Hooks needed. `t.shot` is the whole display (`import`), taken a few frames later, once the log shows it.
 
 ## How a launch runs
 

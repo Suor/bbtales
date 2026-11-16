@@ -1,8 +1,19 @@
 # Determinism across envs (2026-11-13)
 
 A battle plays out draw for draw the same in the engine and the original game (`--env game`). So a divergence
-between them is a real difference, not AI or RNG noise. This doc is what it took and what is still left; the
-README's "Determinism across envs" has the short version and how to trace a run.
+between them is a real difference, not AI or RNG noise. This doc is what it took, what is still left and how
+to trace a run. `bbtales.nut` pins what a battle draws on frame timing or the wall clock, and gives every env the same
+gameplay settings; `--no-stable-rng` and `rng=free` drop the pins.
+
+## Where two runs part
+
+- Each wait's end logs the test's 2-arg `Math.rand` draws as an `RNG` line of the report: a count and Enduriel's
+  running hash, a mark every 2000. E.g. `RNG battle: draws 0..8788 hash 485187 marks 2000:52951 ...`. The count
+  restarts with each test.
+- `--draws` also logs every draw and reseed with its call site (4 frames). An AI pick comes with whose it is and every
+  behaviour's score.
+- `rngdiff.py <launch dir A> <launch dir B> [-k NAME]` prints the first draw where two runs part, with the draws
+  before it and both stacks.
 
 ## Pinned
 

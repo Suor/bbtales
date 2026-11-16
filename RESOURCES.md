@@ -149,7 +149,7 @@ What it shows:
 
 ### The original game (`--env game`, 2026-11-12)
 
-The same `bench/b_menu.nut`, `b_campaign.nut`, `b_battle.nut` in the original (README, "The original game"), 3 runs
+The same `bench/b_menu.nut`, `b_campaign.nut`, `b_battle.nut` in the original (`docs/ORIGINAL_GAME.md`), 3 runs
 each, menu, campaign and battle alternating, everything (Python, KWin, Xwayland, Wine, the game) pinned to CPU 2:
 one P-core thread, not the matrix's 2-3, as the game runs on one CPU. Wall is bbtales's, from the start of `launch.sh`
 to its end (the game quits by itself); "menu" and "campaign" are the runner's marks, the game's real time since its
@@ -286,7 +286,7 @@ identical in 3 runs (Reforged's battles included).
 | --- | --- | --- | --- |
 | Longest launch first (walls of earlier runs, `work/walls.json`; new launches first) | nicknames 21.4 → 20.1 s, fun_facts 11.7 → 11.2, autopilot 26.7 → 25.1, other26 71.4 → 69.8, thirdparty 13.5 → 12.8; about the run-to-run spread, the longest launch stays the bound | identical (3 runs) | yes, default |
 | `-j` default 4 → 3/4 of the CPUs (15 here) | other26 at `-j` 6/8/12/16/20: 105.0 / 86.7 / 69.8 / 62.8 / 61.6 s; CPU 620 / 674 / 810 / 960 / 1120 s (E-cores and shared P-core threads do less per second); PSS 1.7 / 2.1 / 2.7 / 3.2 / 3.7 GB. autopilot (bound by a 24 s launch): 27.7 / 25.3 / 25.1 / 24.2 / 24.7 | independent of `-j` | yes |
-| `--snapshot`: the campaign saved at a launch's start, loaded through the main menu by later launches with the same seed, origin, mods (built zips by content) and engine, instead of worldgen; files with `beforeCampaign` excluded | campaign phase 2–5 s → 0.4 s. Packed, `-j 12`, snapshots there (2 runs, both given): nicknames 21.4 → 14.8 / 14.4 s (CPU 81 → 31 / 29 s), fun_facts 11.7 → 8.9 / 9.9, autopilot 26.7 → 21.1 / 21.3, other26 71.4 → 52.4 / 52.1 (CPU 812 → 569 / 597 s), thirdparty 13.5 → 10.5 / 12.1. Making them costs nothing measurable (a run after an engine rebuild, which changes every key: 21.6, 11.6, 25.1, 71.2, 14.4 s). `--isolate` nicknames `-j 16`: 31.2 → 8.7 s (CPU 441 → 69 s) | not identical: packed, 3 tests change (autopilot `behaviors::unbag shield…`, `stress_a::vs Zombies.`, immortal_warriors `core::an immortal killed in battle…`) and nicknames' `reforged_bp` launch (Reforged 0.8.18 + Black Pyramid) can't load the save (`item_container.onDeserialize`: `parameter 1 has an invalid type 'null'`), losing its 3 tests; `--isolate`: only that launch | opt-in `--snapshot`; since then it implies `--stable-rng` and restores the unsaved faction-update state: statuses equal `--stable-rng`'s in all five suites but for that launch (README Speed) |
+| `--snapshot`: the campaign saved at a launch's start, loaded through the main menu by later launches with the same seed, origin, mods (built zips by content) and engine, instead of worldgen; files with `beforeCampaign` excluded | campaign phase 2–5 s → 0.4 s. Packed, `-j 12`, snapshots there (2 runs, both given): nicknames 21.4 → 14.8 / 14.4 s (CPU 81 → 31 / 29 s), fun_facts 11.7 → 8.9 / 9.9, autopilot 26.7 → 21.1 / 21.3, other26 71.4 → 52.4 / 52.1 (CPU 812 → 569 / 597 s), thirdparty 13.5 → 10.5 / 12.1. Making them costs nothing measurable (a run after an engine rebuild, which changes every key: 21.6, 11.6, 25.1, 71.2, 14.4 s). `--isolate` nicknames `-j 16`: 31.2 → 8.7 s (CPU 441 → 69 s) | not identical: packed, 3 tests change (autopilot `behaviors::unbag shield…`, `stress_a::vs Zombies.`, immortal_warriors `core::an immortal killed in battle…`) and nicknames' `reforged_bp` launch (Reforged 0.8.18 + Black Pyramid) can't load the save (`item_container.onDeserialize`: `parameter 1 has an invalid type 'null'`), losing its 3 tests; `--isolate`: only that launch | opt-in `--snapshot`; since then it implies `--stable-rng` and restores the unsaved faction-update state: statuses equal `--stable-rng`'s in all five suites but for that launch (`docs/INTERNALS.md`, Speed) |
 | Skipping the 260 frames before a load at a fresh process | world_state ignores a load within 4 s of real time after its start too; `--snapshot` waits them (~0.15 s) | — | no (needed) |
 | Caching the built mod zips | the whole driver side is 0.33 s for 26 mods | — | no (nothing to gain) |
 | Runner per-frame overhead (eval + `tick` compiled each frame) | < 0.5 % of a launch in `perf` | — | no |
@@ -341,7 +341,7 @@ top).
 
 ## Headless engine vs UI: resources
 
-What each env can do: README, "Envs"; what the headless stub client answers: `docs/ENGINE_ISSUES.md`, "The engine".
+What each env can do: `docs/INTERNALS.md`, "Envs"; what the headless stub client answers: `docs/ENGINE_ISSUES.md`, "The engine".
 
 Resources: a headless launch to a campaign is 2.2 s, 1 core, 115–260 MB; the UI run of the same is ~4.6 s, ~1 core
 on average, 1.07 GB RSS (0.73 GB PSS) with KWin and CEF, plus the GPU, and one at a time per KWin (bb locks its
