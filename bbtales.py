@@ -9,30 +9,29 @@ Each tale file starts with header comments:
     // needs: worldgen          (optional: skipped in envs that lack it)
 Files with the same header share one game launch. See README.md.
 """
-import argparse, concurrent.futures, contextlib, tempfile, hashlib, html, itertools, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
+import argparse, concurrent.futures, contextlib, functools, tempfile, hashlib, html, itertools, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
 from pathlib import Path
 import store
-from config import HERE, MODS as MODS_ROOT, STDLIB, ENGINE, GAME_DATA, WORK, BIN_DIR, built, engine_bin
+from config import HERE, CONFIG, DEV_DIRS, ENGINE, GAME_DATA, WORK, BIN_DIR, built, engine_bin
 
 BIN = BIN_DIR / "bbtales"
 BIN_UI = BIN_DIR / "bbtales_ui"
 BIN_APP = BIN_DIR / "bb"  # the engine's windowed game: `--env app`
-# data_014.dat here is a stale Russian translation that breaks the current game's scripts.
-SKIP_DATS = set(os.environ.get("BBTALES_SKIP_DATS", "data_014.dat").split(","))
+DATS = set()  # the game's archives a launch mounts (--dats)
 CODETEST = HERE / "code"
 ENVS = ("code", "engine", "ui", "app", "game")
 ALL = ("code", "engine", "ui")
 AUTO = ("code", "engine", "ui")  # cheapest first
 AUTO_ENVS = WORK / "auto_envs.json"  # --env auto: the env each test ran in last time
-# What each env provides of what a test or file may declare in `needs` (README, "Envs").
+# What each env provides of what a test or file may declare in `needs` (README, "Tales").
 HAS = {"code": {"ct"}, "engine": {"worldgen", "map"},
        "ui": {"worldgen", "map", "ui", "page"},
        "app": {"worldgen", "map", "ui", "page"},
        "game": {"worldgen", "map", "ui", "page"}}
-# The original game under Proton (`--env game`, README "The original game"): its isolated install and prefix.
+# The original game under Proton (`--env game`, docs/ORIGINAL_GAME.md): its isolated install and prefix.
 GAME_INSTALL = GAME_DATA.parent
 GAME_WORK = WORK / "game"
-PROTON = Path.home() / ".local/share/Steam/steamapps/common" / os.environ.get("BBTALES_PROTON", "Proton - Experimental")
+PROTON = Path.home() / ".local/share/Steam/steamapps/common" / CONFIG.get("proton", "Proton - Experimental")
 STEAMLESS = WORK / "tools/steamless/v3.1.0.5"  # its wine prefix: ../pfx
 # gbe_fork, a Steam API emulator, in place of the game's steam_api.dll: the game runs without the Steam client.
 STEAM_EMU = ("https://github.com/Detanup01/gbe_fork/releases/download/release-2026_09_27/emu-win-release-vs22.7z",
@@ -41,7 +40,7 @@ GAME_STALL = 120  # seconds the game may use no CPU before it's taken for hung
 GAME_QUIT_GRACE = 20  # seconds the game gets to quit after the runner's EXIT before it's killed
 GAME_LOCK = threading.Lock()  # one launch at a time: they share the prefix
 # Edits applied to a copy of a third-party zip (work/patched/, same file name) for engine divergences:
-# {zip name: [(file in zip, old text, new text)]}. Each is in the README's Engine issues.
+# {zip name: [(file in zip, old text, new text)]}. Each is in docs/ENGINE_ISSUES.md.
 ZIP_PATCHES = {
     # Squirrel 3.0 compiles `typeof x = y` (the condition is then y, truthy); 3.2 rejects it.
     "mod_legends-19.4.23.zip": [("scripts/entity/world/camp/buildings/hunter_building.nut",
@@ -109,11 +108,43 @@ def log(*a):
 
 # --- Setup ---
 
+def game_dats():
+    """The game's own archives, vanilla and DLCs: the files of its installed Steam depots. Others there (a
+    translation, say) are a player's additions."""
+    lib = GAME_INSTALL.parent.parent.parent
+    acf = lib / "steamapps/appmanifest_365360.acf"
+    caches = [lib / "depotcache", lib / "steamapps/depotcache", Path("~/.local/share/Steam/depotcache").expanduser()]
+    names = set()
+    for depot, manifest in re.findall(r'"(\d+)"\s*\{\s*"manifest"\s+"(\d+)"', acf.read_text() if acf.exists() else ""):
+        for m in (c / f"{depot}_{manifest}.manifest" for c in caches):
+            if m.exists():
+                names.update(x.decode() for x in re.findall(rb"data\\(data_\d+\.dat)", m.read_bytes()))
+                break
+    return names
+
+
+def pick_dats(spec):
+    """--dats: comma-separated changes to the game's own archives: `all` (every data_*.dat there), `+name`, `-name`."""
+    have = {p.name for p in GAME_DATA.glob("data_*.dat")}
+    out = game_dats()
+    if not out:
+        log(f"bbtales: no Steam depot manifests of the game, so every archive in {GAME_DATA} is mounted")
+        out = set(have)
+    for t in filter(None, spec.split(",")):
+        if t == "all":
+            out = set(have)
+        elif t[0] in "+-" and t[1:] in have:
+            (out.add if t[0] == "+" else out.discard)(t[1:])
+        elif t != "game":
+            sys.exit(f"bbtales: --dats: {t!r}, want all, game, +name or -name of the data_*.dat in {GAME_DATA}")
+    return out & have
+
+
 def shadow_data():
-    """A data dir of symlinks to the game's archives, minus SKIP_DATS: the game's dir is never touched."""
+    """A data dir of symlinks to the archives of DATS: the game's dir is never touched."""
     d = WORK / "gamedata"
     d.mkdir(parents=True, exist_ok=True)
-    want = {p.name: p for p in GAME_DATA.glob("data_*.dat") if p.name not in SKIP_DATS}
+    want = {n: GAME_DATA / n for n in DATS}
     want["gfx"] = GAME_DATA / "gfx"
     for p in d.iterdir():
         if p.name not in want:
@@ -164,7 +195,7 @@ def mount(entries, env, built):
     for e in entries:
         if e.source == "dev":
             if env == "code":
-                out.append("stdlib" if e.dir == STDLIB else e.dir.name if e.dir.parent == MODS_ROOT else str(e.dir))
+                out.append(str(e.dir))
                 continue
             if e.dir not in built:
                 built[e.dir] = store.build_dev(e, WORK / "built")
@@ -297,6 +328,11 @@ def wrap(path: Path, out: Path):
 SNAPSHOTS = WORK / "snapshots"
 
 
+@functools.cache
+def content_hash(path, mtime_ns):
+    return hashlib.sha1(path.read_bytes()).hexdigest()
+
+
 def snapshot_key(seed, origin, zips, files, env="engine"):
     """The campaign a launch starts, as a cache key; None if its files may change it (`beforeCampaign`) or opt out
     (`snapshot=0`: they read what the campaign's start left in memory)."""
@@ -304,8 +340,9 @@ def snapshot_key(seed, origin, zips, files, env="engine"):
            for t in (f.read_text() for f in files + [i for f in files for i in includes(f)])):
         return None
     made_by = GAME_INSTALL / "win32/BattleBrothers.exe" if env == "game" else BIN_APP if env == "app" else BIN  # saves differ
-    parts = [seed, origin, str(made_by), str(made_by.stat().st_mtime_ns), *sorted(SKIP_DATS)]
-    for p in [*zips, *sorted(GAME_DATA.glob("data_*.dat"))]:
+    # By content: a rebuild that changed nothing (`built` touches the binary) keeps the snapshots.
+    parts = [seed, origin, str(made_by), content_hash(made_by, made_by.stat().st_mtime_ns)]
+    for p in [*zips, *(GAME_DATA / n for n in sorted(DATS))]:
         st = p.stat()
         # Zips built here are rewritten every run: by content. The rest by size and time.
         parts += [str(p), hashlib.sha1(p.read_bytes()).hexdigest() if p.is_relative_to(WORK / "built")
@@ -362,8 +399,8 @@ class Launch:
                 if inc not in files:
                     files.append(inc)
             files.append(f)
-        for f in files:
-            w = self.dir / f.name
+        for i, f in enumerate(files):
+            w = self.dir / f"{i}_{f.name}"
             wrap(f, w)
             self.names[str(w)] = str(f)
             scripts.append(w)
@@ -596,7 +633,7 @@ def game_win32():
                                     ((stamp, sha), (emu_stamp, STEAM_EMU[1]))):
         return
     if not (STEAMLESS / "Steamless.CLI.exe").exists():
-        sys.exit(f"bbtales: --env game needs Steamless in {STEAMLESS} (README, \"The original game\")")
+        sys.exit(f"bbtales: --env game needs Steamless in {STEAMLESS} (README, \"Setup\")")
     log("bbtales: unpacking the game's exe with Steamless")
     tmp = WORK / "tools/steamless/run"
     shutil.rmtree(tmp, ignore_errors=True)
@@ -790,11 +827,9 @@ def known_errors():
 
 def label(f: Path):
     """A tale file as `<mod>/<stem>`: the matrix's and the totals' key."""
-    f = f.resolve()
-    if f.is_relative_to(HERE):
-        return "/".join(f.relative_to(HERE).parts[-2:-1] + (stem(f),))
-    rel = f.relative_to(MODS_ROOT) if f.is_relative_to(MODS_ROOT) else f
-    return "/".join([x for x in rel.parts[:-1] if x != "tales"] + [stem(f)])
+    parts = f.resolve().parts[:-1]
+    i = max((i for i, x in enumerate(parts) if x == "tales"), default=len(parts)) - 1
+    return "/".join([x for x in parts[i:] if x != "tales"] + [stem(f)])
 
 
 TTY = sys.stdout.isatty()
@@ -982,7 +1017,7 @@ def locked(st, entries, f):
     out = []
     for x in entries:
         if x["source"] == "dev":
-            e = st.dev_entry(x["id"])
+            e = st.dev_entry(x["id"], Path(x["dir"]) if "dir" in x else None)
             if e.version != x["version"]:
                 log(f"bbtales: --lock: the working copy of {x['id']} is {e.version} now, was {x['version']}")
         elif x["source"] == "stub":
@@ -1028,6 +1063,9 @@ def main():
     ap.add_argument("-r", dest="mods", action="append", default=[], metavar="SPEC",
                     help="a mod spec (README, \"Mods\") for every launch, replacing the header's of that mod or added; "
                          "several of one mod = a run per version; '*@latest' = the newest of every third-party mod")
+    ap.add_argument("--dats", default=CONFIG.get("dats", "game"),
+                    help="the game's archives mounted: its own (vanilla and DLCs) by default; all, or comma-separated "
+                         "+name/-name, e.g. +data_014.dat (docs/INTERNALS.md)")
     ap.add_argument("--lock", type=Path, help="mount exactly the mods of a previous run's mods.lock (or its run dir)")
     ap.add_argument("--isolate", action="store_true", help="one launch per test (slower, no shared state)")
     ap.add_argument("--snapshot", action=argparse.BooleanOptionalAction,
@@ -1116,13 +1154,17 @@ def main():
     if args.sound and (bad := [e for e in envs if e not in ("app", "game")]):
         sys.exit(f"bbtales: --sound is only for --env app and game: {bad[0]} has none")
 
+    DATS.update(pick_dats(args.dats))
     data = shadow_data()
     built_zips = {}
     groups = {}
     skipped = {e: [] for e in envs}  # (file, what it needs) of files no launch runs in that env
     try:
-        st = store.Store()
         overrides = store.parse_specs([m for m in args.mods if not m.startswith("*")])
+        # Working copies: the tales' own mods, those named by path, then the config's.
+        own_dirs = [f.resolve().parent.parent for f in args.files if f.resolve().parent.name == "tales"]
+        named = [s.path for f in args.files for s in store.parse_specs(header(f.resolve())[4], f.resolve().parent)]
+        st = store.Store(own_dirs + [p for p in named + [s.path for s in overrides] if p] + DEV_DIRS)
     except store.SpecError as e:
         sys.exit(f"bbtales: {e}")
     latest = any(m.startswith("*@latest") for m in args.mods)
@@ -1148,11 +1190,11 @@ def main():
                         sys.exit(f"bbtales: --lock: {label(f)} ({col}) isn't in {args.lock}")
                     entries = locked(st, found, f)
                 else:
-                    entries = store.resolve(st, store.parse_specs(mods), own, stubs(f))
+                    entries = store.resolve(st, store.parse_specs(mods, f.parent), own, stubs(f))
                     if latest:
                         newest = [f"{e.id}{'[' + e.variant + ']' if e.variant else ''}@latest" for e in entries
                                   if e.source not in ("dev", "stub") and e.id not in st.dev]
-                        entries = store.resolve(st, store.parse_specs(list(apply_overrides(mods, store.parse_specs(newest)))),
+                        entries = store.resolve(st, store.parse_specs(list(apply_overrides(mods, store.parse_specs(newest))), f.parent),
                                                 own, stubs(f))
             except store.SpecError as e:
                 sys.exit(f"bbtales: {label(f)}: {e}")
@@ -1231,7 +1273,7 @@ def main():
         zips = mount(entries, env, built_zips)
         if env == "code":
             import codetest
-            zips = codetest.build_vfs(zips, MODS_ROOT, True)
+            zips = codetest.build_vfs(zips, HERE, True)
         return zips
 
     def new_launch(col, env, spec, entries, zips, fs, only):

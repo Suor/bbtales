@@ -1,29 +1,42 @@
-"""Where the runner finds the user's trees: each path overridable by its env var."""
-import functools, os, subprocess, sys, time
+"""Where the runner finds things: defaults that work anywhere, each overridable in bbtales.toml (README, "Setup")."""
+import functools, glob, os, re, subprocess, sys, time, tomllib
 from pathlib import Path
-
-
-def _path(var, default):
-    return Path(os.environ.get(var, default)).expanduser()
-
 
 HERE = Path(__file__).resolve().parent
 WORK = HERE / "work"
-BBM = _path("BBTALES_BBM", "~/projects/bbm")
-# The user's mods: <mod>/Makefile builds one, <mod>/tales/ holds its tests (tale_*.nut).
-MODS = _path("BBTALES_MODS", BBM / "mods")
-STDLIB = _path("BBTALES_STDLIB", BBM / "stdlib")
-# Built from these working copies with @dev, besides the dirs of MODS.
-DEV_DIRS = [STDLIB, _path("BBTALES_ROSETTA", BBM / "rosetta")]
-# Collected third-party zips with their indices (the store).
-SOURCES = _path("BBTALES_SOURCES", BBM / "service/sources")
+# The repo's own file over the user's.
+CONFIG = {}
+for _f in (Path("~/.config/bbtales/config.toml").expanduser(), HERE / "bbtales.toml"):
+    if _f.exists():
+        CONFIG.update(tomllib.loads(_f.read_text()))
+
+
+def _path(key, default):
+    v = CONFIG.get(key)
+    return Path(v).expanduser() if v else default
+
+
+def steam_app(appid):
+    """The install dir of a Steam app, from the libraries Steam knows of."""
+    vdf = Path("~/.local/share/Steam/steamapps/libraryfolders.vdf").expanduser()
+    for lib in re.findall(r'"path"\s+"([^"]+)"', vdf.read_text() if vdf.exists() else ""):
+        acf = Path(lib) / f"steamapps/appmanifest_{appid}.acf"
+        if acf.exists():
+            return acf.parent / "common" / re.search(r'"installdir"\s+"([^"]+)"', acf.read_text())[1]
+    return None
+
+
+# Working copies `id@dev` builds, besides the tales' own mods and header paths; globs fine.
+DEV_DIRS = [Path(p) for d in CONFIG.get("dev", []) for p in sorted(glob.glob(os.path.expanduser(d)))]
+# Collected third-party zips with their indices: the store, besides mods/.
+SOURCES = _path("sources", WORK / "sources")
 # modern-bb-engine on branch bbtales: the checkout engine/ (bbtales's binaries) builds against.
-ENGINE = _path("BBTALES_ENGINE", BBM / "3rdparty/modern-bb-engine")
-# The engine's binaries: rebuilt from ENGINE when stale, unless BBTALES_BIN points elsewhere.
-BIN_DIR = _path("BBTALES_BIN", ENGINE / "target/release")
-GAME_DATA = _path("BBTALES_GAME_DATA", "~/.local/share/Steam/steamapps/common/Battle Brothers/data")
-# coverage.json and report.html: what the runner found in the user's mods.
-COVERAGE = _path("BBTALES_COVERAGE", MODS / "_scripts/coverage")
+ENGINE = _path("engine", HERE / "engine/modern-bb-engine")
+FORK = "https://github.com/Suor/modern-bb-engine"
+# The engine's binaries: rebuilt from ENGINE when stale, unless `bin` points elsewhere.
+BIN_DIR = _path("bin", ENGINE / "target/release")
+GAME_DATA = _path("game_data", (steam_app(365360) or Path("~/.local/share/Steam/steamapps/common/Battle Brothers")
+                                .expanduser()) / "data")
 
 
 def engine_bin(name, *features):
@@ -46,14 +59,20 @@ def built(crate, out, *args):
     path = BIN_DIR / out
     if BIN_DIR != ENGINE / "target/release":
         if not path.exists():
-            sys.exit(f"bbtales: no {path} in BBTALES_BIN")
+            sys.exit(f"bbtales: no {path} in the config's bin")
         return path
+    if not (ENGINE / "Cargo.toml").exists():
+        if "engine" in CONFIG:
+            sys.exit(f"bbtales: no engine checkout at {ENGINE}, the config's `engine`")
+        print(f"Cloning the engine into {ENGINE} ...", flush=True)
+        if subprocess.run(["git", "clone", "-b", "bbtales", "--recurse-submodules", FORK, ENGINE]).returncode:
+            sys.exit("bbtales: cloning the engine failed")
     if path.exists() and path.stat().st_mtime >= _sources_mtime():
         return path
     print(f"Rebuilding {out} ...", end=" ", flush=True)
     t0 = time.monotonic()
     link = HERE / "engine/modern-bb-engine"
-    if not link.is_symlink() or os.readlink(link) != str(ENGINE):
+    if link != ENGINE and (not link.is_symlink() or os.readlink(link) != str(ENGINE)):
         link.unlink(missing_ok=True)
         link.symlink_to(ENGINE)
     # Run from the engine checkout for its .cargo/config.toml (CEF_PATH, cmake's policy) and toolchain;

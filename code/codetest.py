@@ -2,12 +2,10 @@
 """bbtales's code env: the vanilla scripts and the mods in the plain `squirrel` interpreter. See README.md."""
 import functools, hashlib, os, re, subprocess, sys, time
 from pathlib import Path
-from config import BBM, MODS as MODS_ROOT, STDLIB, ENGINE, built
+from config import CONFIG, ENGINE, built
 
 HERE = Path(__file__).resolve().parent
-VANILLA = Path(os.environ.get("CODETEST_VANILLA", BBM / "base/scripts-base"))
-# The same framework zips bbtales mounts, so both approaches test against the same versions.
-FW_ZIPS = [HERE.parent / "mods" / z for z in ("mod_modern_hooks-0.7.0.zip", "mod_msu-1.9.0.zip")]
+VANILLA = Path(os.environ.get("CODETEST_VANILLA", CONFIG.get("vanilla_scripts", "scripts-base"))).expanduser()
 WORK = HERE / "work"
 GAMEDATA = Path(os.environ.get("CODETEST_GAMEDATA", HERE.parent / "work/gamedata"))
 # sqbb/ on the original's own Squirrel 3.0 (sq30/build.sh); True (bbtales --sq32): on the engine's fork, 3.2 with the
@@ -62,18 +60,12 @@ def mod_dir(root: Path):
 
 
 def layers(token: str, base: Path):
-    if token == "fw":
-        return [["zip", z.absolute()] for z in FW_ZIPS] + [mod_dir(STDLIB)]
     p = Path(os.path.expanduser(token))
     if token.endswith(".zip"):
         return [["zip", (base / p).absolute()]]
-    if "/" in token:
-        return [mod_dir(base / p)]
-    if token == "stdlib":
-        return [mod_dir(STDLIB)]
-    d = MODS_ROOT / token
+    d = base / p
     if (d / "Makefile").exists():
-        subprocess.run(["make", "-s", "include"], cwd=d, stdout=subprocess.DEVNULL, check=False)
+        subprocess.run(["make", "-s", "include"], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     return [mod_dir(d)]
 
 
@@ -87,7 +79,7 @@ def build_vfs(mods, base: Path, cnut: bool):
     rows += [l for tok in mods for l in layers(tok, base)]
     # The data dir's listing, as mods read it to detect other mods by file name.
     rows += [["name", f"data/{Path(os.path.expanduser(t)).stem}" if t.endswith(".zip") else f"data/mod_{Path(t).name}_TMP"]
-             for t in mods if t != "fw"]
+             for t in mods]
     text = "".join("\t".join(map(str, r)) + "\n" for r in rows)
     vfs = WORK / "sqbb/vfs" / hashlib.md5(text.encode()).hexdigest()[:12]
     if not (vfs / "vfs.layers").exists():

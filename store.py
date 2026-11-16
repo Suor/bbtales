@@ -1,10 +1,12 @@
 """Mod specs, the mod store and the resolver behind `// mods:` headers, `-r` and `--lock` (README, "Mods").
 
 A spec is `id[variant]` followed by a version spec (`==0.9.3`, `~=0.9`, `>=1.8,<1.9`) or a source
-(`@dev`, `@latest`, `@nexus:<mod>/<file>`, `@sha:<prefix>`), or nothing (the newest release in the store).
+(`@dev`, `@<path>` of a working copy, `@latest`, `@nexus:<mod>/<file>`, `@sha:<prefix>`), or nothing (the newest
+release in the store).
 """
 import concurrent.futures, hashlib, json, os, re, subprocess, sys, threading, tomllib, zipfile
-from config import HERE, WORK, MODS as MODS_ROOT, SOURCES, DEV_DIRS
+from pathlib import Path
+from config import HERE, WORK, SOURCES
 
 REGISTRY = tomllib.loads((HERE / "mods/registry.toml").read_text())
 # Where store zips come from, most trusted first: the same id, variant and version is taken from the first.
@@ -72,7 +74,7 @@ SPEC_RE = re.compile(r"^(!?[A-Za-z_][\w.]*?)(?:\[(\w+)\])?((?:@|==|!=|>=|<=|~=|>
 
 
 class Spec:
-    def __init__(self, text):
+    def __init__(self, text, base=None):
         m = SPEC_RE.match(text.strip())
         if not m:
             raise SpecError(f"bad mod spec {text!r}: want id[variant] with ==/~=/>=... or @dev/@latest/@nexus:M/F/@sha:P")
@@ -80,18 +82,22 @@ class Spec:
         self.exclude = m[1].startswith("!")  # `!id`: never mounted, though required (a missing-dependency test)
         rest = m[3] or ""
         self.source = rest[1:] if rest.startswith("@") else None
+        self.path = None  # `id@../stdlib`: a working copy, relative to base (the tale's dir) or ~
+        if self.source and self.source.startswith((".", "/", "~")):
+            self.path = ((base or Path.cwd()) / Path(self.source).expanduser()).resolve()
+            self.text, self.source = text.replace(self.source, str(self.path)), "dev"
         self.version = "" if self.source is not None else rest
         if self.version:
             match("1", self.version)  # validates
         if self.source and not re.match(r"^(dev|latest|nexus:\d+/\d+|sha:[0-9a-f]{4,64})$", self.source):
-            raise SpecError(f"bad source in {text!r}: want @dev, @latest, @nexus:<mod>/<file> or @sha:<prefix>")
+            raise SpecError(f"bad source in {text!r}: want @dev, @<path>, @latest, @nexus:<mod>/<file> or @sha:<prefix>")
 
     def __repr__(self):
         return self.text
 
 
-def parse_specs(texts):
-    return [Spec(t) for s in texts for t in s.split()]
+def parse_specs(texts, base=None):
+    return [Spec(t, base) for s in texts for t in s.split()]
 
 
 # --- Reading zips ---
@@ -315,7 +321,7 @@ class Entry:
 
     def lock(self):
         return {"id": self.id, "variant": self.variant, "version": self.version, "source": self.source,
-                "sha256": self.sha, "file": self.name}
+                "sha256": self.sha, "file": self.name, **({"dir": str(self.dir)} if self.source == "dev" else {})}
 
     def __repr__(self):
         return f"{self.id}{'[' + self.variant + ']' if self.variant else ''}=={self.version} ({self.source})"
@@ -356,9 +362,12 @@ def clean_name(source, file_name):
 
 
 class Store:
-    def __init__(self):
+    def __init__(self, dev_dirs=()):
         self.entries = []   # third-party and released zips
-        self.dev = {}       # id -> (dir, prefix, version) of the user's working copies
+        self.dev = {}       # id -> (dir, prefix, version) of the user's working copies, the first dir of an id wins
+        for d in dev_dirs:
+            if info := dev_copy(d):
+                self.dev.setdefault(info[0], info[1:])
         self._load()
 
     def _rows(self):
@@ -378,7 +387,6 @@ class Store:
         return rows
 
     def _load(self):
-        self._load_dev()
         rows = self._rows()
         data = read_all([p for _, p, _ in rows])
         by_sha_row = {}
@@ -439,22 +447,17 @@ class Store:
         prefix = self.dev[id][1]
         return src == "local" and re.fullmatch(rf"{re.escape(prefix)}_\d+(\.\d+)*\.zip", name) is not None
 
-    def _load_dev(self):
-        dirs = [p.parent for p in sorted(MODS_ROOT.glob("*/Makefile"))] + DEV_DIRS
-        for d in dirs:
-            mk = (d / "Makefile").read_text() if (d / "Makefile").exists() else ""
-            m = re.search(r"^MOD_NAME\s*=\s*(\S+)", mk, re.M)
-            if not m:
-                continue
-            prefix = m[1] if m[1] in ("stdlib",) else f"mod_{m[1]}"
-            info = dev_info(d)
-            if info:
-                self.dev.setdefault(info[0], (d, prefix, info[1]))
-
-    def dev_entry(self, id):
-        d, prefix, version = self.dev[id]
-        info = dev_info(d)  # the working copy may have changed since
-        version = info[1] if info else version
+    def dev_entry(self, id, d=None):
+        """The working copy of id: the store's, or the one at d."""
+        if d is not None:
+            info = dev_copy(d)
+            if not info or info[0] != id:
+                raise SpecError(f"{id}@{d}: no working copy of {id} there" + (f", it registers {info[0]}" if info else ""))
+            _, d, prefix, version = info
+        else:
+            d, prefix, version = self.dev[id]
+            info = dev_info(d)  # the working copy may have changed since
+            version = info[1] if info else version
         return Entry(id, version, None, "dev", None, None, {id: version}, dev_reqs(d, id), f"{prefix}_{version}.zip", d)
 
     def candidates(self, id, variant):
@@ -462,6 +465,14 @@ class Store:
 
     def variants(self, id):
         return sorted({e.variant or "" for e in self.entries if e.id == id})
+
+
+def dev_copy(d):
+    """(id, dir, zip prefix, version) of a working copy: its Makefile's MOD_NAME, its preload's registration."""
+    mk = (d / "Makefile").read_text() if (d / "Makefile").exists() else ""
+    m = re.search(r"^MOD_NAME\s*=\s*(\S+)", mk, re.M)
+    info = m and dev_info(d)
+    return info and (info[0], d, m[1] if m[1] in ("stdlib",) else f"mod_{m[1]}", info[1])
 
 
 def dev_info(d):
@@ -516,8 +527,11 @@ def pick(store, spec, own=None):
     """The entry for one explicit spec."""
     # The mod under test is its working copy unless a version or source is named (e.g. `-r` of a release).
     if spec.source == "dev" or (own and spec.id == own and spec.source is None and not spec.version):
+        if spec.path:
+            return store.dev_entry(spec.id, spec.path)
         if spec.id not in store.dev:
-            raise SpecError(f"{spec}: no working copy of {spec.id} (the user's mods: {', '.join(sorted(store.dev))})")
+            raise SpecError(f"{spec}: no working copy of {spec.id} (have {', '.join(sorted(store.dev)) or 'none'}): "
+                           f"name its dir, {spec.id}@<path>, or add it to `dev` in bbtales.toml")
         e = store.dev_entry(spec.id)
         if spec.version and not match(e.version, spec.version):
             raise SpecError(f"{spec}: the working copy of {spec.id} is {e.version}")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Derives coverage.json's per-env statuses from a run's statuses.json and refreshes report.html's inline copy.
 
-Usage: coverage_update.py [--envs code,engine,ui] <run dir or its statuses.json>
+Usage: coverage_update.py [--envs code,engine,ui] [--coverage DIR] <run dir or its statuses.json>
 
 Per env, from the statuses of a bug's `tests` (skip reasons from skips.json beside statuses.json):
 - caught: a test fails there (FAIL, ERROR, or lost: not run, its launch having crashed or its setup failed); for a fixed bug,
@@ -19,8 +19,6 @@ from pathlib import Path
 
 import config
 
-COVERAGE = config.COVERAGE / "coverage.json"
-REPORT = config.COVERAGE / "report.html"
 # Column order in the file: cheapest first, as the report's bars.
 ORDER = ["mocks", "code", "engine", "jsdom", "ui", "game"]
 
@@ -52,6 +50,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run", type=Path)
     ap.add_argument("--envs", default="code,engine,ui")
+    ap.add_argument("--coverage", type=lambda p: Path(p).expanduser(), default=config.CONFIG.get("coverage"),
+                    required="coverage" not in config.CONFIG,
+                    help="the dir of coverage.json and report.html; default: `coverage` in bbtales.toml")
     args = ap.parse_args()
     path = args.run / "statuses.json" if args.run.is_dir() else args.run
     results = json.loads(path.read_text())
@@ -63,7 +64,8 @@ def main():
     if missing := [e for e in envs if e not in results]:
         sys.exit(f"coverage_update: {path} has no env {', '.join(missing)}")
 
-    cov = json.loads(COVERAGE.read_text())
+    coverage, report = args.coverage / "coverage.json", args.coverage / "report.html"
+    cov = json.loads(coverage.read_text())
     changed = []
     for b in cov["bugs"]:
         why = dict(b.get("why", {}))
@@ -91,13 +93,13 @@ def main():
         b.update(items)
     cov["date"] = time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime))
     text = dump(cov)
-    COVERAGE.write_text(text + "\n")
-    html = REPORT.read_text()
+    coverage.write_text(text + "\n")
+    html = report.read_text()
     new, n = re.subn(r'(<script type="application/json" id="coverage-data">).*?(</script>)',
                      lambda m: m[1] + text + m[2], html, flags=re.S)
     if n != 1:
         sys.exit("coverage_update: no #coverage-data in report.html")
-    REPORT.write_text(new)
+    report.write_text(new)
 
     n = len(cov["bugs"])
     for env in ["mocks"] + envs:

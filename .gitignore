@@ -3,3 +3,4 @@ mods/*
 !mods/registry.toml
 !mods/VERSIONS.md
 __pycache__/
+bbtales.toml

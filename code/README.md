@@ -1,7 +1,7 @@
 # codetest — mod tests on the vanilla scripts
 
 Runs a mod's tests against the real game scripts (the game's compiled `.cnut` from the archives
-`../work/gamedata/data_*.dat`, or with `--nut` the decompiled `~/projects/bbm/base/scripts-base/`)
+`../work/gamedata/data_*.dat`, or with `--nut` the decompiled scripts-base, `vanilla_scripts`)
 in a plain Squirrel interpreter, with real Modern Hooks, MSU, stdlib and
 other mods loaded the way the game loads them (their `.nut` and `.cnut`).
 Only what the exe provides natively is stubbed: the module system (`include`/`inherit`/`new`/`isKindOf`/`IO`),
@@ -210,7 +210,7 @@ took 0.17 s in `transcode_scripts`, files written included, 2026-11-13). `CODETE
 - Vanilla is the installed game's (`CODETEST_GAMEDATA=dir` for other archives), all DLCs but
   Fangshire, as bbtales's install.
 - `--nut` only: **scripts-base matches the game as of 1.5.2.3** (decompiled 2026-11-12); after a
-  game update `base/reextract_data_001.sh` refreshes it; `CODETEST_VANILLA=dir` points elsewhere.
+  game update `base/reextract_data_001.sh` refreshes it; `vanilla_scripts` in bbtales.toml or `CODETEST_VANILLA=dir` says where it is.
   Decompiler damage: 6 vanilla files have `$[stack offset 0]` (read as `this`, patched on the
   fly into `work/patched/`). 18 files (25 places,
   most AI behaviors: crush armor, swing, engage melee/ranged, knock out, distract) have
