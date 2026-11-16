@@ -205,7 +205,7 @@
   "World.isValidTileSquare": "bool",
   "World.isVisible": "bool",
   "World.load": "bool",
-  "World.move": "?",
+  "World.move": "instance:vec2f",
   "World.prepareRender": "null",
   "World.presave": "null",
   "World.queryTilesInRange": "null",

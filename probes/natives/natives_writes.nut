@@ -151,7 +151,12 @@
         local path = null;
         local ns = ::World.getNavigator().createSettings();
         path = ::World.getNavigator().findPath(wt, town.getTile(), ns, 0);
-        if (path != null && !path.isEmpty()) A(path, "World.getNavigator.findPath", "pop", []);
+        if (path != null && !path.isEmpty()) {
+            // As world_entity_common's addFootprintsFromTo steps along a path.
+            local dest = ::World.tileToWorld(path.getCurrent());
+            A("World", "", "move", [wt.Pos, dest, 100.0 * ::Const.World.MovementSettings.GlobalMult]);
+            A(path, "World.getNavigator.findPath", "pop", []);
+        }
 
         // A party and a location of their own, written to, then gone.
         local p = A("World", "", "spawnEntity", ["scripts/entity/world/party", ft.Coords]);
