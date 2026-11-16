@@ -76,6 +76,12 @@ this.goblin_item <- this.inherit("scripts/items/item", {
 });
 local item = ::new("scripts/items/item");
 
+// Engine objects (natives.json)
+local rosterSize = ::World.getPlayerRoster().getAll().push(1);  // expect: returns-null
+local bro = ::Tactical.getEntityByID(1);
+local skillsOfBro = bro.getSkills();
+local entityFilter = ::Tactical.getEntityByID(1).filter(@(k, v) v);
+
 // Met in the original game (2026-11-12, -13)
 local callWith = function (_fn, ...) { return _fn.acall([::getroottable()].extend(vargv)); };  // expect: returns-null
 local byType = {};

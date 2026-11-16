@@ -225,8 +225,10 @@ class Facts:
 
 
 def native_kind(k):
-    if isinstance(k, str) and k.startswith("instance:"):
-        return "native#" + k[len("instance:"):]
+    """A natives.json kind as ours: an engine instance, or a script table whose delegates hold natives (an entity),
+    is an object of its own methods."""
+    if isinstance(k, str) and k.startswith(("instance:", "table:")):
+        return "native#" + k.split(":", 1)[1]
     return k if k in ("array", "table") else None
 
 
