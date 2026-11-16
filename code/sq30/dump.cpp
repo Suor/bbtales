@@ -47,8 +47,6 @@ static void dump(std::string &out, SQFunctionProto *f)
 	out += "{\"name\":";
 	json_obj_str(out, f->_name);
 	out += f->_bgenerator ? ",\"generator\":true" : ",\"generator\":false";
-	snprintf(b, sizeof(b), ",\"nparams\":%d", (int)f->_nparameters);
-	out += b;
 	out += ",\"lits\":[";
 	for (SQInteger i = 0; i < f->_nliterals; i++) { if (i) out += ','; json_obj_str(out, f->_literals[i]); }
 	out += "],\"locals\":[";

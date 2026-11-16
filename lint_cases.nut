@@ -24,6 +24,15 @@ local small = {x = 1, y = 2}.filter(@(_, v) v < 2);     // expect: table-method
 local lit = {x = 1};
 local mapped = lit.map(@(v) v);                         // expect: table-method
 
+// What a function returns, by its name: every function of that name returns a table here
+local function templates(_x) { return {a = _x}; }
+local got = templates(1);
+local floored = got.filter(@(_, v) v == 1);             // expect: table-method
+local named = templates(2).keys();                      // expect: missing
+local mixed = function (_x) { return _x ? {} : [] };
+local unknown = mixed(1).values();
+local settings = ::Lib.getSettings().values();
+
 // Met in the original game (2026-11-12, -13)
 local callWith = function (_fn, ...) { return _fn.acall([::getroottable()].extend(vargv)); };  // expect: returns-null
 local byType = {};

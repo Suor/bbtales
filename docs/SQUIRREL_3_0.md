@@ -42,8 +42,9 @@ game (README, "Engine issues").
 `lint.py` finds the above in the bytecode of the game's own compiler (`code/sq30`'s `sqdump`):
 
 - what doesn't compile in 3.0;
-- the calls above whose receiver's kind it knows: a literal, `vargv`, an array method's result, a local set once, an
-  outer variable of such; `keys()`/`values()` of any receiver;
+- the calls above whose receiver it knows is a table or an array: a literal, `vargv`, an array method's result, what
+  every function of the called name returns, a local set once, an outer variable of such; a receiver of unknown kind
+  (a field, a parameter) goes unchecked;
 - a closure reading a yielding test's locals where it may run after the yield.
 
 Every run lints the tales and their includes first and prints `Linting tales ... OK`, or the findings and stops.

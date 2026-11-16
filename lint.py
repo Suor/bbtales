@@ -20,34 +20,13 @@ DISCARDED = 0xFF
 OT_LOCAL = 0
 # 3.0's array and table mutators return null; 3.2's the container.
 RETURN_NULL = {"push", "append", "extend", "insert", "resize", "reverse", "sort", "clear"}
-# Builtins 3.0 lacks for any type, so a call is a custom object's or an error: an error unless the receiver may be an
-# object whose class has such a method (one without parameters in the linted files or LIBS).
+# Builtins 3.0 lacks: an error on a table or an array.
 MISSING = {"keys": "tables have no keys() in 3.0", "values": "tables have no values() in 3.0",
            "getroot": "closures have no getroot() in 3.0", "setroot": "closures have no setroot() in 3.0"}
 # Calling the closure before the generator yields again: these methods run it right away (`::BBT.with` among them),
 # as `t.battle` does its `setup`.
 RUNS_NOW = {"map", "filter", "apply", "reduce", "sort", "call", "acall", "pcall", "pacall", "with"}
 RUN_NOW_KEYS = {"setup"}
-
-
-def LIBS():
-    """Where mods' calls may lead: method names defined there make a call of an unknown receiver a custom one."""
-    from config import BBM, STDLIB
-    return [d for d in (STDLIB, BBM / "3rdparty/msu") if d.is_dir()]
-
-
-def methods(dumps):
-    """Names of the functions without parameters but `this`."""
-    out = set()
-    def walk(fn):
-        if fn["nparams"] == 1 and isinstance(fn["name"], str):
-            out.add(fn["name"])
-        for f in fn["funcs"]:
-            walk(f)
-    for d in dumps:
-        if "fn" in d:
-            walk(d["fn"])
-    return out
 
 
 def sqdump(files):
@@ -69,9 +48,28 @@ def line_of(fn, pc):
 
 def jump_target(pc, ins):
     op, a0, a1, a2, a3 = ins
-    if op in (JMP, JZ, JCMP, POSTFOREACH):
+    if op in (JMP, JZ, JCMP, POSTFOREACH, AND, OR, FOREACH, PUSHTRAP):
         return pc + 1 + a1
     return None
+
+
+def reachable(fn):
+    """The pcs control can reach from the start."""
+    ins, seen, todo = fn["ins"], set(), [0]
+    while todo:
+        pc = todo.pop()
+        if pc in seen or pc >= len(ins):
+            continue
+        seen.add(pc)
+        op, a0, a1, a2, a3 = ins[pc]
+        if op in (RETURN, THROW):
+            continue
+        if (t := jump_target(pc, ins[pc])) is not None:
+            todo.append(t)
+            if op == JMP:
+                continue
+        todo.append(pc + 1)
+    return seen
 
 
 def yields_after(fn, pc):
@@ -134,9 +132,10 @@ def read_after_yield(fn, pc, reg, end):
 
 
 def calls(fn):
-    """(pc of the call, method name or None, the call's instruction, (pc, register) of the receiver or None) per call: a
-    call's function register pairs with the latest PREPCALLK (PREPCALL with a key register loaded from a literal)."""
-    lits, prep, loaded = fn["lits"], {}, {}
+    """(pc of the call, the called function's name or None, the call's instruction, (pc, register) of the receiver or
+    None) per call. A method's function register pairs with the latest PREPCALLK (PREPCALL with a key register loaded
+    from a literal); a plain call's names its function by the local, the outer variable or the slot it came from."""
+    lits, prep, loaded, named = fn["lits"], {}, {}, {}
     for pc, x in enumerate(fn["ins"]):
         op, a0, a1, a2, a3 = x
         if op in (LOAD, DLOAD):
@@ -148,9 +147,18 @@ def calls(fn):
             name = lits[a1] if op == PREPCALLK else loaded.get(a1)
             prep[a0] = (name if isinstance(name, str) else None, (pc, a2))
         elif op in (CALL, TAILCALL):
-            name, recv = prep.pop(a1, (None, None))
+            if a1 in prep:
+                name, recv = prep.pop(a1)
+            else:
+                local = next((l[0] for l in fn["locals"] if l[1] == a1 and l[2] <= pc <= l[3]), None)
+                name, recv = named.get(a1, local), None
             yield pc, name, x, recv
         loaded.pop(a0, None)
+        named.pop(a0, None)
+        if op == GETK and isinstance(lits[a1], str):
+            named[a0] = lits[a1]
+        elif op == GETOUTER:
+            named[a0] = fn["outers"][a1][0]
 
 
 def writes(ins):
@@ -171,20 +179,33 @@ def writes(ins):
     return (a0,)
 
 
-def kinds(fn, outer_kinds=()):
-    """pc -> {register: "table" | "array"} right before it: a literal, `vargv`, an array method's array, an outer
-    variable of a known kind (`outer_kinds`, by index), moved along; lost where a jump lands, but a local set once keeps
-    its kind for its whole scope. And {slot: kind} of such locals."""
-    ins, known, out, at_write = fn["ins"], {}, {}, {}
-    targets = {t for pc, x in enumerate(ins) if (t := jump_target(pc, x)) is not None}
-    method = {pc: (name, recv) for pc, name, _, recv in calls(fn)}
+def static(fn):
+    """What doesn't change between passes, cached on the function: its calls, jump targets, reachable pcs."""
+    if "_calls" not in fn:
+        fn["_calls"] = list(calls(fn))
+        fn["_targets"] = {t for pc, x in enumerate(fn["ins"]) if (t := jump_target(pc, x)) is not None}
+        fn["_reachable"] = reachable(fn)
+        fn["_writes"] = [writes(x) for x in fn["ins"]]
+        fn["_called"] = {name for _, name, _, _ in fn["_calls"] if name}
+    return fn
+
+
+def kinds(fn, outer_kinds=(), returns={}, at=()):
+    """The kind ("table" | "array" | None) of a register right before a pc of `at`, as kind(pc, reg): a literal,
+    `vargv`, an array method's array, what a function returns (`returns`, by name), an outer variable of a known kind
+    (`outer_kinds`, by index), moved along; lost where a jump lands, but a local set once keeps its kind for its whole
+    scope. And {slot: kind} of such locals."""
+    static(fn)
+    ins, known, snap, at_write, at = fn["ins"], {}, {}, {}, set(at)
+    method = {pc: (name, recv) for pc, name, _, recv in fn["_calls"]}
     varargs = {l[1]: "array" for l in fn["locals"] if l[0] == "vargv"}
     known.update(varargs)
     for pc, x in enumerate(ins):
         op, a0, a1, a2, a3 = x
-        if pc in targets:
+        if pc in fn["_targets"]:
             known = dict(varargs)
-        out[pc] = dict(known)
+        if pc in at:
+            snap[pc] = dict(known)
         kind = None
         if op == NEWOBJ and a3 in (NOT_TABLE, NOT_ARRAY):
             kind = "table" if a3 == NOT_TABLE else "array"
@@ -192,25 +213,29 @@ def kinds(fn, outer_kinds=()):
             kind = known.get(a1)
         elif op == GETOUTER and a1 < len(outer_kinds):
             kind = outer_kinds[a1]
-        elif op == CALL and pc in method:
+        elif op in (CALL, TAILCALL) and pc in method:
             name, recv = method[pc]
-            if recv and out[recv[0]].get(recv[1]) == "array" and name in ("map", "filter", "slice"):
-                kind = "array"
-        for r in writes(x):
+            of = snap[recv[0]].get(recv[1]) if recv and recv[0] in snap else None
+            if of:
+                kind = "array" if of == "array" and name in ("map", "filter", "slice") else None
+            else:
+                kind = returns.get(name)
+        for r in fn["_writes"][pc]:
             known.pop(r, None)
             at_write.setdefault(r, []).append((pc, kind))
         if kind:
             known[a0] = kind
-    once = {}
-    for l in fn["locals"]:
-        name, slot, start, end = l
+    once, scopes = {}, []
+    for name, slot, start, end in fn["locals"]:
         ws = at_write.get(slot, [])
         init = [k for wpc, k in ws if wpc < start][-1:]
         if init and init[0] and not any(start <= wpc <= end for wpc, _ in ws):
             once[slot] = init[0]
-            for pc in range(start, min(end, len(ins) - 1) + 1):
-                out[pc].setdefault(slot, init[0])
-    return out, once
+            scopes.append((slot, start, end, init[0]))
+    def kind_of(pc, reg):
+        got = snap.get(pc, {}).get(reg)
+        return got or next((k for slot, start, end, k in scopes if slot == reg and start <= pc <= end), None)
+    return kind_of, once
 
 
 def paths(fn):
@@ -266,20 +291,59 @@ def runs_now(fn, pc):
     return name in RUNS_NOW
 
 
-def lint_fn(fn, findings, custom, outer_kinds=()):
+def outer_kinds_of(child, once, outer_kinds):
+    """The kinds of a nested function's outer variables: its parent's locals set once, or the parent's own outers."""
+    return [once.get(src) if t == OT_LOCAL else outer_kinds[src] if 0 <= src < len(outer_kinds) else None
+            for _, t, src in child["outers"]]
+
+
+def return_kinds(dumps):
+    """{function name: the kind every function of that name returns}, to a fixed point (a function's kind may come
+    from another's): each pass redoes only the functions calling a name whose kind changed, and their nested ones."""
+    returns, changed, cache = {}, None, {}
+    for _ in range(10):
+        got = {}
+        def walk(fn, outer_kinds, dirty):
+            static(fn)
+            dirty = dirty or changed is None or bool(fn["_called"] & changed)
+            if dirty:
+                returning = [pc for pc in fn["_reachable"] if fn["ins"][pc][0] == RETURN]
+                kind, once = kinds(fn, outer_kinds, returns,
+                                   returning + [r[0] for _, _, _, r in fn["_calls"] if r])
+                ks = {kind(pc, fn["ins"][pc][2]) if fn["ins"][pc][1] != DISCARDED else None for pc in returning}
+                cache[id(fn)] = ks, once
+            ks, once = cache[id(fn)]
+            if isinstance(fn["name"], str):
+                got.setdefault(fn["name"], set()).update(ks)
+            for child in fn["funcs"]:
+                walk(child, outer_kinds_of(child, once, outer_kinds), dirty)
+        for d in dumps:
+            if "fn" in d:
+                walk(d["fn"], (), False)
+        new = {n: next(iter(ks)) for n, ks in got.items() if len(ks) == 1 and None not in ks}
+        changed = {n for n in new.keys() | returns.keys() if new.get(n) != returns.get(n)}
+        returns = new
+        if not changed:
+            break
+    return returns
+
+
+def lint_fn(fn, findings, returns, outer_kinds=()):
     ins = fn["ins"]
-    kind, once = kinds(fn, outer_kinds)
+    static(fn)
+    kind, once = kinds(fn, outer_kinds, returns, [recv[0] for _, _, _, recv in fn["_calls"] if recv])
     for child in fn["funcs"]:
-        lint_fn(child, findings, custom, [once.get(src) if t == OT_LOCAL else outer_kinds[src] if 0 <= src < len(outer_kinds)
-                                  else None for _, t, src in child["outers"]])
-    for pc, name, (op, a0, a1, a2, a3), recv in calls(fn):
+        lint_fn(child, findings, returns, outer_kinds_of(child, once, outer_kinds))
+    for pc, name, (op, a0, a1, a2, a3), recv in fn["_calls"]:
         line = line_of(fn, pc)
-        of = kind[recv[0]].get(recv[1]) if recv else None
+        of = kind(*recv) if recv else None
         if name in RETURN_NULL and (op == TAILCALL or a0 != DISCARDED) and of == "array" or \
                 name == "clear" and (op == TAILCALL or a0 != DISCARDED) and of == "table":
             findings.append((line, "returns-null", f"`{name}()` returns null in 3.0: call it as a statement"))
-        elif name in MISSING and a3 == 1 and (of is not None or name not in custom):
+        elif name in MISSING and a3 == 1 and of is not None:
             findings.append((line, "missing", MISSING[name]))
+        elif not recv:
+            pass
         elif name == "reduce" and a3 == 3:
             findings.append((line, "reduce-init", "`reduce` takes no initial value in 3.0"))
         elif name == "tointeger" and a3 == 2:
@@ -304,11 +368,11 @@ def lint_fn(fn, findings, custom, outer_kinds=()):
                                  "yielded in 3.0"))
 
 
-def lint(files, libs=None):
-    """(file, line, rule, message) per finding. `libs`: dirs whose methods count as custom ones (default LIBS())."""
+def lint(files):
+    """(file, line, rule, message) per finding."""
     out = []
     dumps = sqdump(files)
-    custom = methods(dumps) | methods(sqdump([p for d in (LIBS() if libs is None else libs) for p in sorted(d.rglob("*.nut"))]))
+    returns = return_kinds(dumps)
     for d in dumps:
         f = d["file"]
         if "compile" in d:
@@ -316,7 +380,7 @@ def lint(files, libs=None):
             out.append((f, c.get("line"), "compile", f"doesn't compile in 3.0: {c['error']}"))
             continue
         findings = []
-        lint_fn(d["fn"], findings, custom)
+        lint_fn(d["fn"], findings, returns)
         lines = Path(f).read_text(errors="replace").splitlines()
         for line, rule, msg in sorted(set(findings), key=lambda x: (x[0] or 0, x[1], x[2])):
             if line and line <= len(lines) and re.search(r"//\s*lint:\s*ok\b", lines[line - 1]):
