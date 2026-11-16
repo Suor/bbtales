@@ -17,7 +17,7 @@ cd "$OUT"
 exec 9>.lock
 flock 9
 if [ "$VM" = 30 ]; then
-    FLAGS="-m32 -O2"
+    FLAGS="-m32 -O3"
     SQ=$SRC/SQUIRREL3
     INC="-I$SQ/include -I$SQ/sq"
     LIBS="-L$SQ/lib -lsquirrel -lsqstdlib -lm"

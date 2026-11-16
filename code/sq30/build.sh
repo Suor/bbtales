@@ -28,7 +28,7 @@ patch -s -p1 < "$HERE/in_precedence.patch"
 # A tail call into codetest's stubs keeps the caller's frame, as a call of the exe's native.
 patch -s -p1 < "$HERE/stub_tailcall.patch"
 # gnu++98: the 2014 sources' `type` macro breaks newer standard headers.
-CXX="g++ -std=gnu++98 -m32 -O2 -fno-exceptions -fno-rtti -fno-strict-aliasing -ffp-contract=off -w"
+CXX="g++ -std=gnu++98 -m32 -O3 -fno-exceptions -fno-rtti -fno-strict-aliasing -ffp-contract=off -w"
 for d in squirrel sqstdlib; do
     (cd $d && $CXX -c *.cpp -I../include -I. && ar rc ../lib/lib$d.a *.o)
 done
