@@ -467,7 +467,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             ::World.State.setPause(true);
             return this.frames(1);
         }
-        local st = {phase = "quit", at = 0};
+        local st = {phase = "quit", at = 0, seen = false};
         ::World.State.exitGame();
         return {
             desc = "a new campaign", max = 12000,
@@ -490,8 +490,10 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                         st.at = w.frames;
                         return false;
                     case "intro":
-                        // the origin's intro event shows 1 s in, the autoplay answers it
-                        return w.frames - st.at >= 90 && !::World.State.getEventScreen().isVisible();
+                        // past the origin's intro event, answered by the autoplay; an origin may have none
+                        local shown = ::World.State.getEventScreen().isVisible();
+                        st.seen = st.seen || shown;
+                        return !shown && (st.seen || w.frames - st.at >= 90);
                 }
             }
             status = @() "phase " + st.phase
@@ -552,6 +554,17 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
 ::BBTales.newCampaign <- function () {
     ::RootState.get("MainMenuState").m.MainMenuScreen.getMainMenuModule().onNewCampaignButtonPressed();
+}
+
+// An origin's intro waits a second of real time, which envs pace unevenly (the original's world generation outlasts
+// it): it's due at once, as it is there.
+{
+    local schedule = ::Time.scheduleEvent;
+    ::Time.scheduleEvent = function (_unit, _delay, _fn, _tag) {
+        local c = ::getstackinfos(2);
+        if (_unit == ::TimeUnit.Real && c != null && c.src.find("scenarios/world/") != null) _delay = 0;
+        return schedule.call(::Time, _unit, _delay, _fn, _tag);
+    };
 }
 
 ::BBTales.startCampaign <- function (_seed, _origin) {
