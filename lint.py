@@ -186,56 +186,260 @@ def static(fn):
         fn["_targets"] = {t for pc, x in enumerate(fn["ins"]) if (t := jump_target(pc, x)) is not None}
         fn["_reachable"] = reachable(fn)
         fn["_writes"] = [writes(x) for x in fn["ins"]]
-        fn["_called"] = {name for _, name, _, _ in fn["_calls"] if name}
     return fn
 
 
-def kinds(fn, outer_kinds=(), returns={}, at=()):
-    """The kind ("table" | "array" | None) of a register right before a pc of `at`, as kind(pc, reg): a literal,
-    `vargv`, an array method's array, what a function returns (`returns`, by name), an outer variable of a known kind
-    (`outer_kinds`, by index), moved along; lost where a jump lands, but a local set once keeps its kind for its whole
-    scope. And {slot: kind} of such locals."""
+# Kinds of values, as strings: "array"; "table" (keys unknown), "table#<id>" (a literal: its keys are facts);
+# "class#<id>", "instance#<id>" (a Squirrel class, or a game script's template: "bb:scripts/..."); "native#<Class>" (an
+# engine object, natives.json); "closure#<id>"; "path#a.b" (a global not known further, "path#" the root); "null".
+class Facts:
+    """What the program says of its values, gathered over all its functions: each pass reads the last one's facts."""
+
+    def __init__(self, natives=None):
+        self.natives = natives or {"globals": {}, "classes": {}}
+        self.returns = {}   # function id -> kind
+        self.by_name = {}   # function name -> the kind every function of that name returns
+        self.tables = {}    # table id -> {key: kind}
+        self.classes = {}   # class id -> {"base": class id, "members": {key: kind}, "fields": {key: kind}}
+        self.globals = {}   # dotted path -> kind
+        self.owner = {}     # function id -> class id, for methods
+
+    def __eq__(self, other):
+        return all(getattr(self, k) == getattr(other, k)
+                   for k in ("returns", "by_name", "tables", "classes", "globals", "owner"))
+
+    def cls(self, cid):
+        return self.classes.get(cid) or {"base": None, "members": {}, "fields": {}}
+
+    def member(self, cid, key, seen=()):
+        """A class's member or field, its base's otherwise; a template's members are its table's keys."""
+        c = self.cls(cid)
+        # A field set by the class's own methods beats its declaration (`Field = null`)
+        if c["fields"].get(key) is not None:
+            return True, c["fields"][key]
+        if key in c["members"] or key in c["fields"]:
+            return True, c["members"].get(key)
+        if c["base"] and c["base"] not in seen:
+            return self.member(c["base"], key, seen + (cid,))
+        return False, None
+
+
+def native_kind(k):
+    if isinstance(k, str) and k.startswith("instance:"):
+        return "native#" + k[len("instance:"):]
+    return k if k in ("array", "table") else None
+
+
+class Votes:
+    """The kinds each fact got this pass; a fact is a kind only if all agree, null aside (a value a method is called
+    on isn't null there)."""
+
+    def __init__(self):
+        self.returns, self.by_name, self.tables, self.globals = {}, {}, {}, {}
+        self.members, self.fields, self.bases, self.templates = {}, {}, {}, {}
+
+    @staticmethod
+    def add(store, key, kind):
+        # A reference to a global of unknown kind isn't a kind: following such aliases moves a hop a pass
+        store.setdefault(key, set()).add(None if isinstance(kind, str) and kind.startswith("path#") else kind)
+
+    @staticmethod
+    def resolve(store):
+        out = {}
+        for key, ks in store.items():
+            ks = ks - {"null"}
+            out[key] = next(iter(ks)) if len(ks) == 1 else None
+        return out
+
+    def facts(self, natives):
+        f = Facts(natives)
+        f.returns, f.by_name, f.globals = self.resolve(self.returns), self.resolve(self.by_name), self.resolve(self.globals)
+        f.tables = {tid: self.resolve(keys) for tid, keys in self.tables.items()}
+        for cid in self.bases.keys() | self.members.keys() | self.fields.keys() | self.templates.keys():
+            base = self.resolve({0: self.bases.get(cid, set())}).get(0)
+            members = self.resolve(self.members.get(cid, {}))
+            for tid in self.templates.get(cid, ()):
+                members.update(f.tables.get(tid, {}))
+            f.classes[cid] = {"base": base, "members": members, "fields": self.resolve(self.fields.get(cid, {}))}
+        for cid, c in f.classes.items():
+            for k in c["members"].values():
+                if isinstance(k, str) and k.startswith("closure#"):
+                    f.owner[k[8:]] = cid
+        return f
+
+
+def script_path(file):
+    """A game script's path, as `::new` and `inherit` name it: scripts/... without .nut."""
+    i = str(file).replace("\\", "/").rfind("/scripts/")
+    return str(file)[i + 1:-4] if i >= 0 and str(file).endswith(".nut") else None
+
+
+def call_result(name, recv_kind, fn_kind, args, facts, votes, file):
+    """The kind a call gives: a method of a known receiver, a function of a known kind, or by the function's name."""
+    lit = args[0] if args else None
+    if name == "new" and isinstance(lit, str) and lit.startswith("scripts/"):
+        return "instance#bb:" + lit
+    if name == "inherit" and isinstance(lit, str) and lit.startswith("scripts/"):
+        cid = "bb:" + (script_path(file) or str(file))
+        if votes is not None:
+            Votes.add(votes.bases, cid, "bb:" + lit)
+            if len(args) > 1 and isinstance(args[1], str) and args[1].startswith("table#"):
+                votes.templates.setdefault(cid, set()).add(args[1][6:])
+        return "class#" + cid
+    k = recv_kind if recv_kind is not None else fn_kind
+    if recv_kind is not None:
+        if recv_kind == "array":
+            return "array" if name in ("map", "filter", "slice") else None
+        if recv_kind.startswith(("instance#", "class#")):
+            found, m = facts.member(recv_kind.split("#", 1)[1], name)
+            return facts.returns.get(m[8:]) if found and isinstance(m, str) and m.startswith("closure#") else None
+        if recv_kind.startswith("table#"):
+            m = facts.tables.get(recv_kind[6:], {}).get(name)
+            return facts.returns.get(m[8:]) if isinstance(m, str) and m.startswith("closure#") else None
+        if recv_kind.startswith("native#"):
+            return native_kind(facts.natives["classes"].get(recv_kind[7:], {}).get(name))
+        if recv_kind.startswith("path#") and name:
+            path = (recv_kind[5:] + "." if recv_kind[5:] else "") + name
+            k = facts.globals.get(path)
+            if k is None and path in facts.natives["globals"]:
+                return native_kind(facts.natives["globals"][path])
+        elif recv_kind == "table":
+            return None
+    if isinstance(k, str):
+        if k.startswith("closure#"):
+            return facts.returns.get(k[8:])
+        if k.startswith("class#"):
+            return "instance#" + k[6:]
+    return facts.by_name.get(name)
+
+
+def kinds(fn, facts, votes=None, outer_kinds=(), this=None, file=None):
+    """{pc: the receiver's kind} of method calls, following the kinds of registers: literals, `vargv`, calls
+    (call_result), fields and globals (facts), outer variables (`outer_kinds`, by index), moved along; lost where a
+    jump lands. Votes the facts this function shows (`votes`). And {slot: kind} of locals set once, which keep it
+    for their whole scope."""
     static(fn)
-    ins, known, snap, at_write, at = fn["ins"], {}, {}, {}, set(at)
+    ins, lits, known, at_write = fn["ins"], fn["lits"], {}, {}
+    pinned = {l[1]: "array" for l in fn["locals"] if l[0] == "vargv"}
+    if this is not None:
+        pinned[0] = this
+    known.update(pinned)
     method = {pc: (name, recv) for pc, name, _, recv in fn["_calls"]}
-    varargs = {l[1]: "array" for l in fn["locals"] if l[0] == "vargv"}
-    known.update(varargs)
+    loaded, recv_at, recv_kind, recv_reg, recv_slot = {}, {}, {}, {}, {}
+    pid = fn["_id"]
     for pc, x in enumerate(ins):
         op, a0, a1, a2, a3 = x
         if pc in fn["_targets"]:
-            known = dict(varargs)
-        if pc in at:
-            snap[pc] = dict(known)
-        kind = None
-        if op == NEWOBJ and a3 in (NOT_TABLE, NOT_ARRAY):
-            kind = "table" if a3 == NOT_TABLE else "array"
+            known = dict(pinned)
+        kind, new_loaded = None, {}
+        if op in (LOAD, DLOAD):
+            new_loaded[a0] = lits[a1]
+            if op == DLOAD:
+                new_loaded[a2] = lits[a3]
+        elif op == NEWOBJ:
+            if a3 == NOT_ARRAY:
+                kind = "array"
+            elif a3 == NOT_TABLE:
+                kind = f"table#{pid}@{pc}"
+                if votes is not None:
+                    votes.tables.setdefault(kind[6:], {})
+            else:
+                kind = f"class#{pid}@{pc}"
+                if votes is not None and a1 != -1 and isinstance(known.get(a1), str) and known[a1].startswith("class#"):
+                    Votes.add(votes.bases, kind[6:], known[a1][6:])
         elif op in (MOVE, CLONE):
             kind = known.get(a1)
+        elif op == LOADNULLS:
+            kind = "null"
+        elif op == LOADROOT:
+            kind = "path#"
+        elif op == CLOSURE:
+            kind = "closure#" + fn["funcs"][a1]["_id"]
         elif op == GETOUTER and a1 < len(outer_kinds):
             kind = outer_kinds[a1]
+        elif op == GETK:
+            kind = field(known.get(a2), lits[a1], facts)
+        elif op in (PREPCALLK, PREPCALL):
+            recv_at[a0] = known.get(a2)
+            recv_reg[a0] = a2
         elif op in (CALL, TAILCALL) and pc in method:
             name, recv = method[pc]
-            of = snap[recv[0]].get(recv[1]) if recv and recv[0] in snap else None
-            if of:
-                kind = "array" if of == "array" and name in ("map", "filter", "slice") else None
-            else:
-                kind = returns.get(name)
-        for r in fn["_writes"][pc]:
-            known.pop(r, None)
-            at_write.setdefault(r, []).append((pc, kind))
-        if kind:
-            known[a0] = kind
-    once, scopes = {}, []
-    for name, slot, start, end in fn["locals"]:
-        ws = at_write.get(slot, [])
+            rk = recv_at.pop(a1, None) if recv else None
+            recv_kind[pc] = rk
+            if recv:
+                recv_slot[pc] = recv_reg.pop(a1, None)
+            args = [known.get(r) if r not in loaded else loaded[r] for r in range(a2 + 1, a2 + a3)]
+            kind = call_result(name, rk, None if recv else known.get(a1), args, facts, votes, file)
+        elif op in (NEWSLOT, SET, NEWSLOTA) and votes is not None and isinstance(loaded.get(a2), str):
+            slot(votes, known.get(a1), loaded[a2], known.get(a3), a1 == 0 and this is not None and op != NEWSLOTA)
+        elif op == RETURN and votes is not None and pc in fn["_reachable"]:
+            k = known.get(a1) if a0 != DISCARDED else "null"
+            Votes.add(votes.returns, pid, k)
+            if isinstance(fn["name"], str):
+                Votes.add(votes.by_name, fn["name"], k)
+        if op in (SET, NEWSLOT) and a0 != DISCARDED:
+            kind = known.get(a3)
+        writes_ = fn["_writes"][pc]
+        if writes_:
+            for r in writes_:
+                known.pop(r, None)
+                loaded.pop(r, None)
+                at_write.setdefault(r, []).append((pc, kind))
+            if kind:
+                for r in (writes_ if op == LOADNULLS else (a0,)):
+                    known[r] = kind
+        loaded.update(new_loaded)
+    once = {}
+    for name, slot_, start, end in fn["locals"]:
+        ws = at_write.get(slot_, [])
         init = [k for wpc, k in ws if wpc < start][-1:]
-        if init and init[0] and not any(start <= wpc <= end for wpc, _ in ws):
-            once[slot] = init[0]
-            scopes.append((slot, start, end, init[0]))
-    def kind_of(pc, reg):
-        got = snap.get(pc, {}).get(reg)
-        return got or next((k for slot, start, end, k in scopes if slot == reg and start <= pc <= end), None)
-    return kind_of, once
+        if init and init[0] and init[0] != "null" and not any(start <= wpc <= end for wpc, _ in ws):
+            once[slot_] = init[0]
+            for pc, reg in recv_slot.items():
+                if reg == slot_ and start <= pc <= end and recv_kind.get(pc) is None:
+                    recv_kind[pc] = init[0]
+    return recv_kind, once
+
+
+def field(obj, key, facts):
+    """The kind of obj.key."""
+    if not isinstance(obj, str) or not isinstance(key, str):
+        return None
+    if obj.startswith("path#"):
+        path = (obj[5:] + "." if obj[5:] else "") + key
+        if path in facts.globals:
+            return facts.globals[path]
+        if path in facts.natives["globals"]:
+            return native_kind(facts.natives["globals"][path])
+        return "path#" + path
+    if obj.startswith("table#"):
+        return facts.tables.get(obj[6:], {}).get(key)
+    if obj.startswith(("instance#", "class#")):
+        return facts.member(obj.split("#", 1)[1], key)[1]
+    return None
+
+
+def slot(votes, obj, key, value, own_field):
+    """Vote a slot set: a table literal's key, a global, a class's member, or a field the class's own method sets."""
+    if not isinstance(obj, str):
+        return
+    if obj.startswith("table#"):
+        Votes.add(votes.tables.setdefault(obj[6:], {}), key, value)
+    elif obj.startswith("path#"):
+        Votes.add(votes.globals, (obj[5:] + "." if obj[5:] else "") + key, value)
+    elif obj.startswith("class#"):
+        Votes.add(votes.members.setdefault(obj[6:], {}), key, value)
+    elif obj.startswith("instance#") and own_field:
+        Votes.add(votes.fields.setdefault(obj[9:], {}), key, value)
+
+
+def builtin(kind, name, facts):
+    """Which builtin a method call reaches: "array", "table", or None (a member of the object's own, or unknown)."""
+    if kind == "array" or kind == "table":
+        return kind
+    if isinstance(kind, str) and kind.startswith("table#") and name not in facts.tables.get(kind[6:], {}):
+        return "table"
+    return None
 
 
 def paths(fn):
@@ -297,52 +501,60 @@ def outer_kinds_of(child, once, outer_kinds):
             for _, t, src in child["outers"]]
 
 
-def return_kinds(dumps):
-    """{function name: the kind every function of that name returns}, to a fixed point (a function's kind may come
-    from another's): each pass redoes only the functions calling a name whose kind changed, and their nested ones."""
-    returns, changed, cache = {}, None, {}
+def functions(d):
+    """(function, outer kinds getter args) of a file: each with an id, top-level first."""
+    def walk(fn, path):
+        fn["_id"] = f"{d['file']}:{'.'.join(map(str, path))}"
+        yield fn
+        for i, child in enumerate(fn["funcs"]):
+            yield from walk(child, path + (i,))
+    return walk(d["fn"], ())
+
+
+def visit(d, facts, votes, on_fn=None):
+    """Runs kinds() over a file's functions, parents first, with their outer kinds and `this`."""
+    def walk(fn, outer_kinds, top):
+        this = "path#" if top else ("instance#" + facts.owner[fn["_id"]] if fn["_id"] in facts.owner else None)
+        recv_kind, once = kinds(fn, facts, votes, outer_kinds, this, d["file"])
+        if on_fn:
+            on_fn(fn, recv_kind)
+        for child in fn["funcs"]:
+            walk(child, outer_kinds_of(child, once, outer_kinds), False)
+    walk(d["fn"], (), True)
+
+
+def analyze(dumps, natives=None):
+    """The program's facts, to a fixed point: a pass reads the facts of the one before."""
+    for d in dumps:
+        if "fn" in d:
+            for fn in functions(d):
+                static(fn)
+    facts = Facts(natives)
     for _ in range(10):
-        got = {}
-        def walk(fn, outer_kinds, dirty):
-            static(fn)
-            dirty = dirty or changed is None or bool(fn["_called"] & changed)
-            if dirty:
-                returning = [pc for pc in fn["_reachable"] if fn["ins"][pc][0] == RETURN]
-                kind, once = kinds(fn, outer_kinds, returns,
-                                   returning + [r[0] for _, _, _, r in fn["_calls"] if r])
-                ks = {kind(pc, fn["ins"][pc][2]) if fn["ins"][pc][1] != DISCARDED else None for pc in returning}
-                cache[id(fn)] = ks, once
-            ks, once = cache[id(fn)]
-            if isinstance(fn["name"], str):
-                got.setdefault(fn["name"], set()).update(ks)
-            for child in fn["funcs"]:
-                walk(child, outer_kinds_of(child, once, outer_kinds), dirty)
+        votes = Votes()
         for d in dumps:
             if "fn" in d:
-                walk(d["fn"], (), False)
-        new = {n: next(iter(ks)) for n, ks in got.items() if len(ks) == 1 and None not in ks}
-        changed = {n for n in new.keys() | returns.keys() if new.get(n) != returns.get(n)}
-        returns = new
-        if not changed:
+                visit(d, facts, votes)
+        new = votes.facts(natives)
+        if new == facts:
             break
-    return returns
+        facts = new
+    return facts
 
 
-def lint_fn(fn, findings, returns, outer_kinds=()):
+def lint_fn(fn, findings, facts, recv_kind):
     ins = fn["ins"]
-    static(fn)
-    kind, once = kinds(fn, outer_kinds, returns, [recv[0] for _, _, _, recv in fn["_calls"] if recv])
-    for child in fn["funcs"]:
-        lint_fn(child, findings, returns, outer_kinds_of(child, once, outer_kinds))
     for pc, name, (op, a0, a1, a2, a3), recv in fn["_calls"]:
         line = line_of(fn, pc)
-        of = kind(*recv) if recv else None
-        if name in RETURN_NULL and (op == TAILCALL or a0 != DISCARDED) and of == "array" or \
-                name == "clear" and (op == TAILCALL or a0 != DISCARDED) and of == "table":
+        rk = recv_kind.get(pc)
+        of = builtin(rk, name, facts)
+        used = op == TAILCALL or a0 != DISCARDED
+        if name in RETURN_NULL and used and of == "array" or name == "clear" and used and of == "table":
             findings.append((line, "returns-null", f"`{name}()` returns null in 3.0: call it as a statement"))
         elif name in MISSING and a3 == 1 and of is not None:
             findings.append((line, "missing", MISSING[name]))
-        elif not recv:
+        elif not recv or field(rk, name, facts) is not None or builtin(rk, name, facts) is None and \
+                isinstance(rk, str) and rk.startswith(("instance#", "class#", "native#", "table#")):
             pass
         elif name == "reduce" and a3 == 3:
             findings.append((line, "reduce-init", "`reduce` takes no initial value in 3.0"))
@@ -368,11 +580,17 @@ def lint_fn(fn, findings, returns, outer_kinds=()):
                                  "yielded in 3.0"))
 
 
+def natives():
+    """The engine objects' kinds (natives.json, recorded from the game), if there."""
+    p = HERE / "natives.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
 def lint(files):
     """(file, line, rule, message) per finding."""
     out = []
     dumps = sqdump(files)
-    returns = return_kinds(dumps)
+    facts = analyze(dumps, natives())
     for d in dumps:
         f = d["file"]
         if "compile" in d:
@@ -380,7 +598,7 @@ def lint(files):
             out.append((f, c.get("line"), "compile", f"doesn't compile in 3.0: {c['error']}"))
             continue
         findings = []
-        lint_fn(d["fn"], findings, returns)
+        visit(d, facts, None, lambda fn, recv_kind: lint_fn(fn, findings, facts, recv_kind))
         lines = Path(f).read_text(errors="replace").splitlines()
         for line, rule, msg in sorted(set(findings), key=lambda x: (x[0] or 0, x[1], x[2])):
             if line and line <= len(lines) and re.search(r"//\s*lint:\s*ok\b", lines[line - 1]):

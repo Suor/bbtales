@@ -42,9 +42,13 @@ game (README, "Engine issues").
 `lint.py` finds the above in the bytecode of the game's own compiler (`code/sq30`'s `sqdump`):
 
 - what doesn't compile in 3.0;
-- the calls above whose receiver it knows is a table or an array: a literal, `vargv`, an array method's result, what
-  every function of the called name returns, a local set once, an outer variable of such; a receiver of unknown kind
-  (a field, a parameter) goes unchecked;
+- the calls above that reach a builtin of a table or an array. It follows what each value is over the whole
+  program, to a fixed point: literals (a table's own keys too, so an object's own `filter` isn't the builtin), `vargv`,
+  globals and the fields of global tables, Squirrel classes (`extends`, members, the fields their own methods set; a
+  `Field = null` declaration doesn't count, as a value a method is called on isn't null), game script templates
+  (`inherit("scripts/...", {...})`, `::new("scripts/...")`, their `m` fields), what each function or method returns,
+  engine objects (`natives.json`), locals set once, outer variables. A receiver of unknown kind (a parameter, a
+  table with a delegate) goes unchecked;
 - a closure reading a yielding test's locals where it may run after the yield.
 
 Every run lints the tales and their includes first and prints `Linting tales ... OK`, or the findings and stops.

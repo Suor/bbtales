@@ -33,6 +33,49 @@ local mixed = function (_x) { return _x ? {} : [] };
 local unknown = mixed(1).values();
 local settings = ::Lib.getSettings().values();
 
+// A local set once keeps its kind past a branch
+local byId = {};
+if (a.len() > 1) byId.x <- 1;
+local ids = byId.keys();                                // expect: missing
+
+// Objects: what a receiver is decides whose method a call reaches
+::CTX <- {world = {rosters = {}}};
+local rs = ::CTX.world.rosters.values();                 // expect: missing
+::Lib <- {};
+::Lib.Map <- class {
+    Items = null;
+    constructor() { this.Items = []; }
+    function values() { return this.Items; }
+    function keys() { return this.Items.map(@(i) i); }
+}
+::Lib.Page <- class {
+    Settings = null;
+    Rows = null;
+    constructor() { this.Settings = ::Lib.Map(); this.Rows = {}; }
+    function getSettings() { return this.Settings; }
+    function getRows() { return this.Rows; }
+}
+::Lib.SubPage <- class extends ::Lib.Page {
+    function count() { return this.getSettings().values().len(); }
+}
+local page = ::Lib.Page();
+local all = page.getSettings().values();
+local sorted = page.getSettings().values().sort();      // expect: returns-null
+local rowKeys = page.getRows().keys();                  // expect: missing
+local sub = ::Lib.SubPage();
+local subRows = sub.getRows().filter(@(k, v) v);        // expect: table-method
+local proto = {items = [], function filter(_f) { return this.items; }, function map(_f) { return []; }};
+local own = proto.filter(@(k, v) v);
+local delegated = {}.setdelegate(proto);
+local viaDelegate = delegated.filter(@(k, v) v);
+this.goblin_item <- this.inherit("scripts/items/item", {
+    m = {Tags = null, Parts = null},
+    function create() { this.m.Tags = {}; this.m.Parts = []; }
+    function getTags() { return this.m.Tags; }
+    function addPart(_p) { return this.m.Parts.push(_p); }  // expect: returns-null
+});
+local item = ::new("scripts/items/item");
+
 // Met in the original game (2026-11-12, -13)
 local callWith = function (_fn, ...) { return _fn.acall([::getroottable()].extend(vargv)); };  // expect: returns-null
 local byType = {};
