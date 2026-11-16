@@ -284,43 +284,6 @@ def test_names(path: Path):
     return NAMES[path]
 
 
-def block(src, i):
-    """src[i:] up to the brace closing the first `{` from i (strings and comments not skipped: a lint)."""
-    j = src.find("{", i)
-    if j < 0:
-        return ""
-    depth = 0
-    for k in range(j, len(src)):
-        depth += {"{": 1, "}": -1}.get(src[k], 0)
-        if depth == 0:
-            return src[j:k + 1]
-    return src[j:]
-
-
-def generator_captures(path: Path):
-    """Closures inside a yielding test that read the test's locals: the original game's Squirrel 3.0 gives them
-    null once the test has yielded (README, pitfalls). A lint: (line, test, local) per hit."""
-    src = re.sub(r"//[^\n]*", "", path.read_text())
-    out = []
-    for m in TEST_RE.finditer(src):
-        # A test passing a named function has no body here.
-        if not re.match(r'\s*,\s*function\b', src[m.end():src.find("\n", m.end())].split('"', 1)[-1]):
-            continue
-        start = src.find("{", m.end())
-        body = block(src, m.end())
-        if "yield" not in body:
-            continue
-        names = set(re.findall(r"\blocal\s+(\w+)", body))
-        for c in re.finditer(r"(?:\bfunction\s*\(|@\()", body):
-            fn = c.group(0)
-            inner = block(body, c.start()) if fn.startswith("function") else body[c.start():body.find("\n", c.start())]
-            params = set(re.findall(r"\w+", body[c.end():body.find(")", c.end())]))
-            used = set(re.findall(r"(?<![.\w])(\w+)", inner)) - params - set(re.findall(r"\blocal\s+(\w+)", inner))
-            for n in sorted(names & used):
-                out.append((src[:start + c.start()].count("\n") + 1, m[1], n))
-    return sorted(set(out))
-
-
 def wrap(path: Path, out: Path):
     # All on the file's first line, so line numbers stay the file's own.
     prefix = (f'::BBTales.File = "{stem(path)}"; local test = ::BBTales.test, '
@@ -1090,6 +1053,9 @@ def main():
     ap.add_argument("--config", type=config_arg, default={}, metavar="FILE|KEY=VALUE,...",
                     help="the engine's settings (its settings.txt keys, e.g. video.width=1920,video.ui_scale=1.3) "
                          "over bbtales' own, for --show; the original takes video.width and video.height as its display")
+    ap.add_argument("--linter", choices=["stop", "ignore", "skip"], default="stop",
+                    help="what the Squirrel 3.0 lint's findings do (docs/SQUIRREL_3_0.md): stop the run (default), only "
+                         "show (ignore), or no lint (skip)")
     ap.add_argument("--keep-saves", action="store_true",
                     help="keep the saves/ of launches that passed (deleted by default, ~6.5 MB each)")
     ap.add_argument("--parity", action="store_true",
@@ -1219,11 +1185,17 @@ def main():
                     continue
                 groups.setdefault((col, env, mode, seed, origin, fresh, mods, own, f.parent, launch, free, args.speed or fspeed), []).append(f)
 
-    if "game" in envs:
-        for f in args.files:
-            for line, name, local in generator_captures(f.resolve()):
-                log(f"bbtales: {f}:{line}: in test {name!r} a closure reads the test's local `{local}`, null there "
-                    f"once the test has yielded in the original game: take `t` as an argument, keep state in `t.state` (README, pitfalls)")
+    if args.linter != "skip":
+        import lint
+        print("Linting tales ...", end=" ", flush=True)
+        found = lint.lint(sorted({p.resolve() for f in args.files for p in [f, *includes(f)]}))
+        print(f"{len(found)} found" if found else "OK", flush=True)
+        for f, line, rule, msg in found:
+            shown = os.path.relpath(f) if Path(f).is_relative_to(Path.cwd()) else f
+            print(f"  {shown}:{line}: {msg} [{rule}]")
+        if found and args.linter == "stop":
+            sys.exit("bbtales: Squirrel 3.0 trouble (docs/SQUIRREL_3_0.md): fix it, mark the line `// lint: ok`, "
+                     "or run with --linter ignore")
 
     stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid()}"
     runs = WORK / "runs"

@@ -39,6 +39,14 @@ def interpreter():
     return str(out / "sqbb")
 
 
+def sqdump():
+    """sq30's sqdump (lint.py): built with the 3.0 interpreter."""
+    p = subprocess.run([HERE / "sq30/build.sh", WORK / "sq30"], capture_output=True, text=True)
+    if p.returncode:
+        sys.exit(f"bbtales: building sq30 failed\n{p.stderr}")
+    return str(WORK / "sq30/bin/sqdump")
+
+
 def dats():
     found = sorted(GAMEDATA.glob("data_*.dat"))
     if not found:

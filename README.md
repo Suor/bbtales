@@ -372,30 +372,9 @@ Settings, errors and the rest:
 A tale runs in envs that differ under the hood, and some code works in one and breaks in another. Here's what
 tripped us so far (2026-11-12).
 
-- **Callbacks mustn't read the test's locals.** In Squirrel 3.0 (the original game, and code) a closure made in a
-  test reads the test's locals, `t` among them, as null once the test has yielded. The engine reads them fine. So a
-  `player`, a `t.until` condition, a `::BBT.scripted` step or an `::APT.pilot` step takes the test's
-  context as its argument and keeps its state in `t.state`:
-
-  ```squirrel
-  t.state.seen <- {};
-  yield t.battle({player = function (t) { t.state.seen.x <- 1; }});
-  // t.state.seen here
-  ```
-
-  A closure made after the last yield and called before the next is safe. `--env game` warns of each closure in a
-  yielding test that names one of its locals (a lint, `generator_captures`).
-- **Write Squirrel 3.0**, the original game's. The harness, helpers and tales run there too (`--env game`), and code
-  runs 3.0 as well; the engine runs 3.2, as does code with `--sq32`. Don't use what 3.0 lacks or does otherwise (three
-  of these were met in the full `--env game` run):
-  - `extend`, `push`, `append` return null: call them as statements, never use their value;
-  - tables have no `keys()`, `values()`, `filter()`;
-  - `reduce` takes no initial value;
-  - no `in` on a class, nor other 3.1+ features;
-  - a statement after an if-block on the same line (`if (c) { ... } return;`) doesn't compile;
-  - `World.getRoster(id)` of a missing id raises (Engine issues).
-
-  A lambda reading the enclosing function's `vargv` works in both.
+- **Write Squirrel 3.0**, the original game's: the harness, helpers and tales run there too (`--env game`, `code`),
+  while the engine runs 3.2. What 3.0 lacks or does otherwise, the closures a test may not make, and the lint every
+  run starts with: `docs/SQUIRREL_3_0.md`.
 - **Drive the game, not another mod's internals.** Reach a third-party mod's code through what the player or the game
   does: fire the event, open the screen, fight the battle. Don't call its internal methods or set its flags. A test
   that imitates the mod's own wiring passes after the mod changes it; it checks our model of the mod rather than the
@@ -748,6 +727,8 @@ third-party mods' smoke results are in `docs/ENGINE_ISSUES.md`.
 - `probes/parity/` and `parity.py` — the parity suite, `--parity` (Parity). Not found by discovery: they need `game`.
 - `upstream/probes/` — probes of engine divergences (Engine issues).
 - `rngdiff.py RUN_A RUN_B` — where two runs of the same tests part: the first differing draw, both call sites.
+- `lint.py` — Squirrel 3.0 pitfalls in tales and mods (`docs/SQUIRREL_3_0.md`); `test_lint.py`, `lint_cases.nut` its
+  test.
 - `coverage_update.py` — bug coverage from a run's statuses (Envs).
 - `thirdparty/` — smoke tests of the third-party mods themselves on the engine (Reforged 0.9, Hardened, Crock Pot,
   Black Pyramid, Clever Recruiter, Legends, Stronghold, SSU, NgGH); `lib/tp_smoke.nut` is their shared body.
