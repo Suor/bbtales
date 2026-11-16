@@ -53,6 +53,8 @@ def main():
     events = Path(run.group(1)) / "1/events.log" if run else None
     if not events or not events.exists():
         sys.exit(f"parity_runner: no launch\n{p.stdout}{p.stderr}")
+    if re.search(r"^CRASHED ", p.stdout, re.M):
+        sys.exit(f"parity_runner: the launch crashed\n{p.stdout}{p.stderr}")
     shutil.rmtree(d)
     a.out.mkdir(parents=True, exist_ok=True)
     lock = json.loads((events.parent.parent / "mods.lock").read_text())[0]
