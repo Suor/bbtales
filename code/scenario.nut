@@ -132,6 +132,8 @@ Ctx.battle <- function (_opts = null) {
     local opts = {spawn = "BanditRaiders", resources = 100, entities = null, faction = "Bandits",
         terrain = "tactical.plains", fight = true, retreat = false, enemyRetreat = "end", player = null, setup = null, maxFrames = 36000};
     if (_opts != null) foreach (k, v in _opts) opts[k] <- v;
+    // A flat map and a slower AI than the engine's: auto runs battles there.
+    if (::BBTales.Auto) throw ::BBTales.Unsupported("a battle in auto: the engine has the real map");
     if (opts.terrain != "tactical.plains") throw ::BBTales.Unsupported("a battle on " + opts.terrain + ": a flat map only");
     if (opts.player == ::__botTick) throw ::BBTales.Unsupported("the engine's scripted player (input paths)");
     local entities = [];

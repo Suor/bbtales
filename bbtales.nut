@@ -24,6 +24,7 @@
     Rand0 = 1            // the state of Math.rand()'s stream, see stableRng()
     Speed = {combat = 1.0, world = 1.0, js = null}  // --speed, see speedUp()
     Env = "engine"       // code | engine | ui | app | game: what runs the scenarios, see bbtales.py --env
+    Auto = false         // --env auto: an env may leave to the next what that one does better
     Has = {}             // the `needs` this env satisfies, set by the driver
     Skip = null          // why the current test is skipped, set by Unsupported()
 }

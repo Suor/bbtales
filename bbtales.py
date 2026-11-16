@@ -322,6 +322,7 @@ class Launch:
         self.loaded = False  # the campaign came from the snapshot
         self.stable_rng = True
         self.draws = False
+        self.auto = False  # --env auto
         self.speed = (1.0, 1.0)  # (combat, world), see speed()
         self.show = self.sound = self.realtime = False  # --show, --sound, --realtime
         self.config = {}  # --config: the engine's settings over bbtales' own
@@ -347,6 +348,7 @@ class Launch:
                         + (f"::BBTales.Only = {quote(self.only) if isinstance(self.only, str) else '[' + ', '.join(map(quote, self.only)) + ']'};\n"
                            if self.only else "")
                         + ("::BBTales.Fresh = true;\n" if self.fresh else "")
+                        + ("::BBTales.Auto = true;\n" if self.auto else "")
                         + ("::BBTales.StableRng = true;\n" if self.stable_rng else "")
                         + ("::__rng.log = true;\n" if self.draws else "")
                         + ("::BBTales.Speed = {combat = %r, world = %r, js = %s};\n"
@@ -1239,6 +1241,7 @@ def main():
         l = Launch(idx, mode, seed, origin, fresh, zips, fs, only, runs / stamp / str(idx), snap, env)
         l.stable_rng = not free and (not args.no_stable_rng or args.snapshot)
         l.draws = args.draws
+        l.auto = auto
         l.speed = fspeed
         l.show, l.sound, l.realtime = args.show, args.sound, args.realtime
         l.config = args.config
