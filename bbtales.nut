@@ -606,9 +606,10 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         r.frames = 0;
         return true;
     }
-    // With the UI page the load waits for the loading screen's fade-in first.
+    // With the UI page the load waits for the loading screen's fade-in first. The original's test then sees the
+    // world after its first update (world_state.onUpdate: the event manager once, Legends' special events fire).
     if (r.frames < 10 || !::BBTales.inWorld() || ::LoadingScreen.isVisible()
-        || ::World.State.m.CampaignToLoadFileName != null) {
+        || ::World.State.m.CampaignToLoadFileName != null || ::World.State.m.IsTriggeringContractUpdatesOnce) {
         if (r.frames > 6000) throw "bbtales: reloading the fresh campaign took over 6000 frames";
         return true;
     }

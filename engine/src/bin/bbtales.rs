@@ -30,6 +30,8 @@ use bb_engine::{harness, tactical_player};
 use squirrel::ErrorValue;
 use squirrel_bb::html_log;
 
+#[path = "../real_time.rs"]
+mod real_time;
 #[path = "../stamp.rs"]
 mod stamp;
 
@@ -213,12 +215,12 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			std::process::exit(124);
 		});
 	}
-	let frame_ms = 1000.0 / o.fps;
+	let real_time = real_time::RealTime::new(1000.0 / o.fps);
 	let step = || -> Result<(), (u8, String)> {
 		if timed_out.load(Ordering::Relaxed) {
 			return Err((124, "timed out".into()));
 		}
-		harness::run_frame(&engine, frame_ms).map_err(|e| (3, e))
+		real_time.frame(|ms| harness::run_frame(&engine, ms)).map_err(|e| (3, e))
 	};
 	let eval = |expr: &str| tactical_player::eval_i64(&engine, &format!("({expr}) ? 1 : 0")).ok().flatten() == Some(1);
 	let script = |src: &str, name: &str| engine.run_script(src, name).map_err(|e| (3u8, format!("{name}: {e}")));

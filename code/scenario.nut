@@ -82,8 +82,19 @@ mark("menu");
     ::Stash.setLocked(false);
 }
 
+// The paused world's first update after a start or a load (world_state.onUpdate): the event manager runs once,
+// Legends' special events fire then.
+local function updateOnce() {
+    local ws = ::World.State;
+    if (!ws.isPaused() || !ws.m.IsTriggeringContractUpdatesOnce || ws.getMenuStack().hasBacksteps()
+        || ::LoadingScreen.isAnimating() || ::LoadingScreen.isVisible()) return;
+    ws.m.IsTriggeringContractUpdatesOnce = false;
+    ::World.Contracts.update(true);
+    ::World.Events.update();
+}
+
 // One frame (1/60 s of game time): a battle's (turns, AI, its end) or the world's, which only has its
-// clock and scheduled events here (no simulation); then the scripted player.
+// clock, scheduled events and first update here (no simulation); then the scripted player.
 local function frame() {
     if (::BBTales.inBattle()) ::CT.battleFrame(1);
     else {
@@ -92,6 +103,7 @@ local function frame() {
         local due = clone CT.events;
         CT.events.clear();
         foreach (e in due) ::__ctCall(e.fn, e.env, e.data);
+        if (::BBTales.inWorld()) updateOnce();
         CT.uiPump();
     }
     ::__autoplay();
@@ -113,11 +125,15 @@ foreach (i, path in scripts) {
 
 // --- What differs from the engine: bbtales.nut's world-map waits redone on the stubs ---
 
-// A load at once: the screens it showed on the way (the loading screen) aren't answered afterwards.
+// A load at once: the screens it showed on the way (the loading screen) aren't answered afterwards, those before
+// it are (an event's hidden just before).
 local function load(_name) {
+    local before = CT.jsCalls.len();
     ::CT.load(_name);
-    CT.bar.seen = CT.jsCalls.len();
+    CT.jsCalls.resize(before);
     CT.screenAnswers.clear();
+    // Then world_state.loading_screen_onScreenShown pops every menu, an event's screen too (it has no backstep).
+    ::World.State.getMenuStack().popAll(true);
 }
 
 local Ctx = ::BBTales.Context;
@@ -210,6 +226,8 @@ local cantReload = null;
         return false;
     }
     ::World.State.setPause(true);
+    // The original's runner sees the world after the frame that runs it.
+    updateOnce();
     return false;
 }
 local begin = ::BBTales.begin;
