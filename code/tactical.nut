@@ -218,7 +218,7 @@ T.getEntityByID <- function (_id) {
 // (onInit's skills may read the tile, e.g. serpent_racial).
 T.spawnEntity <- function (_script, _x = null, _y = null, _parent = null) {
     // A part of a multi-tile entity (a lindwurm's tail) isn't modelled.
-    if (_parent != null) throw "Unsupported" in ::BBTales ? ::BBTales.Unsupported("multi-tile entities (" + _script + ")") : "Tactical.spawnEntity: multi-tile entities aren't modelled";
+    if (_parent != null) throw "__Tales" in ::getroottable() ? ::__Tales.Unsupported("multi-tile entities (" + _script + ")") : "Tactical.spawnEntity: multi-tile entities aren't modelled";
     if (typeof _x == "table") { _y = _x.Y; _x = _x.X; }
     local e = CT.newInstance(_script);
     local data = ::__ctInjectEntityNatives(e);

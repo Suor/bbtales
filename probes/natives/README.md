@@ -41,7 +41,7 @@ Kinds are `typeof` names; `instance:<Class>` is a native instance, `table:<Class
 holds natives (entities: `entity`, `world_entity`). `"?"` is a result not recorded, `"null"` a recorded null. What
 crashes the game is listed in `lib.nut` (`Crash*`, `OffBattle`, `OnlyProps`, `Stale`) and noted where it's called
 last. The harness' wrappers (bbtales.nut, the game's runner) are told by their source file; the game's runner keeps
-the originals (`::BBTalesNatives`, `game/runner.nut`), the engine's harness doesn't.
+the originals (`::__Tales.GameNatives`, `game/runner.nut`), the engine's harness doesn't.
 
 `natives_json.py` also prints, per object one env returns as an instance and the other as a table, their members
 compared.

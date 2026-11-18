@@ -9,7 +9,7 @@ short list is first; `upstream/probes/` holds probes of several.
   can be called by hand (`screen.onButtonPressed(0)`).
 - `typeof x = y` doesn't compile in the engine's 3.2. Legends 19.4.23 has one, so bbtales mounts a patched copy
   (`ZIP_PATCHES` in `bbtales.py`, `work/patched/`).
-- `World.getRoster(id)` of a missing id returns null in the engine and raises in the original. `::BBT.recruit` handles
+- `World.getRoster(id)` of a missing id returns null in the engine and raises in the original. `::Tales.recruit` handles
   it.
 - No Fangshire DLC here: the starting stash lacks its helm, which shifts the RNG.
 - The AI playing the company reports `PlayerRetreated` (3) even after a win: assert on `t.result.survivors`.
@@ -19,11 +19,10 @@ short list is first; `upstream/probes/` holds probes of several.
 - Unreachable objects are collected only when a battle ends, so weak refs to things destroyed in battle stay non-null
   until then.
 - Reforged 0.8.18's experimental AI logs `onRemovedFromMap activeEntity null` in some AI battles headless:
-  `::BBT.tolerateRfAI()`.
+  `::Tales.tolerateRfAI()`.
 - A script error at a file's top level is logged (`Failed to execute script file`) and the load goes on, as in the
   original: `::new` of that class gives null.
 - `tofloat()` keeps 64 bits while float literals are f32, so `require("stdlib >= 2.6")` fails at boot.
-- `DialogScreen.show` starts animating a frame late with the stub, unlike the original and the real page.
 - `setBrightness` scales the current color, as the original's: `0.1` then `1.0` leaves a sprite dark.
 
 ## The engine
@@ -58,13 +57,13 @@ short list is first; `upstream/probes/` holds probes of several.
   copies in `work/patched/`, same file name). It is the only compile error in Legends' 4229 scripts (checked with the
   engine's `sq_check` example).
 - **`World.getRoster(id)` of an id without a roster** returns null in the engine. The original raises (`the index
-  '9999' does not exist`), so `getRoster(id) || createRoster(id)` works only in the engine. `::BBT.recruit` and
+  '9999' does not exist`), so `getRoster(id) || createRoster(id)` works only in the engine. `::Tales.recruit` and
   background_perks' Legends tests catch it.
 
   Legacy mod_hooks (hackflow's shim, Legends') fires `mods_hookNewObject` hooks in `create()` only of the rosters its
   `World.getRoster`/`getPlayerRoster` wrappers return, not of `World.createRoster`'s. With it loaded, the engine
   answers a missing id through that wrapper, so a recruit made after the fallback got the hooks only in the engine
-  (Elite Few's master talent, VAP's perks; `probes/parity/ef_roster_hooks.nut`). `::BBT.recruit` now creates through
+  (Elite Few's master talent, VAP's perks; `probes/parity/ef_roster_hooks.nut`). `::Tales.recruit` now creates through
   `getRoster` after `createRoster`, as settlements make their recruits.
 - **A mod's `.nut` older than the game's `.cnut` is ignored**, as in the original (`docs/modding.md` of the engine).
   Legends 19.4.23's `scripts/preload.nut` and `root_state.nut` (dated 2026-06-15) lose to the game's of the Nov 9
@@ -100,7 +99,7 @@ short list is first; `upstream/probes/` holds probes of several.
   long (Fun Facts' F3).
 - Reforged 0.8.18's experimental AI fixes log `onRemovedFromMap activeEntity null. Brigand Thug (N)` in some AI
   battles headless (3 of 8 bandit battles without other mods): a launch error. Whether the original logs it too
-  wasn't checked; wrap `::logError` to tolerate it (`::BBT.tolerateRfAI()`).
+  wasn't checked; wrap `::logError` to tolerate it (`::Tales.tolerateRfAI()`).
 - Mods using the old `::mods_*` API (e.g. Black Pyramid, Fun Facts) need a `mod_hooks`. The newest is hackflow's shim
   21.2 (`mod_hooks_hackflow_21.2.zip`); Legends brings its own. Reforged 0.8.18 boots from its
   `mod_framework-0.8.17-russian.zip` (`mod_modular_vanilla[russian]==0.8.6`) + `mod_reforged_core` + `_assets`;
@@ -120,11 +119,6 @@ short list is first; `upstream/probes/` holds probes of several.
   fails at boot with `stdlib (stdlib) version 2.6 is outdated for ... >= 2.6` (Bro Studio); any version not exact in
   binary is affected. The standalone `squirrel` gives 0 / true. Work around with `// allow-errors:`: Modern Hooks
   doesn't quit headless, the queues still run.
-- **`DialogScreen.show` starts animating a frame late.** The original and the real page (`--env ui`) answer it
-  inline: right after `show`, in the same frame, `isAnimating()` is true, so vanilla's `showDialogPopup` guard drops a
-  second request. Headless the stub answers in a later frame, so a second request in the same frame pushes a second
-  `MenuStack` backstep. Autopilot's `known_bugs::KB10` fails on the engine only (FOUND_BUGS, "KB10 in the original
-  game").
 - `setBrightness` scales the sprite's current color; the original's native does the same, nothing else is kept. So a
   mod's `setBrightness(0.1)` then `(1.0)` leaves it dark. Compare `sprite.Color.R/G/B` to check a look (Standout
   Enemies' SE-KB1).

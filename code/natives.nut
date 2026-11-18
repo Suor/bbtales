@@ -231,7 +231,12 @@ CT.newConnections <- [];
 local jsHandle;
 jsHandle = function (_name) {
     local h = {
-        function asyncCall(_fn, _data = null) { CT.jsCalls.push({handle = _name, fn = _fn, args = _data}); }
+        function asyncCall(_fn, _data = null) {
+            CT.jsCalls.push({handle = _name, fn = _fn, args = _data});
+            // A screen's JS reports onScreenAnimating within the show/hide call, as in the original.
+            if ((_fn == "show" || _fn == "hide") && _name.find("/") == null && _name in CT.jsModules)
+                ::__ctCallIf(CT.jsModules[_name], "onScreenAnimating");
+        }
         function call(_fn, _data = null) { CT.jsCalls.push({handle = _name, fn = _fn, args = _data}); return null; }
         function connectToModule(_id, _obj) {
             CT.jsModules[_name + "/" + _id] <- _obj;

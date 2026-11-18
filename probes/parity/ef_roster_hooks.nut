@@ -1,6 +1,6 @@
 // mode: campaign
 // mods: mod_elite_few mod_hooks stdlib@dev
-// What ::BBT.recruit relies on (README, Engine issues): legacy mod_hooks runs mods_hookNewObject hooks (Elite Few's
+// What ::Tales.recruit relies on (README, Engine issues): legacy mod_hooks runs mods_hookNewObject hooks (Elite Few's
 // master's 4th talent) in create() of the rosters World.getRoster/getPlayerRoster return, not World.createRoster's;
 // getRoster of a missing id raises in the original.
 beforeCampaign(function () {
@@ -22,5 +22,5 @@ test("paths", function (t) {
     try { missing = ::World.getRoster(9991) == null ? "null" : "a roster"; } catch (e) { missing = "raised"; }
     // The engine answers through mod_hooks' wrapper.
     t.eq(missing, t.env == "game" ? "raised" : "a roster", "getRoster(missing)");
-    t.eq(master(::BBT.recruit()), [true, 4], "BBT.recruit");
+    t.eq(master(::Tales.recruit()), [true, 4], "Tales.recruit");
 });

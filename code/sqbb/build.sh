@@ -1,6 +1,6 @@
 #!/bin/sh
 # sqbb: Squirrel's `sq` shell serving scripts from the game's .dat and the mods (vfs.layers), on either VM:
-#   build.sh <out dir> 30 <sq30 dir>                                 sq30's 3.0.5, as the game's exe
+#   build.sh <out dir> 30 <sq30 dir>                                 sq30's 3.0.4, as the game's exe
 #   build.sh <out dir> 32 <the engine's squirrel> <libsqbb_transcode.a>  the engine's 3.2 fork, built as the engine's
 #  ->  <out dir>/sqbb
 set -e

@@ -24,10 +24,10 @@ ALL = ("code", "engine", "ui")
 AUTO = ("code", "engine", "ui")  # cheapest first
 AUTO_ENVS = WORK / "auto_envs.json"  # --env auto: the env each test ran in last time
 # What each env provides of what a test or file may declare in `needs` (README, "Tales").
-HAS = {"code": {"ct"}, "engine": {"worldgen", "map"},
-       "ui": {"worldgen", "map", "ui", "page"},
-       "app": {"worldgen", "map", "ui", "page"},
-       "game": {"worldgen", "map", "ui", "page"}}
+HAS = {"code": set(), "engine": {"worldgen", "map"},
+       "ui": {"worldgen", "map", "ui"},
+       "app": {"worldgen", "map", "ui"},
+       "game": {"worldgen", "map", "ui"}}
 # The original game under Proton (`--env game`, docs/ORIGINAL_GAME.md): its isolated install and prefix.
 GAME_INSTALL = GAME_DATA.parent
 GAME_WORK = WORK / "game"
@@ -213,10 +213,13 @@ def zip_dir(src: Path, out_dir: Path) -> Path:
     return out
 
 
-def own_mod(f: Path, st):
-    """The id of the user's mod whose tales/ holds f: always built from its working copy."""
-    d = f.parent.parent if f.parent.name == "tales" else None
-    return next((i for i, (dd, _, _) in st.dev.items() if dd == d), None)
+def working_copies(p: Path):
+    """The mods a run points at: the one p is in, or else those in p (a dir of mods)."""
+    p = p.resolve()
+    d = p if p.is_dir() else p.parent
+    if mod := next((x for x in [d, *d.parents] if store.dev_info(x)), None):
+        return [mod]
+    return [x for x in sorted(d.iterdir()) if x.is_dir() and store.dev_info(x)]
 
 
 def stubs(f: Path):
@@ -330,8 +333,7 @@ def collect_names(files):
     with tempfile.TemporaryDirectory() as tmp:
         argv = []
         for i, f in enumerate(files):
-            wrap(f, Path(tmp) / f"{i}.nut")
-            argv += ["--", *map(str, includes(f)), str(Path(tmp) / f"{i}.nut"), f"={i}"]
+            argv += ["--", *map(str, includes(f)), f"={i}", str(f)]
         out = subprocess.run([codetest.interpreter(), str(CODETEST / "collect.nut"), *argv],
                              capture_output=True, text=True)
     for f in files:
@@ -349,13 +351,6 @@ def test_names(path: Path):
     if path not in NAMES:
         collect_names([path])
     return NAMES[path]
-
-
-def wrap(path: Path, out: Path):
-    # All on the file's first line, so line numbers stay the file's own.
-    prefix = (f'::BBTales.File = "{stem(path)}"; local test = ::BBTales.test, '
-              f'beforeCampaign = ::BBTales.beforeCampaign; ')
-    out.write_text(prefix + path.read_text())
 
 
 # --- One launch ---
@@ -398,6 +393,7 @@ class Launch:
         self.speed = (1.0, 1.0)  # (combat, world), see speed()
         self.show = self.sound = self.realtime = False  # --show, --sound, --realtime
         self.config = {}  # --config: the engine's settings over bbtales' own
+        self.names = {}  # game, app: a script's name in the runner zip: its source
 
     def title(self):
         names = " ".join(stem(f) for f in self.files)
@@ -415,30 +411,21 @@ class Launch:
         snap = SNAPSHOTS / f"{self.snapshot}.sav" if self.snapshot else None
         unsaved = snap.with_suffix(".nut") if snap else None
         self.loaded = bool(snap and snap.exists() and unsaved.exists())
-        head.write_text(f"::BBTales.Env = {quote(self.env)};\n"
-                        + "::BBTales.Has = {" + ", ".join(f"{n} = true" for n in sorted(HAS[self.env])) + "};\n"
-                        + (f"::BBTales.Only = {quote(self.only) if isinstance(self.only, str) else '[' + ', '.join(map(quote, self.only)) + ']'};\n"
+        head.write_text(f"::__Tales.Env = {quote(self.env)};\n"
+                        + "::__Tales.Has = {" + ", ".join(f"{n} = true" for n in sorted(HAS[self.env])) + "};\n"
+                        + (f"::__Tales.Only = {quote(self.only) if isinstance(self.only, str) else '[' + ', '.join(map(quote, self.only)) + ']'};\n"
                            if self.only else "")
-                        + ("::BBTales.Fresh = true;\n" if self.fresh else "")
-                        + ("::BBTales.Auto = true;\n" if self.auto else "")
-                        + ("::BBTales.StableRng = true;\n" if self.stable_rng else "")
+                        + ("::__Tales.Fresh = true;\n" if self.fresh else "")
+                        + ("::__Tales.Auto = true;\n" if self.auto else "")
+                        + ("::__Tales.StableRng = true;\n" if self.stable_rng else "")
                         + ("::__rng.log = true;\n" if self.draws else "")
-                        + ("::BBTales.Speed = {combat = %r, world = %r, js = %s};\n"
+                        + ("::__Tales.Speed = {combat = %r, world = %r, js = %s};\n"
                            % (*self.speed, quote(TURN_BAR_JS % self.speed[0])) if self.speed != (1.0, 1.0) else "")
-                        + (f"::BBTales.Unsaved = {unsaved.read_text()};\n" if self.loaded else ""))
+                        + (f"::__Tales.Unsaved = {unsaved.read_text()};\n" if self.loaded else ""))
         scripts.append(head)
-        self.names = {}
-        files = []
+        # Includes once, in the root table; a tale as (path, stem): in a table of its own, see ::__Tales.env.
         for f in self.files:
-            for inc in includes(f):
-                if inc not in files:
-                    files.append(inc)
-            files.append(f)
-        for i, f in enumerate(files):
-            w = self.dir / f"{i}_{f.name}"
-            wrap(f, w)
-            self.names[str(w)] = str(f)
-            scripts.append(w)
+            scripts += [inc for inc in includes(f) if inc not in scripts] + [(f, stem(f))]
         if self.env == "code":
             return self.run_code(scripts[2:], timeout)
         if self.env in ("game", "app"):
@@ -454,7 +441,7 @@ class Launch:
         for m in self.mods:
             cmd += ["--mod", str(m)]
         for s in scripts:
-            cmd += ["--script", str(s)]
+            cmd += ["--tale", s[1], str(s[0])] if isinstance(s, tuple) else ["--script", str(s)]
         if self.loaded:
             os.utime(snap)  # in use: see the pruning in main()
             (self.dir / "saves").mkdir(exist_ok=True)
@@ -510,11 +497,15 @@ class Launch:
             z.write(HERE / "game/runner.nut", "scripts/!mods_preload/zzz_bbtales_runner.nut")
             z.writestr("bbtales/0_autoplay.nut", autoplay)
             for i, sc in enumerate(scripts, 1):
+                sc, file = sc if isinstance(sc, tuple) else (sc, None)
                 name = f"bbtales/{i}_{sc.name}"
-                z.write(sc, name)
+                # The game's include runs a script in the root table: a tale is a method of its env, called as one
+                # (a native .call() would report its error twice); on its first line, so line numbers stay its own.
+                z.writestr(name, f"local env = ::__Tales.env({quote(file)}); env.tale <- function () {{ "
+                           f"{sc.read_text()}\n}}; env.tale();\n" if file else sc.read_text())
                 names.append(name[:-4])
-                self.names[name] = self.names.get(str(sc), str(sc))
-            z.writestr("bbtales/_launch.nut", f"::BBTalesRunner <- {{Mode = {quote(self.mode)}, Seed = {quote(self.seed)}, "
+                self.names[name] = str(sc)
+            z.writestr("bbtales/_launch.nut", f"::__Tales.Runner <- {{Mode = {quote(self.mode)}, Seed = {quote(self.seed)}, "
                        f"Origin = {quote(self.origin)}, MaxFrames = 2000000, Show = {str(shown).lower()}, Realtime = {str(self.realtime).lower()}, "
                        f"Sound = {str(self.sound).lower()}, "
                        f"Load = {quote('bbtales_snapshot') if self.loaded else 'null'}, "
@@ -624,10 +615,11 @@ class Launch:
         code/scenario.nut runs bbtales.nut and the files as the engine's runner does."""
         import codetest
         with open(scripts[0], "a") as head:
-            head.write(f"::BBTales.Launch <- {{mode = {quote(self.mode)}, seed = {quote(self.seed)}, "
+            head.write(f"::__Tales.Launch <- {{mode = {quote(self.mode)}, seed = {quote(self.seed)}, "
                        f"origin = {quote(self.origin)}, timeout = {timeout}}};\n")
         cmd = [codetest.interpreter(), str(CODETEST / "loader.nut"), str(CODETEST), str(CODETEST / "scenario.nut"),
-               "--scenario", "0", str(HERE / "bbtales.nut"), *map(str, scripts)]
+               "--scenario", "0", str(HERE / "bbtales.nut"),
+               *(a for s in scripts for a in ([f"={s[1]}", str(s[0])] if isinstance(s, tuple) else [str(s)]))]
         t0 = time.monotonic()
         # Straight to the log: its tests show as they finish.
         with open(self.dir / "events.log", "w") as log:
@@ -671,7 +663,7 @@ def game_win32():
                                     ((stamp, sha), (emu_stamp, STEAM_EMU[1]))):
         return
     if not (STEAMLESS / "Steamless.CLI.exe").exists():
-        sys.exit(f"bbtales: --env game needs Steamless in {STEAMLESS} (README, \"Setup\")")
+        sys.exit(f"bbtales: --env game needs Steamless in {STEAMLESS} (docs/ORIGINAL_GAME.md, \"Setup\")")
     log("bbtales: unpacking the game's exe with Steamless")
     tmp = WORK / "tools/steamless/run"
     shutil.rmtree(tmp, ignore_errors=True)
@@ -1029,8 +1021,8 @@ class Live:
 
 
 # What a `needs` name stands for, in why a file's tests skip.
-NEED_TEXT = {"page": "the game's UI page (HTML/JS)", "ui": "the UI rendered (layout, paint)",
-             "worldgen": "world generation", "map": "the world map", "ct": "codetest's helpers"}
+NEED_TEXT = {"ui": "the game's UI page (HTML/JS)",
+             "worldgen": "world generation", "map": "the world map"}
 
 
 def skip_reason(env, lacks):
@@ -1130,6 +1122,8 @@ def main():
     ap.add_argument("--show", action="store_true",
                     help="app and game only: in a window on your screen, one launch at a time, each until you close "
                          "its window")
+    ap.add_argument("--nut", type=lambda p: Path(p).expanduser(), metavar="DIR",
+                    help="code only: vanilla from its decompiled scripts in DIR, for readable stack traces")
     ap.add_argument("--sound", action="store_true", help="app and game only: sound on (off by default)")
     ap.add_argument("--realtime", action="store_true",
                     help="with --show: 60 frames a second, the game's clock as a player's")
@@ -1148,14 +1142,10 @@ def main():
     os.nice(max(0, 10 - os.nice(0)))  # at least 10, the launches inherit it: the desktop stays responsive
     if args.parity:
         os.execv(sys.executable, [sys.executable, str(HERE / "parity.py"), *[a for a in sys.argv[1:] if a != "--parity"]])
+    pointed = args.files or [Path(".")]
     files = []
-    for f in args.files or [Path(".")]:
-        if f.is_dir():
-            # tooling dirs (_scripts) and run dirs only when named explicitly
-            files += sorted(p for p in f.rglob("tale_*.nut") if not any(
-                part == "work" or part.startswith("_") for part in p.relative_to(f).parts[:-1]))
-        else:
-            files.append(f)
+    for f in pointed:
+        files += sorted(f.rglob("tale_*.nut")) if f.is_dir() else [f]
     if not files:
         sys.exit("bbtales: no tale files found")
     args.files = files
@@ -1189,6 +1179,8 @@ def main():
         sys.exit(f"bbtales: --show is only for --env app and game, not {bad[0]}")
     if args.realtime and not args.show:
         sys.exit("bbtales: --realtime is only with --show")
+    if args.nut and envs != ["code"]:
+        sys.exit("bbtales: --nut is only for --env code")
     if args.sound and (bad := [e for e in envs if e not in ("app", "game")]):
         sys.exit(f"bbtales: --sound is only for --env app and game: {bad[0]} has none")
 
@@ -1199,8 +1191,8 @@ def main():
     skipped = {e: [] for e in envs}  # (file, what it needs) of files no launch runs in that env
     try:
         overrides = store.parse_specs([m for m in args.mods if not m.startswith("*")])
-        # Working copies: the tales' own mods, those named by path, then the config's.
-        own_dirs = [f.resolve().parent.parent for f in args.files if f.resolve().parent.name == "tales"]
+        # Working copies `@dev` takes: the mods the run points at, those named by path, then the config's.
+        own_dirs = [d for p in pointed for d in working_copies(p)]
         named = [s.path for f in args.files for s in store.parse_specs(header(f.resolve())[4], f.resolve().parent)]
         st = store.Store(own_dirs + [p for p in named + [s.path for s in overrides] if p] + DEV_DIRS)
     except store.SpecError as e:
@@ -1217,9 +1209,9 @@ def main():
         lock = {(l["col"], lab): l["mods"] for l in json.loads(lf.read_text()) for lab in l["files"]}
     resolved = {}
 
-    def resolve(col, mods, own, f):
+    def resolve(col, mods, f):
         """The launch's mods: the header's resolved, or the lock's."""
-        key = (col, mods, own, f.parent)
+        key = (col, mods, f.parent)
         if key not in resolved:
             try:
                 if lock is not None:
@@ -1228,12 +1220,12 @@ def main():
                         sys.exit(f"bbtales: --lock: {label(f)} ({col}) isn't in {args.lock}")
                     entries = locked(st, found, f)
                 else:
-                    entries = store.resolve(st, store.parse_specs(mods, f.parent), own, stubs(f))
+                    entries = store.resolve(st, store.parse_specs(mods, f.parent), stubs(f))
                     if latest:
                         newest = [f"{e.id}{'[' + e.variant + ']' if e.variant else ''}@latest" for e in entries
                                   if e.source not in ("dev", "stub") and e.id not in st.dev]
                         entries = store.resolve(st, store.parse_specs(list(apply_overrides(mods, store.parse_specs(newest))), f.parent),
-                                                own, stubs(f))
+                                                stubs(f))
             except store.SpecError as e:
                 sys.exit(f"bbtales: {label(f)}: {e}")
             resolved[key] = entries
@@ -1262,7 +1254,6 @@ def main():
             f = f.resolve()
             mode, seed, origin, fresh, mods, launch, free, fspeed = header(f)
             mods = apply_overrides(mods, combo)
-            own = own_mod(f, st)
             for env in envs:
                 col = f"{env} {tag}".strip()
                 if col not in cols:
@@ -1273,7 +1264,7 @@ def main():
                     continue
                 if auto and not (picked.setdefault((env, f), [n for n in names(f) if begin(f, n) == env])):
                     continue
-                groups.setdefault((col, env, mode, seed, origin, fresh, mods, own, f.parent, launch, free,
+                groups.setdefault((col, env, mode, seed, origin, fresh, mods, f.parent, launch, free,
                                   fspeed or args.speed or (1.0, 1.0)), []).append(f)
 
     if args.linter != "skip":
@@ -1311,7 +1302,7 @@ def main():
         zips = mount(entries, env, built_zips)
         if env == "code":
             import codetest
-            zips = codetest.build_vfs(zips, HERE, True)
+            zips = codetest.build_vfs(zips, HERE, args.nut)
         return zips
 
     def new_launch(col, env, spec, entries, zips, fs, only):
@@ -1332,8 +1323,8 @@ def main():
         launches.append(l)
         return l
 
-    for (col, env, mode, seed, origin, fresh, mods, own, sdir, _, free, fspeed), files in groups.items():
-        entries = resolve(col, mods, own, files[0])
+    for (col, env, mode, seed, origin, fresh, mods, sdir, _, free, fspeed), files in groups.items():
+        entries = resolve(col, mods, files[0])
         zips = mounted(entries, env)
         want = {f: picked.get((env, f), names(f)) for f in files}
         # Some of a file's tests start in another env: these by name.

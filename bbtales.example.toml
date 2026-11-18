@@ -1,0 +1,8 @@
+# Copy to bbtales.toml or ~/.config/bbtales/config.toml and uncomment what to change; all optional.
+# dev = ["~/bb/stdlib", "~/bb/mods/*"]   # working copies `id@dev` may load besides the run's own (default: none)
+# sources = "~/bb/sources"               # collected mod zips with their indices (default: work/sources)
+# engine = "~/bb/modern-bb-engine"       # the engine checkout, branch bbtales (default: engine/modern-bb-engine)
+# bin = "~/bb/bin"                       # prebuilt engine binaries, never rebuilt (default: <engine>/target/release)
+# game_data = "~/games/bb/data"          # the game's data_*.dat (default: found through Steam)
+# dats = "all"                           # archives mounted, as --dats (default: "game")
+# proton = "Proton 9.0"                  # the Proton --env game runs under (default: "Proton - Experimental")

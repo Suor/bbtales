@@ -5,32 +5,32 @@ measured.
 
 ## In short
 
-The Steam install's Windows build, 1.5.2.3, under Proton, with nothing on the screen. Use it to check what the engine
-may get wrong: the Squirrel 3.0 VM, the natives, the real page. `--env engine,game` gives the divergences matrix.
+The Steam install's game under Proton, to check what the engine may get wrong: `--env engine,game` shows where
+they diverge.
 
-- One launch at a time on the machine: `-j` above 1 is an error, parallel bbtales runs queue.
-- No Steam client needed, running or not: the game's `steam_api.dll` is replaced by an emulator, so launches don't
-  show you in game in Steam or count as playtime. The game files still come from the Steam install.
-- The exe is unpacked: `work/game/install/win32/` is symlinks to the Steam install's `win32/`, but `BattleBrothers.exe`
-  there is the Steam one with its DRM wrapper (SteamStub) removed by Steamless (set up once, README's Setup). bbtales
-  makes it at the first launch and again when the Steam exe changes (its sha256 is in `BattleBrothers.exe.sha256`
-  beside it).
-- Steam's API is emulated: `win32/steam_api.dll` is gbe_fork's (release-2026_09_27, x86, downloaded by bbtales into
-  `work/tools/gbe_fork/` and checked by sha256; `7z` extracts it), with as owned exactly the DLCs your Steam installed.
-- Your prefix, saves, config and log aren't touched: the install and the Proton prefix are bbtales' own, in
-  `work/game/`. The display is the launch's own KWin and Xwayland, silent unless `--sound`.
-- Campaign launches load a snapshot of the campaign start by default (`--snapshot`, keyed by the game's exe): ~15 s
-  less a launch than generating the world. The first run with a key makes them.
-- The page: `t.js` evaluates through the vanilla `ConsoleScreen`'s eval, its calls run inline as in the engine, no
-  Modern Hooks needed. `t.shot` is the whole display (`import`), taken a few frames later, once the log shows it.
+- One launch at a time.
+- No Steam client needed.
+- Your saves and config aren't touched.
 
-## How a launch runs
+## Setup
+
+Steamless unpacks the game's exe. Set it up once, under Wine with Wine Mono:
+
+```sh
+mkdir -p work/tools/steamless && cd work/tools/steamless
+curl -LO https://github.com/atom0s/Steamless/releases/download/v3.1.0.5/Steamless.v3.1.0.5.-.by.atom0s.zip
+unzip -d v3.1.0.5 Steamless.v3.1.0.5.-.by.atom0s.zip
+cp v3.1.0.5/Plugins/{Steamless.API,SharpDisasm}.dll v3.1.0.5/  # Wine Mono looks for them beside the exe
+WINEPREFIX=$PWD/pfx wineboot -u  # installs Wine Mono into the prefix
+```
+
+## How bbtales runs the game
 
 - The scenario files, `bbtales.nut`, the scripted player and the harness's autoplay are packed with `game/runner.nut`
   into the launch's `zzz_bbtales_runner.zip` (its `scripts/!mods_preload/` file).
 - The runner does what the engine's `bbtales.rs` does, from inside the game. A real-time event every 1 ms runs one
   step a frame in every state. It is scheduled again when the game clears its events (a load, a battle's end).
-- It loads the scripts at the main menu, starts the campaign through the menu, calls `::BBTales.tick()` every frame,
+- It loads the scripts at the main menu, starts the campaign through the menu, calls `::__Tales.tick()` every frame,
   and quits when the tests finish: a battle left running, the world state finished, then the main menu's own Quit. A
   game that doesn't quit within 20 s of the runner's `EXIT` row is killed (its log has every row by then).
 - Frames run uncapped (`vblank_mode=0`, a few hundred a second). The runner keeps the game's virtual clock at a 60th of
@@ -63,7 +63,7 @@ may get wrong: the Squirrel 3.0 VM, the natives, the real page. `--env engine,ga
 - The display: the KWin and Xwayland are the launch's own, inside `bwrap` with a private `/tmp/.X11-unix`. The
   Xwayland has no abstract socket (`-nolisten local`), so nothing outside the launch can reach it.
 - Steam: the Steam exe carries Steam's DRM wrapper (SteamStub, the `.bind` section). bbtales runs a copy with it removed
-  by Steamless (`work/tools/steamless/`, README), remade when the Steam exe's sha256 differs from
+  by Steamless (`work/tools/steamless/`, Setup above), remade when the Steam exe's sha256 differs from
   `win32/BattleBrothers.exe.sha256`. The game itself quits right at start (`exit(0)`, 0x49c5f7 in the unpacked exe)
   when `SteamAPI_Init` fails or `SteamApps()->BIsSubscribedApp(365360)` is false. So its `steam_api.dll` is gbe_fork's
   emulator (`STEAM_EMU` in `bbtales.py`: the release's URL and sha256), with `steam_settings/`: the app id, the

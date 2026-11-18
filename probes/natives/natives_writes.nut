@@ -75,7 +75,7 @@
                 storeStatistics = [], include = ["scripts/tools/weak_table_ref"],
                 inherit = ["scripts/skills/skill", {}]})
             A("", "", f, args);
-        ::BBTales.ctx().expectErrors("NATIVES logError");
+        ::Tales.ctx().expectErrors("NATIVES logError");
         A("", "", "logError", ["NATIVES logError"]);
         A("Math", "", "seedRandom", [1]);
         A("Math", "", "seedRandomString", ["natives"]);
@@ -198,8 +198,8 @@
     battle = function () {
         local A = ::NP.withArgs;
         local b = ::World.getPlayerRoster().getAll()[0], bt = b.getTile();
-        local ft = ::BBT.freeNear(b), used = {};
-        local foe = ::BBT.hostiles()[0];
+        local ft = ::Tales.freeNear(b), used = {};
+        local foe = ::Tales.hostiles()[0];
         local S = ::Const.Tactical.Settings;
         local T = "Tactical.getTile", E = "World.getPlayerRoster.getAll[]";
 
@@ -256,7 +256,7 @@
         A(hl, H, "clearOverlayIcons", []);
         A(hl, H, "highlightZoneOfControl", [b.getAlliedFactions()]);
         A(hl, H, "clearHighlights", []);
-        A(hl, H, "highlightRangeOfSkill", [::BBT.attack(b), b]);
+        A(hl, H, "highlightRangeOfSkill", [::Tales.attack(b), b]);
         A(hl, H, "clear", []);
 
         local nav = ::Tactical.getNavigator(), N = "Tactical.getNavigator";
@@ -336,7 +336,7 @@
         A("Tactical", "", "spawnHeadEffect", [ft, [b.getSprite("head").getBrush().Name], ::createVec(-45, 10), 55.0,
             b.getSprite("head").getBrush().Name]);
         if (th != null) {
-            nav.findPath(b.getTile(), ::BBT.freeNear(b), ns, 0);
+            nav.findPath(b.getTile(), ::Tales.freeNear(b), ns, 0);
             A(nav, N, "travel", [b, b.getActionPoints(), b.getFatigueMax() - b.getFatigue()]);
             A(nav, N, "teleport", [th, ft, ::NPW.noop, null, false, 3.0]);
             A(th, E, "die", []);
@@ -420,14 +420,13 @@
         A(cam, "World.getCamera", "update", []);
         A(cam, "World.getCamera", "render", []);
         A("Time", "", "clearEvents", []);
-        if ("BBTalesRunner" in ::getroottable()) ::Time.scheduleEvent(::TimeUnit.Real, 1, ::BBTalesRunner.frame, null);
+        if ("__Tales" in ::getroottable() && "Runner" in ::__Tales) ::Time.scheduleEvent(::TimeUnit.Real, 1, ::__Tales.Runner.frame, null);
         // A save that exists (loading a missing or empty one crashes the game).
         A("World", "", "load", ["natives_probe"]);
         foreach (f in ["setOnBeforeLoadCallback", "setOnBeforeSaveCallback", "setOnLoadCallback", "setOnSaveCallback"])
             A("World", "", f, [::NPW.noop]);
         A("PersistenceManager", "", "deleteStorages", []);
         A("World", "", "clearTiles", []);
-        A("World", "", "clearScene", []);
     }
 };
 
@@ -441,7 +440,7 @@ test("writes world", function (t) {
 });
 
 test("writes battle", function (t) {
-    yield t.battle({entities = ::BBT.thugs(1), maxFrames = 6000, player = ::BBT.scripted(function () {
+    yield t.battle({entities = ::Tales.thugs(1), maxFrames = 6000, player = ::Tales.scripted(function () {
         ::NP.begin("wbattle");
         ::NPW.battle();
         ::NP.out("DONE");

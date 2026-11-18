@@ -2,18 +2,18 @@
 //!
 //! ```text
 //! bbtales --data DIR --out events.log [--logs DIR] [--saves DIR] [--mod a.zip]...
-//!        [--script file.nut]... [--mode menu|campaign] [--seed S] [--origin scenario.x]
+//!        [--script file.nut | --tale NAME tale.nut]... [--mode menu|campaign] [--seed S] [--origin scenario.x]
 //!        [--timeout SECS] [--fps 60] [--max-frames N] [--load SAVE | --snapshot SAVE]
 //! ```
 //!
 //! Mounts only the `data_*.dat` of `--data` plus the given mod zips, boots the main menu,
-//! runs every `--script` there (each compiled on its own, with the game's f32 math), then,
-//! in campaign mode, starts a campaign through the menu (`::BBTales.newCampaign()` /
-//! `::BBTales.startCampaign()`), runs past the origin's intro and calls
-//! `::BBTales.onCampaignStarted()`. `--load SAVE` loads that save through the main menu instead
+//! runs every `--script` and `--tale` there (each compiled on its own, with the game's f32 math), then,
+//! in campaign mode, starts a campaign through the menu (`::__Tales.newCampaign()` /
+//! `::__Tales.startCampaign()`), runs past the origin's intro and calls
+//! `::__Tales.onCampaignStarted()`. `--load SAVE` loads that save through the main menu instead
 //! of starting a campaign; `--snapshot SAVE` saves the campaign as started (paused, past the
-//! intro). Then `::BBTales.start()` and frames until `::BBTales.Finished`, calling
-//! `::BBTales.tick()` after each (and `::BBTales.tickFailed(msg)` when it raises).
+//! intro). Then `::__Tales.start()` and frames until `::__Tales.Finished`, calling
+//! `::__Tales.tick()` after each (and `::__Tales.tickFailed(msg)` when it raises).
 //!
 //! Every log row goes to `--out` as `ROW <class> <tag> <text>`, every uncaught script
 //! error as `SCRIPT_ERROR <message>` followed by `  at` lines; runner lines start with
@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bb_engine::{harness, tactical_player};
-use squirrel::ErrorValue;
+use squirrel::{ErrorValue, SQVM, SqStrongRef, SqTable};
 use squirrel_bb::html_log;
 
 #[path = "../real_time.rs"]
@@ -44,7 +44,7 @@ struct Options {
 	logs: Option<PathBuf>,
 	saves: Option<PathBuf>,
 	mods: Vec<PathBuf>,
-	scripts: Vec<PathBuf>,
+	scripts: Vec<(PathBuf, Option<String>)>, // a `--tale` with its name
 	campaign: bool,
 	seed: String,
 	origin: String,
@@ -81,7 +81,11 @@ fn options() -> Result<Options, String> {
 			"--logs" => o.logs = Some(v()?.into()),
 			"--saves" => o.saves = Some(v()?.into()),
 			"--mod" => o.mods.push(v()?.into()),
-			"--script" => o.scripts.push(v()?.into()),
+			"--script" => o.scripts.push((v()?.into(), None)),
+			"--tale" => {
+				let name = v()?;
+				o.scripts.push((v()?.into(), Some(name)))
+			}
 			"--mode" => {
 				o.campaign = match v()?.as_str() {
 					"menu" => false,
@@ -109,6 +113,13 @@ type Out = Arc<Mutex<std::fs::File>>;
 
 fn say(out: &Out, s: &str) {
 	let _ = writeln!(out.lock().unwrap(), "{s}");
+}
+
+/// A tale's top level runs in a table of its own, `::__Tales.env(name)`: its test() without new globals.
+fn run_tale(vm: &SQVM, closure: &SqStrongRef, name: &str) -> Result<(), String> {
+	let bbtales = SqTable::root(vm).get::<SqStrongRef>("__Tales").ok_or("no ::__Tales")?;
+	let env = bbtales.call_method_ret::<SqStrongRef, _>(vm, "env", (name.to_string(),))?.ok_or("::__Tales.env returned no table")?;
+	closure.call_with_this(vm, &env, ())
 }
 
 /// A row's text on one line: the log's `<br>` stays as is.
@@ -236,14 +247,18 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		step()?;
 	}
 	mark("menu");
-	for path in &o.scripts {
+	for (path, tale) in &o.scripts {
 		let src = std::fs::read_to_string(path).map_err(|e| (2, format!("{}: {e}", path.display())))?;
 		let name = path.to_string_lossy();
 		let vm = engine.vm();
 		match vm.compile_capturing(&src, &name) {
 			Ok(closure) => {
 				closure.set_f32_math(vm, true);
-				if let Err(e) = closure.call(vm, ()) {
+				let run = match tale {
+					Some(tale) => run_tale(vm, &closure, tale),
+					None => closure.call(vm, ()),
+				};
+				if let Err(e) = run {
 					say(out, &format!("RUNNER SCRIPT_FAILED {name}: {}", one_line(&e.to_string())));
 				}
 			}
@@ -251,7 +266,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		}
 	}
 	if let (true, Some(save)) = (o.campaign, &o.load) {
-		script("::BBTales.runBeforeCampaign();", "beforeCampaign")?;
+		script("::__Tales.runBeforeCampaign();", "beforeCampaign")?;
 		// world_state ignores a load within 4 s of real time after the last one, the game's start included.
 		for _ in 0..600 {
 			if eval("::Time.getRealTimeF() > 4.1") {
@@ -272,13 +287,13 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			return Err((2, format!("{save} didn't load in 6000 frames")));
 		}
 		mark("campaign");
-		script("::World.State.setPause(true); ::BBTales.onCampaignStarted();", "campaign loaded")?;
+		script("::World.State.setPause(true); ::__Tales.onCampaignStarted();", "campaign loaded")?;
 	} else if o.campaign {
-		script("::BBTales.runBeforeCampaign();", "beforeCampaign")?;
-		script("::BBTales.newCampaign();", "new campaign")?;
+		script("::__Tales.runBeforeCampaign();", "beforeCampaign")?;
+		script("::__Tales.newCampaign();", "new campaign")?;
 		step()?;
 		script(
-			&format!("::BBTales.startCampaign({:?}, {:?});", o.seed, o.origin),
+			&format!("::__Tales.startCampaign({:?}, {:?});", o.seed, o.origin),
 			"start campaign",
 		)?;
 		let mut in_world = false;
@@ -307,19 +322,19 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		if let Some(save) = &o.snapshot {
 			script(&format!("::World.State.setPause(true); ::World.State.saveCampaign({save:?});"), "snapshot")?;
 		}
-		script("::BBTales.onCampaignStarted();", "campaign started")?;
+		script("::__Tales.onCampaignStarted();", "campaign started")?;
 	}
-	script("::BBTales.start();", "start")?;
+	script("::__Tales.start();", "start")?;
 	let mut frames = 0u64;
-	while !eval("::BBTales.Finished") {
+	while !eval("::__Tales.Finished") {
 		if frames >= o.max_frames {
 			return Err((124, format!("not finished after {frames} frames")));
 		}
 		step()?;
 		frames += 1;
 		// Outside any try, so a test's error reaches the error handler with its stack.
-		if let Err(e) = engine.run_script("::BBTales.tick();", "tick") {
-			script(&format!("::BBTales.tickFailed({:?});", one_line(&e)), "tick failed")?;
+		if let Err(e) = engine.run_script("::__Tales.tick();", "tick") {
+			script(&format!("::__Tales.tickFailed({:?});", one_line(&e)), "tick failed")?;
 		}
 	}
 	mark("done");

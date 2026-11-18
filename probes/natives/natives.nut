@@ -9,7 +9,7 @@ test("world", function (t) {
 });
 
 test("battle", function (t) {
-    yield t.battle({entities = ::BBT.thugs(1), maxFrames = 6000, player = ::BBT.scripted(function () {
+    yield t.battle({entities = ::Tales.thugs(1), maxFrames = 6000, player = ::Tales.scripted(function () {
         ::NP.run("battle");
         return true;
     }, function (t) { return t.roster()[0]; })});

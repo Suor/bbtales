@@ -32,10 +32,10 @@
     isNative = @(_v) ::type(_v) == "function" && _v.getinfos().native,
 
     // A global table's natives the harness wrapped (bbtales.nut, the game's runner): logged as H rows, the original
-    // put back for the walk when the game's runner kept it (BBTalesNatives), restored after.
+    // put back for the walk when the game's runner kept it (::__Tales.GameNatives), restored after.
     Wrapped = [],
     unwrap = function (_tbl, _name) {
-        local kept = "BBTalesNatives" in ::getroottable() ? ::BBTalesNatives : {};
+        local kept = "__Tales" in ::getroottable() && "GameNatives" in ::__Tales ? ::__Tales.GameNatives : {};
         foreach (k, v in _tbl) {
             if (::type(v) != "function" || v.getinfos().native) continue;
             local src = v.getinfos().src;
@@ -134,7 +134,7 @@
         }
         local key = (_isClass ? "M " : "G ") + _owner + " " + _name;
         if (_first) ::NP.out(key + " " + inf.paramscheck + " " + tc);
-        local crashIn = ::BBTales.inBattle() ? {} : ::NP.OffBattle;
+        local crashIn = ::Tales.inBattle() ? {} : ::NP.OffBattle;
         if (::type(_obj) == "class" || _depth > ::NP.MaxDepth || (_owner + "." + _name in ::NP.Crash) || (_owner in crashIn)
             || !::NP.callable(_name, _f)) return;
         local path = _owner + "." + _name;
@@ -176,7 +176,7 @@
         foreach (k, f in nat) names.push(k);
         names.sort();
         foreach (k in names) ::NP.record(_name, k, nat[k], _obj, _depth, _isClass, first);
-        local crashIn = ::BBTales.inBattle() ? {} : ::NP.OffBattle;
+        local crashIn = ::Tales.inBattle() ? {} : ::NP.OffBattle;
         if (_isClass && _depth <= ::NP.MaxDepth && !(_name in crashIn)) ::NP.props(_obj, _name, _path, _depth);
     },
 
@@ -262,7 +262,7 @@
     },
 
     // The native the harness wrapped, as the game's runner kept it, else _f.
-    original = @(_path, _f) "BBTalesNatives" in ::getroottable() && _path in ::BBTalesNatives ? ::BBTalesNatives[_path] : _f,
+    original = @(_path, _f) "__Tales" in ::getroottable() && "GameNatives" in ::__Tales && _path in ::__Tales.GameNatives ? ::__Tales.GameNatives[_path] : _f,
 
     className = @(_obj, _path) ::type(_obj) == "instance" ? ::NP.instanceClass(_obj, _path) : ::NP.tableClass(_obj, _path),
 
@@ -282,7 +282,7 @@
         names.sort();
         foreach (k in names) {
             local v = root[k], t = ::type(v);
-            if (k == "NP" || k == "Const" || k == "BBTalesNatives") continue;
+            if (k == "NP" || k == "Const" || k == "__Tales") continue;
             if (::NP.isNative(v)) ::NP.record("", k, v, root, 0, false, true);
             else if (t == "class" && ::NP.natives(v).len() > 0) ::NP.explore(v, k, k, 0, true);
             else if ((t == "table" || t == "instance") && ::NP.hasNatives(v)) {
@@ -401,7 +401,7 @@
         ::NP.dump("World.getNavigator", ::World.getNavigator());
         ::NP.dump("World.getTime", ::World.getTime());
         ::NP.dump("world_entity.getSprite.getBrush", party.getSprite("body").getBrush());
-        if (!::BBTales.inBattle()) return;
+        if (!::Tales.inBattle()) return;
 
         local bro = ::World.getPlayerRoster().getAll()[0];
         local tile = bro.getTile();

@@ -467,12 +467,20 @@ class Store:
         return sorted({e.variant or "" for e in self.entries if e.id == id})
 
 
+# The game's dirs a mod zip holds: a working copy without a Makefile's SOURCES is zipped from these.
+GAME_DIRS = ("scripts", "gfx", "ui", "sounds", "music", "brushes", "preload")
+
+
 def dev_copy(d):
-    """(id, dir, zip prefix, version) of a working copy: its Makefile's MOD_NAME, its preload's registration."""
+    """(id, dir, zip prefix, version) of a working copy: its preload's registration, the prefix its Makefile's
+    MOD_NAME or else the id."""
+    info = dev_info(d)
+    if not info:
+        return None
     mk = (d / "Makefile").read_text() if (d / "Makefile").exists() else ""
     m = re.search(r"^MOD_NAME\s*=\s*(\S+)", mk, re.M)
-    info = m and dev_info(d)
-    return info and (info[0], d, m[1] if m[1] in ("stdlib",) else f"mod_{m[1]}", info[1])
+    prefix = info[0] if not m else m[1] if m[1] == "stdlib" else f"mod_{m[1]}"
+    return info[0], d, prefix, info[1]
 
 
 def dev_info(d):
@@ -523,10 +531,9 @@ def best(cands, spec_text, latest=False):
     return ok[0] if ok else None
 
 
-def pick(store, spec, own=None):
+def pick(store, spec):
     """The entry for one explicit spec."""
-    # The mod under test is its working copy unless a version or source is named (e.g. `-r` of a release).
-    if spec.source == "dev" or (own and spec.id == own and spec.source is None and not spec.version):
+    if spec.source == "dev":
         if spec.path:
             return store.dev_entry(spec.id, spec.path)
         if spec.id not in store.dev:
@@ -573,9 +580,9 @@ def extra_reqs(e):
     return out
 
 
-def resolve(store, specs, own=None, stubs=None):
-    """Entries for the specs and, transitively, what they require; `own` = the id of the mod under test
-    (built from its working copy); `stubs` = {token: dir} of test-only mod dirs next to the scenario."""
+def resolve(store, specs, stubs=None):
+    """Entries for the specs and, transitively, what they require; `stubs` = {token: dir} of test-only mod dirs
+    next to the scenario."""
     chosen, stub_entries = {}, []
     explicit, excluded = {}, {s.id for s in specs if s.exclude}
     for s in specs:
@@ -586,7 +593,7 @@ def resolve(store, specs, own=None, stubs=None):
             continue
         explicit[s.id] = s
     for s in explicit.values():
-        chosen[s.id] = pick(store, s, own)
+        chosen[s.id] = pick(store, s)
     constraints = {}
     for _ in range(20):
         changed = False
@@ -604,10 +611,10 @@ def resolve(store, specs, own=None, stubs=None):
                         continue
                     if id in explicit or pe.id != id:
                         raise SpecError(f"{e.id} requires {id} {sp}, but {pe} gives {pv}")
-                ne = store.dev_entry(id) if id == own else best(store.candidates(id, None), spec_text)
+                ne = best(store.candidates(id, None), spec_text)
                 if not ne or not match(ne.version, spec_text):
                     try:
-                        pick(store, Spec(id + spec_text), own)  # raises with what the store has
+                        pick(store, Spec(id + spec_text))  # raises with what the store has
                     except SpecError as err:
                         raise SpecError(f"{e.id} requires {id} {spec_text or '(any)'}: {err}") from None
                     raise SpecError(f"{e.id} requires {id} {spec_text}: nothing satisfies it")
@@ -624,13 +631,19 @@ def resolve(store, specs, own=None, stubs=None):
 # --- Building and mounting ---
 
 def build_dev(e, out_dir):
-    """Zip a working copy as `make install` would, without its checks, as `<prefix>_<version>.zip`."""
+    """Zip a working copy as `make install` would, without its checks, as `<prefix>_<version>.zip`; without a
+    Makefile, its game dirs, minus what git ignores."""
     src = e.dir
     run = lambda *cmd: subprocess.run(cmd, cwd=src, capture_output=True, text=True)
-    sources = run("make", "-s", "--eval", "bbtales-vars: ; @echo $(SOURCES)", "bbtales-vars").stdout.split()
-    run("make", "-s", "include")  # generates i_* includes, where the mod has them
+    if (src / "Makefile").exists():
+        sources = run("make", "-s", "--eval", "bbtales-vars: ; @echo $(SOURCES)", "bbtales-vars").stdout.split()
+        run("make", "-s", "include")  # generates i_* includes, where the mod has them
+    else:
+        sources = [d for d in GAME_DIRS if (src / d).is_dir()]
     files = set()
     git = run("git", "ls-files", "--cached", "--others", "--exclude-standard", "--", *sources)
+    if git.returncode:  # not in git
+        files.update(str(p.relative_to(src)) for s in sources for p in (src / s).rglob("*"))
     files.update(l for l in git.stdout.splitlines() if l)
     for s in sources:
         for p in (src / s).rglob("i_*") if (src / s).is_dir() else []:

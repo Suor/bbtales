@@ -2,10 +2,9 @@
 """bbtales's code env: the vanilla scripts and the mods in the plain `squirrel` interpreter. See README.md."""
 import functools, hashlib, os, re, subprocess, sys, time
 from pathlib import Path
-from config import CONFIG, ENGINE, built
+from config import ENGINE, built
 
 HERE = Path(__file__).resolve().parent
-VANILLA = Path(os.environ.get("CODETEST_VANILLA", CONFIG.get("vanilla_scripts", "scripts-base"))).expanduser()
 WORK = HERE / "work"
 GAMEDATA = Path(os.environ.get("CODETEST_GAMEDATA", HERE.parent / "work/gamedata"))
 # sqbb/ on the original's own Squirrel 3.0 (sq30/build.sh); True (bbtales --sq32): on the engine's fork, 3.2 with the
@@ -69,13 +68,13 @@ def layers(token: str, base: Path):
     return [mod_dir(d)]
 
 
-def build_vfs(mods, base: Path, cnut: bool):
-    """The dir sqbb runs in: only its `vfs.layers`, vanilla (the .dat, or with `cnut` false the decompiled
-    scripts at the archives' times) and the mods in mount order. Kept per layer list."""
-    if cnut:
+def build_vfs(mods, base: Path, nut: Path = None):
+    """The dir sqbb runs in: only its `vfs.layers`, vanilla (the .dat, or the decompiled scripts in `nut` at the
+    archives' times) and the mods in mount order. Kept per layer list."""
+    if nut is None:
         rows = [["dat", d.absolute()] for d in dats()]
     else:
-        rows = [["nut", VANILLA.absolute(), "scripts", *(d.absolute() for d in sorted(GAMEDATA.glob("data_*.dat")))]]
+        rows = [["nut", nut.absolute(), "scripts", *(d.absolute() for d in sorted(GAMEDATA.glob("data_*.dat")))]]
     rows += [l for tok in mods for l in layers(tok, base)]
     # The data dir's listing, as mods read it to detect other mods by file name.
     rows += [["name", f"data/{Path(os.path.expanduser(t)).stem}" if t.endswith(".zip") else f"data/mod_{Path(t).name}_TMP"]

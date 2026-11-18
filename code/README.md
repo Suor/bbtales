@@ -1,7 +1,7 @@
 # codetest — mod tests on the vanilla scripts
 
 Runs a mod's tests against the real game scripts (the game's compiled `.cnut` from the archives
-`../work/gamedata/data_*.dat`, or with `--nut` the decompiled scripts-base, `vanilla_scripts`)
+`../work/gamedata/data_*.dat`, or with bbtales' `--nut DIR` the decompiled scripts in DIR)
 in a plain Squirrel interpreter, with real Modern Hooks, MSU, stdlib and
 other mods loaded the way the game loads them (their `.nut` and `.cnut`).
 Only what the exe provides natively is stubbed: the module system (`include`/`inherit`/`new`/`isKindOf`/`IO`),
@@ -21,15 +21,25 @@ bbtales --env code,engine nicknames/tales/tale_*.nut  # both, and where they div
 
 `scenario.nut` is that env's driver: after the boot (below) it loads bbtales's own `bbtales.nut`, the launch's head
 and the scenario files, starts the campaign (`::CT.startCampaign`) or a new world, and runs frames as the engine's
-runner does, calling `::BBTales.tick()` after each; its log rows and script errors (with their stacks) come out in
+runner does, calling `::__Tales.tick()` after each; its log rows and script errors (with their stacks) come out in
 the engine's `events.log` format, line by line (a killed launch keeps what it wrote). bbtales's world-map waits are redone on the stubs: `t.battle` on the flat map
 (`::CT.startBattle`, the engine's scripted player ported, the battle left as the results screen's Leave does:
 `exitTactical`, the world's `onReturnedFromTactical`, `onFinish`), `t.load` at once, the fresh reload from memory;
 `t.days`, battles off `tactical.plains`, main-menu scenario battles, multi-tile entities (a lindwurm) and the
-settlements' unmodelled parts raise `::BBTales.Unsupported` (SKIP). Legends 19.4.23, Hardened 1.26.3, Reforged 0.8.18
+settlements' unmodelled parts raise `::__Tales.Unsupported` (SKIP). Legends 19.4.23, Hardened 1.26.3, Reforged 0.8.18
 and 0.9.3 boot without errors.
 
-## Status (2026-11-15)
+## Status (2026-11-17)
+
+`bbtales.py --env code -j6 ../mods thirdparty`: 400 PASS, 59 FAIL, 7 ERROR, 95 SKIP of 561. The VM is 3.0.4 now
+(infosia/squirrel3 at 38047dc5; its `in` precedence and compile error message as the game's, so their patches are
+gone) and sqbb compiles with debug info as the game: `work/probe_lines/` matches the game's stacks in all 11 cases
+(2 differed). Its `const` of a bool, a statement after an `if`/`else` block on its line and a `case` on a local are
+as the game's (engine probe `menu/compiler`). No status changed by it (autopilot KB10 passes and two tests are new,
+from the tales' own edits: the same on 3.0.5).
+
+### 2026-11-15
+
 
 `bbtales.py --env code -j6 ../mods thirdparty`: 399 PASS, 60 FAIL, 7 ERROR, 93 SKIP of 559. Against the
 earlier run of `../mods` alone that day (383 / 64 failing / 82, a launch error): fix_reforged's smoke no longer stops at
@@ -72,7 +82,7 @@ engine's status (an engine run on their files, 2026-11-12), the new FAILs with t
 5. Three tests depending on the seed's world now declare `needs = ["worldgen"]` (C&A's city-state camp actions
    ×2, nicknames N5 under Reforged): code ran them on stand-in settlements and diverged.
 
-## `::CT`, codetest's own helpers (the `ct` need)
+## `::CT`, codetest's own helpers (internal: tales use `t.*`)
 
 - `::CT.startCampaign(origin = "scenario.early_access", seed = "codetest")` — a new campaign as the
   main menu starts it (the new-campaign module's Start, as bbtales does on the engine; a running world
@@ -180,12 +190,13 @@ boundary, as the engine's):
 - The UI pump (`CT.uiPump`, `tactical.nut`) answers as the engine's `ui_client`: a new connection's
   `onScreenConnected`, Modern Hooks' handshake (`queryData`, `resumeOnInit`), MSU's late JS
   (`connectBackend` of the main menu module, which connects MSU's screens), a screen's show/hide a pump
-  later.
+  later; its `onScreenAnimating` comes within the call, as in the original.
 
 The interpreter is the original's own VM: the exe says `Squirrel 3.0.4 stable`, 32-bit ints and floats; 3.0.4's
-source is off SourceForge, so `sq30/build.sh` builds 3.0.5 (compiler and GC fixes over 3.0.4, the same bytecode) with `-m32`
+source is off SourceForge, so `sq30/build.sh` builds infosia/squirrel3's import of its release (38047dc5) with `-m32`
 into `work/sq30/`, and `sqbb/build.sh` links its libs and miniz (pinned zip) into `work/sqbb/sqbb`: `sq` with the
-game's file system. It mounts `vfs.layers` of its cwd — the `.dat`, mod zips and dirs in mount order (with `--nut`
+game's file system, compiling a `.nut` with debug info as the game does (an `_OP_LINE` a line, as in its `.cnut`),
+which decides the line a caller frame shows. It mounts `vfs.layers` of its cwd — the `.dat`, mod zips and dirs in mount order (with `--nut`
 scripts-base standing in for the `.dat`'s scripts at their times, the decompiler's `$[stack offset 0]` read as
 `this`); its `loadfile` serves a merged path as the game picks it (bytecode XXTEA-decrypted per read as the exe
 does, `.nut` compiled, errors naming the path as given), other paths from disk; it sets `::__CT_FILES`. The game's
@@ -210,7 +221,7 @@ took 0.17 s in `transcode_scripts`, files written included, 2026-11-13). `CODETE
 - Vanilla is the installed game's (`CODETEST_GAMEDATA=dir` for other archives), all DLCs but
   Fangshire, as bbtales's install.
 - `--nut` only: **scripts-base matches the game as of 1.5.2.3** (decompiled 2026-11-12); after a
-  game update `base/reextract_data_001.sh` refreshes it; `vanilla_scripts` in bbtales.toml or `CODETEST_VANILLA=dir` says where it is.
+  game update `base/reextract_data_001.sh` refreshes it.
   Decompiler damage: 6 vanilla files have `$[stack offset 0]` (read as `this`, patched on the
   fly into `work/patched/`). 18 files (25 places,
   most AI behaviors: crush armor, swing, engage melee/ranged, knock out, distract) have

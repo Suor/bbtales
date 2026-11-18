@@ -23,7 +23,7 @@ RETURN_NULL = {"push", "append", "extend", "insert", "resize", "reverse", "sort"
 # Builtins 3.0 lacks: an error on a table or an array.
 MISSING = {"keys": "tables have no keys() in 3.0", "values": "tables have no values() in 3.0",
            "getroot": "closures have no getroot() in 3.0", "setroot": "closures have no setroot() in 3.0"}
-# Calling the closure before the generator yields again: these methods run it right away (`::BBT.with` among them),
+# Calling the closure before the generator yields again: these methods run it right away (`::Tales.with` among them),
 # as `t.battle` does its `setup`.
 RUNS_NOW = {"map", "filter", "apply", "reduce", "sort", "call", "acall", "pcall", "pacall", "with"}
 RUN_NOW_KEYS = {"setup"}

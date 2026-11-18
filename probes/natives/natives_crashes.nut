@@ -39,7 +39,7 @@
 
 test("crashes", function (t) {
     if (t.env == "game") return t.skip("these crash the original");
-    yield t.battle({entities = ::BBT.thugs(1), maxFrames = 6000, player = ::BBT.scripted(function () {
+    yield t.battle({entities = ::Tales.thugs(1), maxFrames = 6000, player = ::Tales.scripted(function () {
         ::NPC.tile = ::World.getPlayerRoster().getAll()[0].getTile();
         return true;
     }, function (t) { return t.roster()[0]; })});

@@ -8,7 +8,7 @@ and `--env game` run 3.0. Mod code and tales (their harness and helpers too) mus
 
 A closure made in a test (a generator) reads the test's locals, `t` among them, as null once the test has yielded:
 3.0's closure points into the generator's stack, which a `yield` moves. The engine reads them fine. So a `player`, a
-`t.until` condition, a `::BBT.scripted` step or an `::APT.pilot` step takes the test's context as its argument and
+`t.until` condition, a `::Tales.scripted` step or an `::APT.pilot` step takes the test's context as its argument and
 keeps its state in `t.state`:
 
 ```squirrel
@@ -17,7 +17,7 @@ yield t.battle({player = function (t) { t.state.seen.x <- 1; }});
 // t.state.seen here
 ```
 
-A closure made after the last yield, or called before the next (`map`, `filter`, `::BBT.with`, `t.battle`'s
+A closure made after the last yield, or called before the next (`map`, `filter`, `::Tales.with`, `t.battle`'s
 `setup`), is safe.
 
 ## What 3.0 lacks or does otherwise

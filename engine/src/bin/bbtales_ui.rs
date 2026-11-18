@@ -10,8 +10,8 @@
 //! run. CSS animations and transitions stay on Chromium's real clock; page frames (paints,
 //! CSS animation steps) begin at most `BBTALES_UI_FPS` (default 30) times a real second.
 //!
-//! Scripts get `::BBTales_js(code)` (evaluates JS in the page, returns `{v = value}`; a JS
-//! exception raises) and `::BBTales_shot(name)` (a PNG of the page, `<logs>/<name>.png`). Page errors
+//! Scripts get `::__Tales.js(code)` (evaluates JS in the page, returns `{v = value}`; a JS
+//! exception raises) and `::__Tales.shot(name)` (a PNG of the page, `<logs>/<name>.png`). Page errors
 //! (`console.error`, uncaught exceptions) reach the log as `ROW error UI ...`.
 //!
 //! ```text
@@ -44,7 +44,7 @@ struct Options {
 	logs: Option<PathBuf>,
 	saves: Option<PathBuf>,
 	mods: Vec<PathBuf>,
-	scripts: Vec<PathBuf>,
+	scripts: Vec<(PathBuf, Option<String>)>, // a `--tale` with its name
 	campaign: bool,
 	seed: String,
 	origin: String,
@@ -81,7 +81,11 @@ fn options() -> Result<Options, String> {
 			"--logs" => o.logs = Some(v()?.into()),
 			"--saves" => o.saves = Some(v()?.into()),
 			"--mod" => o.mods.push(v()?.into()),
-			"--script" => o.scripts.push(v()?.into()),
+			"--script" => o.scripts.push((v()?.into(), None)),
+			"--tale" => {
+				let name = v()?;
+				o.scripts.push((v()?.into(), Some(name)))
+			}
 			"--mode" => {
 				o.campaign = match v()?.as_str() {
 					"menu" => false,
@@ -109,6 +113,13 @@ type Out = Arc<Mutex<std::fs::File>>;
 
 fn say(out: &Out, s: &str) {
 	let _ = writeln!(out.lock().unwrap(), "{s}");
+}
+
+/// A tale's top level runs in a table of its own, `::__Tales.env(name)`: its test() without new globals.
+fn run_tale(vm: &SQVM, closure: &SqStrongRef, name: &str) -> Result<(), String> {
+	let bbtales = SqTable::root(vm).get::<SqStrongRef>("__Tales").ok_or("no ::__Tales")?;
+	let env = bbtales.call_method_ret::<SqStrongRef, _>(vm, "env", (name.to_string(),))?.ok_or("::__Tales.env returned no table")?;
+	closure.call_with_this(vm, &env, ())
 }
 
 fn one_line(s: &str) -> String {
@@ -254,18 +265,26 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	// SAFETY: the session is boxed and lives until the process exits; the natives run on
 	// this thread, inside its scripts.
 	let page = move || unsafe { &*page };
-	engine.vm_mut().register("BBTales_js", move |vm: &SQVM, code: String| -> Result<SqStrongRef, String> {
+	let js = engine.vm_mut().make_closure(move |vm: &SQVM, code: String| -> Result<SqStrongRef, String> {
 		let value = page().eval(&code)?;
 		let mut result = SqTable::new(vm);
 		result.set("v", to_sq(vm, &value));
 		Ok(result.to_strong())
 	});
 	let shots = o.logs.clone().unwrap_or_else(|| PathBuf::from("."));
-	engine.vm_mut().register("BBTales_shot", move |name: String| -> Result<String, String> {
+	let shot = engine.vm_mut().make_closure(move |name: String| -> Result<String, String> {
 		let path = shots.join(format!("{name}.png"));
 		screenshot(page(), &path)?;
 		Ok(path.to_string_lossy().into_owned())
 	});
+	{
+		let vm = engine.vm();
+		let mut root = SqTable::root(vm);
+		let mut tales = SqTable::new(vm);
+		tales.set("js", js);
+		tales.set("shot", shot);
+		root.set("__Tales", tales);
+	}
 	let session = &*session;
 	let engine = session.engine();
 	{
@@ -341,14 +360,18 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		step()?;
 	}
 	mark("menu");
-	for path in &o.scripts {
+	for (path, tale) in &o.scripts {
 		let src = std::fs::read_to_string(path).map_err(|e| (2, format!("{}: {e}", path.display())))?;
 		let name = path.to_string_lossy();
 		let vm = engine.vm();
 		match vm.compile_capturing(&src, &name) {
 			Ok(closure) => {
 				closure.set_f32_math(vm, true);
-				if let Err(e) = closure.call(vm, ()) {
+				let run = match tale {
+					Some(tale) => run_tale(vm, &closure, tale),
+					None => closure.call(vm, ()),
+				};
+				if let Err(e) = run {
 					say(out, &format!("RUNNER SCRIPT_FAILED {name}: {}", one_line(&e.to_string())));
 				}
 			}
@@ -356,7 +379,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		}
 	}
 	if let (true, Some(save)) = (o.campaign, &o.load) {
-		script("::BBTales.runBeforeCampaign();", "beforeCampaign")?;
+		script("::__Tales.runBeforeCampaign();", "beforeCampaign")?;
 		for _ in 0..600 {
 			if eval("::Time.getRealTimeF() > 4.1") {
 				break;
@@ -376,12 +399,12 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			return Err((2, format!("{save} didn't load in 6000 frames")));
 		}
 		mark("campaign");
-		script("::World.State.setPause(true); ::BBTales.onCampaignStarted();", "campaign loaded")?;
+		script("::World.State.setPause(true); ::__Tales.onCampaignStarted();", "campaign loaded")?;
 	} else if o.campaign {
-		script("::BBTales.runBeforeCampaign();", "beforeCampaign")?;
-		script("::BBTales.newCampaign();", "new campaign")?;
+		script("::__Tales.runBeforeCampaign();", "beforeCampaign")?;
+		script("::__Tales.newCampaign();", "new campaign")?;
 		step()?;
-		script(&format!("::BBTales.startCampaign({:?}, {:?});", o.seed, o.origin), "start campaign")?;
+		script(&format!("::__Tales.startCampaign({:?}, {:?});", o.seed, o.origin), "start campaign")?;
 		let mut in_world = false;
 		for _ in 0..6000 {
 			if eval(IN_WORLD) {
@@ -408,18 +431,18 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		if let Some(save) = &o.snapshot {
 			script(&format!("::World.State.setPause(true); ::World.State.saveCampaign({save:?});"), "snapshot")?;
 		}
-		script("::BBTales.onCampaignStarted();", "campaign started")?;
+		script("::__Tales.onCampaignStarted();", "campaign started")?;
 	}
-	script("::BBTales.start();", "start")?;
+	script("::__Tales.start();", "start")?;
 	let mut frames = 0u64;
-	while !eval("::BBTales.Finished") {
+	while !eval("::__Tales.Finished") {
 		if frames >= o.max_frames {
 			return Err((124, format!("not finished after {frames} frames")));
 		}
 		step()?;
 		frames += 1;
-		if let Err(e) = engine.run_script("::BBTales.tick();", "tick") {
-			script(&format!("::BBTales.tickFailed({:?});", one_line(&e)), "tick failed")?;
+		if let Err(e) = engine.run_script("::__Tales.tick();", "tick") {
+			script(&format!("::__Tales.tickFailed({:?});", one_line(&e)), "tick failed")?;
 		}
 	}
 	mark("done");

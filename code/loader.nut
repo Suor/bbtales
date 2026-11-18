@@ -103,7 +103,7 @@ CT.deepClone <- deepClone;
 // A script error raised under the exe's natives, called through a native boundary here, is logged by the error
 // handler and the native returns to its caller, past its `try`. What this env can't do (Unsupported) still ends the test.
 local function goOn(_e) {
-    if ("BBTales" in getroottable() && "Skip" in ::BBTales && ::BBTales.Skip != null) throw _e;
+    if ("__Tales" in getroottable() && "Skip" in ::__Tales && ::__Tales.Skip != null) throw _e;
 }
 CT.goOn <- goOn;
 // The original names the file it looked for by the path cut at its first `.`.

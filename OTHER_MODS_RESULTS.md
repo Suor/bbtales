@@ -50,7 +50,7 @@ Which known bugs reproduce: each mod's `KNOWN_BUGS.md`, "Repro status".
 | random_perk | 2 | 2 | 0 | — (JS-only, smoke) |
 
 Every mod has a `smoke.nut` (boot, mod registered, an AI battle won, 2 days, save/load); the 12
-claiming Reforged compatibility also `smoke_reforged.nut`, each a `::BBTales.smokeTests` call (runner README).
+claiming Reforged compatibility also `smoke_reforged.nut`, each a `::Tales.smokeTests` call (runner README).
 All pass except fix_reforged's.
 
 ## Bugs found (new) and reproduced (known), by severity

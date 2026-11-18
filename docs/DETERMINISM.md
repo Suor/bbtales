@@ -37,7 +37,7 @@ battle.
   - a player's agent's pick while the player's input is awaited. Vanilla's `player_agent` thinks in the background,
     its pick unused; the pick lands when the UI's popups let the player act.
 - MSU's random picks from tables keyed by objects (`WeightedContainer.roll`: injuries, troops; `MSU.Table.randKey`,
-  `randValue`) go by the keys' content (`::BBTales.keys`). The table's own order is by address in the original and by
+  `randValue`) go by the keys' content (`::__Tales.keys`). The table's own order is by address in the original and by
   creation serial in the engine, so the same draw picked another injury after any unrelated allocation. The class
   can't be changed once instantiated, so `randf` called from `roll` answers the value that lands on the item the draw
   picks in that order.
@@ -60,7 +60,7 @@ engine's harness starts with a probed install's, the original's isolated prefix 
 | `FasterPlayerMovement` | on / off | on | the company's moves in the original take a fifth of the time (the engine steps moves a phase a call either way) |
 | `ShowOverlayStats` | on / off | off | no bars over the units in battles: less for the original to draw |
 | `AlwaysHideTrees` | on / off | on | trees hidden in battles: less for the original to draw |
-| `DontAutoEndTurns` | on / off | on | a bro's turn lasts until a test or the scripted player ends it, also below 2 AP, so `::BBT.scripted` steps stay on one bro |
+| `DontAutoEndTurns` | on / off | on | a bro's turn lasts until a test or the scripted player ends it, also below 2 AP, so `::Tales.scripted` steps stay on one bro |
 | `AutoPauseAfterCity` | on / off | off | the world doesn't pause on leaving a town (`t.days` unpauses anyway) |
 | `AlwaysFocusCamera` | off / off | off | on, the AI waits each action for the camera to centre on the unit |
 | `AutoLoot` | off / off | off | on, a won battle's loot goes to the stash |

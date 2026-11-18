@@ -17,13 +17,13 @@ line with its env, `statuses.json` has each test under the env it ran in.
 
 | Env | What | Can't do (SKIP) |
 | --- | --- | --- |
-| `code` | codetest (`code/`, its `scenario.nut` drives the tests frame by frame): the game's compiled scripts, the mods (`.nut` and `.cnut`) and `bbtales.nut` in the original's own Squirrel 3.0 VM (3.0.5, `code/sqbb`), over stubbed natives. The real root, main menu, world and tactical states; no world map. `--sq32`: the engine's 3.2 fork, embedded the same way | `t.days` (no world simulation), settlements and other world-map parts, battles off `tactical.plains`, main-menu scenario battles, multi-tile entities, `t.js`/`t.untilJs`/`t.shot` |
+| `code` | codetest (`code/`, its `scenario.nut` drives the tests frame by frame): the game's compiled scripts, the mods (`.nut` and `.cnut`) and `bbtales.nut` in the original's own Squirrel 3.0 VM (3.0.4, `code/sqbb`), over stubbed natives. The real root, main menu, world and tactical states; no world map. `--sq32`: the engine's 3.2 fork, embedded the same way | `t.days` (no world simulation), settlements and other world-map parts, battles off `tactical.plains`, main-menu scenario battles, multi-tile entities, `t.js`/`t.untilJs`/`t.shot` |
 | `engine` | modern-bb-engine headless | `t.js`/`t.untilJs`/`t.shot` |
 | `ui` | the engine with the real page in headless Chromium (The real UI page) | — |
 | `app` | the engine's windowed game (`bb`, built from the engine checkout with `--features ui`) with the real page, drawn on the GPU in a KWin of its own on a virtual output, as `game`. The same runner mod as the original's (`game/runner.nut`) and the page natives of `ui`; `t.shot` is the whole frame, the map under the page | — |
 | `game` | the original game under Proton, headless, no Steam client needed (`ORIGINAL_GAME.md`) | — |
 
-What an env can't do raises `::BBTales.Unsupported("<what>")`: the test ends as SKIP with that reason, unless an assert
+What an env can't do raises `::__Tales.Unsupported("<what>")`: the test ends as SKIP with that reason, unless an assert
 failed before.
 
 Code runs a launch as the engine does. It boots the root state and the main menu, starts one campaign from it (or stays
@@ -35,8 +35,6 @@ events, or a battle frame. Log rows and script errors are reported the same.
 Two or more envs end with a matrix: per mod pass/fail/skip in each env, then the divergences. A divergence is a stub's
 inaccuracy (code), a map- or timing-dependent outcome, or a bug that shows only in one. `<run dir>/statuses.json` has
 every test's status per env, `skips.json` the reasons of its skips, `notrun.json` of its tests' not running.
-`coverage_update.py <run dir>` derives `coverage.json`'s per-env statuses of the bugs from them and refreshes
-`report.html`'s copy.
 
 Watching: launches run one at a time; after the tests the game stays open, and bbtales goes on once you close its
 window. Frames are as fast as the window lets them: VSync off, no frame cap, the virtual clock held to a 60th of a
@@ -145,7 +143,7 @@ load order is the game's.
   stream, which `seedRandom` never resets and the engine's sprites draw from too. And the game reseeds from the real
   time (frames since the launch's start) when a battle's units are spawned and when it ends. So, as the game has it, a
   test's battles depend on everything before them in the launch, the campaign start included. By default both follow
-  the test's seed (`::BBTales.stableRng`: the reseeds draw from it, `Math.rand()` is a stream of its own seeded from
+  the test's seed (`::__Tales.stableRng`: the reseeds draw from it, `Math.rand()` is a stream of its own seeded from
   it), and battles are pinned (`DETERMINISM.md`).
 - `rng=free` never uses `--snapshot` either. E.g. the turn bar learns of a battle's end on a 50 ms real-time event, so
   at a low frame rate another round may start (a draw). Pinned, it learns at once, and a test of that race needs
@@ -160,7 +158,7 @@ load order is the game's.
   ones first of all). So no long launch starts last. Results don't depend on the order.
 - A snapshot's key is the seed, origin, the mod zips (built ones by content) and the engine. It keeps the stable RNG
   even with `--no-stable-rng`. It restores the world state a save doesn't keep as it was at the campaign start
-  (`::BBTales.Unsaved`, kept next to the snapshot as `<key>.nut`): a new campaign updates the factions while paused
+  (`::__Tales.Unsaved`, kept next to the snapshot as `<key>.nut`): a new campaign updates the factions while paused
   until the first unpause, a loaded one doesn't; and which faction updates next. Statuses are those without it (the
   five suites, 2026-11-12; nicknames and fun_facts in game, 2026-11-14), except where a save doesn't load from the main
   menu (Black Pyramid 0.4's bug, `OTHER_MODS_RESULTS.md`) and nicknames' `onhired_start`, which reads what its stub mod
@@ -212,7 +210,7 @@ or CPU, and without layout, paint and the mouse a test could fail there that pas
 `--env` and files go to each run. It fails when:
 
 - a test fails in the engine or the original (`--draws` on). `ef_roster_hooks.nut` and `recruit_reload.nut` assert
-  what `::BBT.recruit` relies on in each (`ENGINE_ISSUES.md`);
+  what `::Tales.recruit` relies on in each (`ENGINE_ISSUES.md`);
 - a battle's RNG rows (draw count and hash) differ between the two. It prints the first draw where they part, with
   both call sites (`rngdiff.py`);
 - `vanilla_days.nut` parts before draw 10 (`DETERMINISM.md`, "Not pinned");
@@ -243,7 +241,6 @@ header names.
 - `upstream/probes/` — probes of engine divergences (`ENGINE_ISSUES.md`).
 - `rngdiff.py RUN_A RUN_B` — where two runs of the same tests part: the first differing draw, both call sites.
 - `lint.py` — Squirrel 3.0 pitfalls in tales and mods (`SQUIRREL_3_0.md`); `test_lint.py`, `lint_cases.nut` its test.
-- `coverage_update.py` — bug coverage from a run's statuses (Envs).
 - `thirdparty/` — smoke tests of the third-party mods themselves on the engine (Reforged 0.9, Hardened, Crock Pot,
   Black Pyramid, Clever Recruiter, Legends, Stronghold, SSU, NgGH); `lib/tp_smoke.nut` is their shared body.
 - `bench/` — `ui_page.sh` (the page against headless, `UI_VARIANTS.md`), `measure.py` (wall, CPU, RSS/PSS of a

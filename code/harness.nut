@@ -73,11 +73,11 @@ local Ctx = class {
 // A new world for each test: world_state.onInit without the campaign start, the managers the
 // scripts reach through ::World on a real (hooked) world_state instance.
 // A stand-in for a part of the world map: under bbtales (--env code) what it doesn't model raises
-// ::BBTales.Unsupported, so the test is skipped rather than run on a null.
+// ::__Tales.Unsupported, so the test is skipped rather than run on a null.
 ::__ctWorldStub <- function (_name, _fields) {
-    if (!("Unsupported" in ::BBTales)) return ::__ctStub(_name, _fields);
+    if (!("__Tales" in ::getroottable())) return ::__ctStub(_name, _fields);
     return _fields.setdelegate({
-        function _get(_k) { throw ::BBTales.Unsupported(_name + "." + _k + ": no world map"); }
+        function _get(_k) { throw ::__Tales.Unsupported(_name + "." + _k + ": no world map"); }
     });
 }
 
@@ -177,7 +177,7 @@ CT.updateStates <- function () {
     CT.world.entities.clear();
     CT.world.player = null;
     // Under bbtales a launch's saves (fresh=1's) outlive a new campaign, as on disk.
-    if (!("Unsupported" in ::BBTales)) CT.saves.clear();
+    if (!("__Tales" in ::getroottable())) CT.saves.clear();
     CT.battle.active = false;
     CT.battle.entities.clear();
     foreach (r in [CT.battle.casualty, CT.battle.survivor, CT.battle.retreat, CT.battle.temporary]) r.clear();
@@ -321,10 +321,10 @@ local beforeEach = [];
     foreach (sc in ::Const.ScenarioManager.m.Scenarios) sc.onSpawnPlayer = function () {
         ::World.State.m.Player = ::World.spawnEntity("scripts/entity/world/player_party", 0, 0);
     };
-    if ("newCampaign" in ::BBTales) {
-        ::BBTales.newCampaign();
+    if ("__Tales" in ::getroottable()) {
+        ::__Tales.newCampaign();
         CT.uiPump();
-        ::BBTales.startCampaign(_seed, _origin);
+        ::__Tales.startCampaign(_seed, _origin);
     } else menu.m.MainMenuScreen.getNewCampaignMenuModule().onStartButtonPressed({companyName = "Codetest Company",
         banner = "banner_1", combatDifficulty = 1, economicDifficulty = 1, budgetDifficulty = 1, ironman = false,
         explorationDifficulty = false, lateGameCrisis = 0, permanentDestruction = false, seed = _seed, origin = _origin});
@@ -418,5 +418,5 @@ local beforeEach = [];
 };
 
 // For helpers shared with bbtales scenarios.
-::BBTales <- {Autoplay = true, equal = @(a, b) ::__ctEqual(a, b), repr = @(v) ::__ctRepr(v),
+::Tales <- {Autoplay = true, equal = @(a, b) ::__ctEqual(a, b), repr = @(v) ::__ctRepr(v),
     inBattle = @() ::Tactical.isActive() && ::Tactical.State != null};

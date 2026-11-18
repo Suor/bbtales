@@ -3,21 +3,23 @@
 // (the launch's config _launch.nut, the scripts to load at the main menu). A real-time event every millisecond
 // fires once a frame in every state (menu, world, battle): one runner step each. Results are log rows, read from
 // log.html; markers start with BBTALES_RUNNER (bbtales.py turns them into the engine's RUNNER lines).
+// bbtales.nut fills it in, keeping what's here (app's natives among them).
+if (!("__Tales" in ::getroottable())) ::__Tales <- {};
 ::include("bbtales/_launch");
 
 // The natives of the root's tables before the harness wraps any: probes/natives records these.
-::BBTalesNatives <- {};
+::__Tales.GameNatives <- {};
 foreach (k, v in ::getroottable())
     if (typeof v == "table")
         foreach (kk, vv in v)
-            if (typeof vv == "function" && vv.getinfos().native) ::BBTalesNatives[k + "." + kk] <- vv;
+            if (typeof vv == "function" && vv.getinfos().native) ::__Tales.GameNatives[k + "." + kk] <- vv;
 
-::BBTalesRunner.Phase <- "boot";
-::BBTalesRunner.Frames <- 0;     // frames of the current phase
-::BBTalesRunner.TestFrames <- 0;
-::BBTalesRunner.Inside <- null;  // what the last step was running: still set at the next one when it raised
-::BBTalesRunner.Loaded <- false;  // the scripts are, the autoplay with them: it runs every frame from then on
-::BBTalesRunner.PhaseStart <- 0.0;  // real time the current phase began
+::__Tales.Runner.Phase <- "boot";
+::__Tales.Runner.Frames <- 0;     // frames of the current phase
+::__Tales.Runner.TestFrames <- 0;
+::__Tales.Runner.Inside <- null;  // what the last step was running: still set at the next one when it raised
+::__Tales.Runner.Loaded <- false;  // the scripts are, the autoplay with them: it runs every frame from then on
+::__Tales.Runner.PhaseStart <- 0.0;  // real time the current phase began
 
 // t.js: the page's value of a JS expression, through the vanilla ConsoleScreen's eval; its calls run inline both ways.
 // The windowed engine (--env ui --show) has these natives of its own.
@@ -26,17 +28,17 @@ local Page = class {
     Result = null;
     function result(_r) { this.Result = _r; }
 };
-::BBTalesRunner.Page <- Page();
-::BBTalesRunner.page <- function () {
-    local p = ::BBTalesRunner.Page;
+::__Tales.Runner.Page <- Page();
+::__Tales.Runner.page <- function () {
+    local p = ::__Tales.Runner.Page;
     if (p.Handle == null) {
         p.Handle = ::UI.connect("ConsoleScreen", p);
         p.Handle.asyncCall("switchExecutionEnviroment", 0);  // ConsoleScreenIdentifier.ExecutionEnviroment.JS
     }
     return p;
 }
-::BBTalesRunner.js <- function (_code) {
-    local p = ::BBTalesRunner.page();
+::__Tales.Runner.js <- function (_code) {
+    local p = ::__Tales.Runner.page();
     local quoted = "\"";
     foreach (c in _code)
         quoted += c == '"' ? "\\\"" : c == '\\' ? "\\\\" : c == '\n' ? "\\n" : c == '\r' ? "\\r" : c.tochar();
@@ -51,73 +53,74 @@ local Page = class {
     return {v = "v" in p.Result ? p.Result.v : null};
 }
 // t.shot: session.sh takes the display's PNG once the log shows the marker, a few frames later.
-::BBTalesRunner.shot <- function (_name) {
-    ::BBTalesRunner.say("SHOT " + _name);
-    return ::BBTalesRunner.LogsDir + "/" + _name + ".png";
+::__Tales.Runner.shot <- function (_name) {
+    ::__Tales.Runner.say("SHOT " + _name);
+    return ::__Tales.Runner.LogsDir + "/" + _name + ".png";
 }
-if (!("BBTales_js" in ::getroottable())) {
-    ::BBTales_js <- ::BBTalesRunner.js;
-    ::BBTales_shot <- ::BBTalesRunner.shot;
+// The windowed engine (app) has these natives of its own.
+if (!("js" in ::__Tales)) {
+    ::__Tales.js <- ::__Tales.Runner.js;
+    ::__Tales.shot <- ::__Tales.Runner.shot;
 }
 
 // Silent even where a sound device is reachable (launch.sh hides them), unless --sound.
-if (!::BBTalesRunner.Sound) foreach (ch in ::Const.Sound.Channel) ::Settings.setSoundVolume(ch, 0.0);
+if (!::__Tales.Runner.Sound) foreach (ch in ::Const.Sound.Channel) ::Settings.setSoundVolume(ch, 0.0);
 // Watched on the user's display (--show): a window, not fullscreen; not saved to the config.
 // Frames at the display's refresh with --realtime, else uncapped as headless.
-if (::BBTalesRunner.Show) {
+if (::__Tales.Runner.Show) {
     local vm = ::Settings.getVideoMode();
     vm.Fullscreen = false;
     vm.Borderless = false;
-    vm.VSync = ::BBTalesRunner.Realtime;
+    vm.VSync = ::__Tales.Runner.Realtime;
     ::Settings.setVideoMode(vm);
     vm.LimitFrameRate = false;
 }
 
-::BBTalesRunner.say <- function (_s) {
+::__Tales.Runner.say <- function (_s) {
     ::logInfo("BBTALES_RUNNER " + _s);
 }
 
-::BBTalesRunner.mark <- function (_what) {
-    ::BBTalesRunner.say("TIME " + _what + " " + ::Time.getRealTimeF());
+::__Tales.Runner.mark <- function (_what) {
+    ::__Tales.Runner.say("TIME " + _what + " " + ::Time.getRealTimeF());
 }
 
-::BBTalesRunner.inWorld <- function () {
+::__Tales.Runner.inWorld <- function () {
     return ("State" in ::World) && ::World.State != null && ::World.State.getPlayer() != null && !::LoadingScreen.isVisible();
 }
 
-::BBTalesRunner.menu <- function () {
+::__Tales.Runner.menu <- function () {
     return ("RootState" in ::getroottable()) ? ::RootState.get("MainMenuState") : null;
 }
 
 // Quit as the main menu's Quit does; the log is complete only after a clean shutdown. With a campaign the world
 // state is finished first: finishing the main menu alone doesn't end the game then. A shown game stays for the user.
-::BBTalesRunner.quit <- function (_code) {
-    ::BBTalesRunner.say("EXIT " + _code);
-    ::BBTalesRunner.Phase = "done";
-    if (::BBTalesRunner.Show) return;
+::__Tales.Runner.quit <- function (_code) {
+    ::__Tales.Runner.say("EXIT " + _code);
+    ::__Tales.Runner.Phase = "done";
+    if (::__Tales.Runner.Show) return;
     // A battle left running (a test timed out in it) keeps the game up, logging errors, once the world is gone.
-    if (::BBTales.inBattle()) ::Tactical.State.finish();
+    if (::Tales.inBattle()) ::Tactical.State.finish();
     if (("State" in ::World) && ::World.State != null) ::World.State.finish();
-    ::BBTalesRunner.menu().finish();
+    ::__Tales.Runner.menu().finish();
 }
 
-::BBTalesRunner.stop <- function (_why) {
-    ::BBTalesRunner.say("STOPPED " + _why);
-    ::BBTalesRunner.quit(2);
+::__Tales.Runner.stop <- function (_why) {
+    ::__Tales.Runner.say("STOPPED " + _why);
+    ::__Tales.Runner.quit(2);
 }
 
-::BBTalesRunner.loadScripts <- function () {
-    foreach (s in ::BBTalesRunner.Scripts) {
+::__Tales.Runner.loadScripts <- function () {
+    foreach (s in ::__Tales.Runner.Scripts) {
         try {
             ::include(s);
         } catch (e) {
-            ::BBTalesRunner.say("SCRIPT_FAILED " + s + ": " + e);
+            ::__Tales.Runner.say("SCRIPT_FAILED " + s + ": " + e);
         }
     }
 }
 
-::BBTalesRunner.step <- function () {
-    local r = ::BBTalesRunner;
+::__Tales.Runner.step <- function () {
+    local r = ::__Tales.Runner;
     r.Frames++;
     switch (r.Phase) {
         case "boot":
@@ -136,7 +139,7 @@ if (::BBTalesRunner.Show) {
             r.loadScripts();
             r.Loaded = true;
             if (r.Mode != "campaign") return r.startTests();
-            ::BBTales.runBeforeCampaign();
+            ::__Tales.runBeforeCampaign();
             r.fades(false);
             r.Frames = 0;
             r.PhaseStart = ::Time.getRealTimeF();
@@ -144,7 +147,7 @@ if (::BBTalesRunner.Show) {
                 r.Phase = "load";
                 return;
             }
-            ::BBTales.newCampaign();
+            ::__Tales.newCampaign();
             r.Phase = "new";
             return;
         case "load":
@@ -163,7 +166,7 @@ if (::BBTalesRunner.Show) {
             return;
         case "new":
             r.mark("start");
-            try { ::BBTales.startCampaign(r.Seed, r.Origin); } catch (e) { return r.stop(e); }
+            try { ::__Tales.startCampaign(r.Seed, r.Origin); } catch (e) { return r.stop(e); }
             r.Phase = "starting";
             return;
         case "starting":
@@ -184,7 +187,7 @@ if (::BBTalesRunner.Show) {
             if (since < 1.5 || (::World.State.getEventScreen().isVisible() && since < 10)) return;
             return r.campaignStarted();
         case "tests":
-            if (::BBTales.Finished) {
+            if (::__Tales.Finished) {
                 r.mark("done");
                 r.say("FRAMES " + r.TestFrames);
                 return r.quit(0);
@@ -192,7 +195,7 @@ if (::BBTalesRunner.Show) {
             if (r.TestFrames++ >= r.MaxFrames) return r.stop("not finished after " + r.TestFrames + " frames");
             r.holdTimeout();
             r.Inside = "tick";
-            ::BBTales.tick();
+            ::__Tales.tick();
             r.Inside = null;
             return;
     }
@@ -203,10 +206,10 @@ if (::BBTalesRunner.Show) {
 // Speeds the scripts set and read stay theirs; the natives get them times the factor, re-applied every frame.
 // During the tests the virtual clock is also set every frame to what the engine's reads: 1/60 s times the speed a
 // frame, from where the scripts last set it (the jitter of the frames' real time would decide faction and AI delays).
-::BBTalesRunner.Clock <- {k = 1.0, last = null, dt = null, speed = ::Time.getVirtualSpeed(), world = ::World.getSpeedMult(), viaWorld = null,
+::__Tales.Runner.Clock <- {k = 1.0, last = null, dt = null, speed = ::Time.getVirtualSpeed(), world = ::World.getSpeedMult(), viaWorld = null,
     exact = false, v0 = null, n = 0, baseSpeed = 0.0};
 {
-    local setV = ::Time.setVirtualSpeed, setW = ::World.setSpeedMult, setT = ::Time.setVirtualTime, c = ::BBTalesRunner.Clock;
+    local setV = ::Time.setVirtualSpeed, setW = ::World.setSpeedMult, setT = ::Time.setVirtualTime, c = ::__Tales.Runner.Clock;
     ::Time.setVirtualTime = function (_t) { c.v0 = _t.tofloat(); c.n = 0; setT.call(::Time, _t); };
     c.nativeSpeed <- ::Time.getVirtualSpeed;
     ::Time.setVirtualSpeed = function (_v) { c.speed = _v; c.viaWorld = false; setV.call(::Time, _v * c.k); };
@@ -214,7 +217,7 @@ if (::BBTalesRunner.Show) {
     ::World.setSpeedMult = function (_v) { c.speed = c.world = _v; c.viaWorld = true; setW.call(::World, _v * c.k); };
     ::World.getSpeedMult = @() c.world;
     c.tick <- function () {
-        if (::BBTalesRunner.Realtime) return;
+        if (::__Tales.Runner.Realtime) return;
         local now = ::Time.getRealTimeF();
         // A frame's time is known only once it's over: the factor is from recent frames' average, so jitter evens out.
         if (c.last != null && now > c.last) {
@@ -241,42 +244,42 @@ if (::BBTalesRunner.Show) {
 // A wait's frame budget assumes 60 frames a second; frames are faster here, so it lasts at least that in real time too,
 // for its real-time parts (fades, loading screens, the turn bar's slides). Those take seconds: a long wait (a battle's
 // 36000 frames) holds at most MaxHold, then times out on its frames as in the engine.
-::BBTalesRunner.MaxHold <- 60.0;
-::BBTalesRunner.holdTimeout <- function () {
-    local c = ::BBTales.Current;
+::__Tales.Runner.MaxHold <- 60.0;
+::__Tales.Runner.holdTimeout <- function () {
+    local c = ::__Tales.Current;
     if (c == null || c.wait == null) return;
     local w = c.wait;
     if (!("__since" in w)) w.__since <- ::Time.getRealTimeF();
-    local hold = ::Math.minf(w.max / 60.0, ::BBTalesRunner.MaxHold);
+    local hold = ::Math.minf(w.max / 60.0, ::__Tales.Runner.MaxHold);
     if (w.frames + 1 >= w.max && ::Time.getRealTimeF() - w.__since < hold) w.frames = w.max - 2;
 }
 
 // The loading screen's fades in and out (800 ms each, real time), off while the runner starts the campaign.
-::BBTalesRunner.fades <- function (_on) {
-    ::BBTales_js("(function (s) { if (!s) return; if (!('bbDelay' in s)) s.bbDelay = s.mFadeInOutDelay; "
+::__Tales.Runner.fades <- function (_on) {
+    ::__Tales.js("(function (s) { if (!s) return; if (!('bbDelay' in s)) s.bbDelay = s.mFadeInOutDelay; "
         + "s.mFadeInOutDelay = " + (_on ? "s.bbDelay" : "0") + "; })(Screens.LoadingScreen)");
 }
 
-::BBTalesRunner.campaignStarted <- function () {
-    local r = ::BBTalesRunner;
+::__Tales.Runner.campaignStarted <- function () {
+    local r = ::__Tales.Runner;
     r.fades(true);
     r.mark("campaign");
     ::World.State.setPause(true);
     if (r.Snapshot != null) ::World.State.saveCampaign(r.Snapshot);
-    ::BBTales.onCampaignStarted();
+    ::__Tales.onCampaignStarted();
     r.startTests();
 }
 
-::BBTalesRunner.startTests <- function () {
-    ::BBTalesRunner.Clock.exact = true;
-    ::BBTales.start();
-    ::BBTalesRunner.Phase = "tests";
+::__Tales.Runner.startTests <- function () {
+    ::__Tales.Runner.Clock.exact = true;
+    ::__Tales.start();
+    ::__Tales.Runner.Phase = "tests";
 }
 
-::BBTalesRunner.frame <- function (_) {
+::__Tales.Runner.frame <- function (_) {
     // The next frame's step is scheduled first: an error in this one must not stop the runner.
-    ::Time.scheduleEvent(::TimeUnit.Real, 1, ::BBTalesRunner.frame, null);
-    local r = ::BBTalesRunner;
+    ::Time.scheduleEvent(::TimeUnit.Real, 1, ::__Tales.Runner.frame, null);
+    local r = ::__Tales.Runner;
     if (r.Phase == "done") return;
     r.Clock.tick();
     // The world ignores a load within 4 s of real time after the last one: frames are too fast for the waits on it.
@@ -284,7 +287,7 @@ if (::BBTalesRunner.Show) {
     if (r.Inside != null) {
         local what = r.Inside;
         r.Inside = null;
-        if (what == "tick") ::BBTales.tickFailed("an uncaught script error (above)");
+        if (what == "tick") ::__Tales.tickFailed("an uncaught script error (above)");
         else return r.stop("the " + what + " step raised (the script error above)");
     }
     if (r.Loaded) {
@@ -295,13 +298,13 @@ if (::BBTalesRunner.Show) {
     r.step();
 }
 
-::Time.scheduleEvent(::TimeUnit.Real, 1, ::BBTalesRunner.frame, null);
+::Time.scheduleEvent(::TimeUnit.Real, 1, ::__Tales.Runner.frame, null);
 
 // The world's load and reset and a battle's end clear every scheduled event: the runner's is scheduled again.
 {
     local clear = ::Time.clearEvents;
     ::Time.clearEvents = function () {
         clear.call(::Time);
-        ::Time.scheduleEvent(::TimeUnit.Real, 1, ::BBTalesRunner.frame, null);
+        ::Time.scheduleEvent(::TimeUnit.Real, 1, ::__Tales.Runner.frame, null);
     };
 }

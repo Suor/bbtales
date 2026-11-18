@@ -97,7 +97,7 @@ test("callbacks", function (t) {
         return bro.isAlive();
     });
     local names = t.roster().map(@(b) b.getName() + bro.getName());
-    ::BBT.with({x = 1}, @() bro.getName());
+    ::Tales.with({x = 1}, @() bro.getName());
     yield t.battle({setup = @(_p) bro.getName()});
     local later = @() bro.getName();                    // expect: generator-closure
     yield t.frames(1);
@@ -111,7 +111,7 @@ test("callbacks", function (t) {
     ::std.Flags.pack = orig;
     yield t.load("x");
     foreach (i in [1, 2]) {
-        ::BBT.later(@() bro.getName());                 // expect: generator-closure
+        ::Tales.later(@() bro.getName());                 // expect: generator-closure
         yield t.frames(1);
     }
     t.eq(t.roster().filter(@(_, b) b == bro).len(), 1, "after the last yield");

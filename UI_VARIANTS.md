@@ -35,7 +35,7 @@ every mod's registered JS and CSS — in jsdom 30.1.3 under Node 26, joined to t
   `host/script_order.js`). Inserted stylesheet links become `<style>`.
 - **Runner** (`engine/src/bin/bbtales_js.rs`): bbtales with `--ui-js`; boots with
   `boot_menu_with` ticking the page each try (Modern Hooks' handshake happens in the page), ticks the page by
-  1/60 s after every frame, installs `::BBTales_js(code)` (`t.js`) and `::BBTales_mouseOverUI(bool)`.
+  1/60 s after every frame, installs `::__Tales.js(code)` (`t.js`) and `::BBTales_mouseOverUI(bool)`.
 
 ### Time
 
@@ -197,7 +197,7 @@ Commits on `bbtales`:
    (`host/mod.rs`, `paint_sink.rs`'s `MemoryFrame`, `client.rs`'s `on_paint`, `opening.rs`, `app.rs`), and
    `virtual_time.js` injected into the renderer.
 2. `feat(bb-ui): bbtest_ui example, the bbtest scenario runner with the real page` — the runner on a headless
-   `UiSession` (+ `UiSession::engine_mut`), natives `BBTales_js(code)`, `BBTales_shot(name)`.
+   `UiSession` (+ `UiSession::engine_mut`), natives `__Tales.js(code)`, `__Tales.shot(name)`.
 3. `fix(bb-ui): the page's game clock covers new Date() and reports pictures loading`.
 4. `fix(bb-ui): bbtest_ui runs the scripted player and keeps the page's clock going`.
 

@@ -326,6 +326,8 @@ static void sqbb_mount(HSQUIRRELVM v)
 	// stdout is the launch's events.log: a killed launch keeps the rows up to its last line.
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	sq_setcompilererrorhandler(v, compile_error);
+	// The game compiles a .nut with debug info: its _OP_LINEs shift where a caller frame's line is found.
+	sq_enabledebuginfo(v, SQTrue);
 	sq_pushroottable(v);
 	sq_pushstring(v, _SC("__ctCompileError"), -1);
 	sq_newclosure(v, take_compile_error, 0);
