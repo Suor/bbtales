@@ -1014,15 +1014,16 @@ class Live:
             print(f"{name} ", end="", flush=True)
 
     def add(self, rows):
-        for _, test, status, _, _, _ in rows:
-            self.mark(status, test)
+        for _, test, status, why, _, _ in rows:
+            self.mark(status, test, why=why if status == "SKIP" else "")
 
-    def mark(self, status, test, step=1):
+    def mark(self, status, test, step=1, why=""):
         pct = self.progress(step)
         if self.verbose:
             word, c = PYTEST[status]
-            head = f"{self.name}::{test} {word}"
-            print(f"{self.name}::{test} {color(word, c)}" + " " * max(1, WIDTH - 7 - len(head)) + f"[{pct:3d}%]")
+            why = f" ({why})" if why else ""
+            head = f"{self.name}::{test} {word}{why}"
+            print(f"{self.name}::{test} {color(word, c)}{why}" + " " * max(1, WIDTH - 7 - len(head)) + f"[{pct:3d}%]")
         else:
             if self.n and self.n % self.room == 0:
                 print(f" [{self.pct:3d}%]\n" + " " * len(self.name), end=" ")
