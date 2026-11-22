@@ -527,7 +527,9 @@ def best(cands, spec_text, latest=False):
     ok = [e for e in cands if match(e.version, spec_text) and (latest or not is_pre(e.version)
                                                                  or any(is_pre(c.split("=")[-1]) for c in spec_text.split(",") if "=" in c))]
     order = {s: i for i, s in enumerate(["bbtales", "gh", "nexus", "local", "discord"])}
-    ok.sort(key=lambda e: (vkey(e.version) or ((), 0, ()), -len(e.provides), -order[e.source]), reverse=True)
+    # Of bundles giving the same version of it, the one with the newer other mods.
+    others = lambda e: tuple(vkey(e.provides[i]) or ((), 0, ()) for i in sorted(e.provides))
+    ok.sort(key=lambda e: (vkey(e.version) or ((), 0, ()), -len(e.provides), others(e), -order[e.source]), reverse=True)
     return ok[0] if ok else None
 
 
