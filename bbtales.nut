@@ -92,7 +92,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     if (c != null && c.func == "pickBehavior" && "this" in c.locals) {
         local agent = c.locals["this"], scores = [];
         foreach (b in agent.m.SortedBehaviors) scores.push(b.getID() + "=" + b.getScore());
-        site += " " + agent.m.Actor.getName() + " [" + ::__Tales.join(scores, ",") + "]";
+        site += " " + agent.m.Actor.getName() + " [" + ::Tales.join(",", scores) + "]";
     }
     t.buf.push(t.n + " " + _what + " " + site);
     if (t.buf.len() >= 20) ::__Tales.flushDraws();
@@ -101,7 +101,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 ::__Tales.flushDraws <- function () {
     local t = ::__rng;
     if (t.buf.len() == 0) return;
-    ::logInfo("BBTALES_DRAWS " + ::__Tales.join(t.buf, " ; "));
+    ::logInfo("BBTALES_DRAWS " + ::Tales.join(" ; ", t.buf));
     t.buf = [];
 }
 
@@ -112,7 +112,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     local marks = [];
     foreach (m in t.marks) if (m.slice(0, m.find(":")).tointeger() > _from) marks.push(m);
     ::logInfo("BBTALES_RNG " + ::__Tales.Current.t.name + " | " + _what + ": draws " + _from + ".." + t.n + " hash " + t.h
-        + " marks " + ::__Tales.join(marks, " "));
+        + " marks " + ::Tales.join(" ", marks));
 }
 
 // --- Registration (called at the top level of a test file) ---
@@ -181,7 +181,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             if (_depth > 4) return "[...]";
             local parts = [];
             foreach (x in _v) parts.push(::Tales.repr(x, _depth + 1));
-            return "[" + ::__Tales.join(parts, ", ") + "]";
+            return "[" + ::Tales.join(", ", parts) + "]";
         case "table":
             if (_depth > 4) return "{...}";
             local keys = [];
@@ -189,7 +189,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             keys.sort(@(a, b) a.tostring() <=> b.tostring());
             local parts = [];
             foreach (k in keys) parts.push(k + " = " + ::Tales.repr(_v[k], _depth + 1));
-            return "{" + ::__Tales.join(parts, ", ") + "}";
+            return "{" + ::Tales.join(", ", parts) + "}";
         case "instance":
             try { if (_v.isNull()) return "instance:null"; } catch (e) {}
             try { if ("ClassName" in _v) return "instance:" + _v.ClassName; } catch (e) {}
@@ -198,7 +198,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     }
 }
 
-::__Tales.join <- function (_arr, _sep) {
+::Tales.join <- function (_sep, _arr) {
     local s = "";
     foreach (i, x in _arr) s += (i > 0 ? _sep : "") + x;
     return s;
@@ -809,7 +809,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     if (ty == "array") {
         local parts = [];
         if (_depth < 3) foreach (x in _v) parts.push(::__Tales.canon(x, _depth + 1));
-        return "[" + ::__Tales.join(parts, ",") + "]";
+        return "[" + ::Tales.join(",", parts) + "]";
     }
     if (ty != "table" && ty != "instance") return ty;
     try {
@@ -825,7 +825,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         local x = _v[k], tx = typeof x;
         parts.push(k + "=" + (tx == "string" || tx == "integer" || tx == "float" || tx == "bool" ? x : tx));
     }
-    return "{" + ::__Tales.join(parts, ",") + "}";
+    return "{" + ::Tales.join(",", parts) + "}";
 }
 
 // MSU's random picks from tables keyed by objects (WeightedContainer: injuries, troops) as if in ::__Tales.keys order.

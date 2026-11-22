@@ -41,7 +41,7 @@ beforeCampaign(function () {
         if (p.n2 >= ::__probeFrom && p.n2 < ::__probeTo) {
             local st = [];
             for (local l = 2; l < 7; l++) { local s = ::getstackinfos(l); if (s == null) break; st.push(s.func + "@" + s.src + ":" + s.line); }
-            ::logInfo("RNG rand " + vargv[0] + "," + vargv[1] + "=" + r + " n2=" + p.n2 + " s=" + ::toHash({}) + " " + ::__Tales.join(st, " < "));
+            ::logInfo("RNG rand " + vargv[0] + "," + vargv[1] + "=" + r + " n2=" + p.n2 + " s=" + ::toHash({}) + " " + ::Tales.join(" < ", st));
         }
         p.h = (p.h * 31 + r) & 0x7fffffff;
         return r;
@@ -71,7 +71,7 @@ beforeCampaign(function () {
     local flags = [];
     foreach (k, v in ::World.Flags.m) flags.push(k + "=" + v.Value);
     flags.sort();
-    out.push("flags " + ::__Tales.join(flags, ","));
+    out.push("flags " + ::Tales.join(",", flags));
     local a = ::World.Assets;
     out.push("assets money=" + a.getMoney() + " food=" + a.getFood() + " name=" + a.getName());
     foreach (bro in t.roster()) {
@@ -79,7 +79,7 @@ beforeCampaign(function () {
         local skills = [];
         foreach (s in bro.getSkills().m.Skills) skills.push(s.getID());
         out.push("bro " + bro.getName() + " | " + bro.getBackground().getID() + " lvl=" + bro.getLevel()
-            + " hp=" + b.Hitpoints + " mskill=" + b.MeleeSkill + " res=" + b.Bravery + " | " + ::__Tales.join(skills, ","));
+            + " hp=" + b.Hitpoints + " mskill=" + b.MeleeSkill + " res=" + b.Bravery + " | " + ::Tales.join(",", skills));
     }
     local pt = ::World.State.getPlayer().getTile();
     out.push("player " + pt.SquareCoords.X + "," + pt.SquareCoords.Y);
@@ -88,8 +88,8 @@ beforeCampaign(function () {
         foreach (c in s.getContracts()) cs.push(c.getID() + ":" + c.getType() + ":" + c.getPayment().getOnCompletion());
         local sits = [];
         foreach (x in s.getSituations()) sits.push(x.getID());
-        out.push("settlement " + s.getName() + " id=" + s.getID() + " contracts=[" + ::__Tales.join(cs, " ") + "] sits=["
-            + ::__Tales.join(sits, ",") + "]");
+        out.push("settlement " + s.getName() + " id=" + s.getID() + " contracts=[" + ::Tales.join(" ", cs) + "] sits=["
+            + ::Tales.join(",", sits) + "]");
     }
     foreach (f in ::World.FactionManager.getFactions()) {
         if (f == null) continue;
@@ -98,8 +98,8 @@ beforeCampaign(function () {
         local deck = [];
         foreach (d in f.m.Deck) deck.push(d.getID() + "@" + d.getCooldownUntil() + "/" + d.getScore());
         out.push("faction " + f.getID() + " " + f.getName() + " rel=" + f.getPlayerRelation() + " lastAction="
-            + f.m.LastActionTime + " lastContract=" + f.m.LastContractTime + " contracts=[" + ::__Tales.join(cs, " ") + "] deck=["
-            + ::__Tales.join(deck, " ") + "]");
+            + f.m.LastActionTime + " lastContract=" + f.m.LastContractTime + " contracts=[" + ::Tales.join(" ", cs) + "] deck=["
+            + ::Tales.join(" ", deck) + "]");
         foreach (u in f.getUnits()) {
             local ut = u.getTile();
             out.push("  unit " + u.getName() + " " + ut.SquareCoords.X + "," + ut.SquareCoords.Y + " troops=" + u.getTroops().len());

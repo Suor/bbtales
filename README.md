@@ -263,6 +263,7 @@ Settings, errors and the rest:
 | `::Tales.tryCall(fn)` | what `fn()` throws, or null |
 | `::Tales.hasMod(id)` | the mod is registered, through Modern Hooks or mod_hooks |
 | `::Tales.uniq(arr, sort = false)` | the distinct elements in their first order, or sorted |
+| `::Tales.join(sep, arr)` | the elements of `arr` joined by `sep` into a string |
 
 ## Pitfalls
 
