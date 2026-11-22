@@ -43,3 +43,7 @@ requires = ["mod_msu"]  # builds its settings with ::MSU.Class at queue time, un
 [mods.mod_nggh_magic_concept]
 # mnshdw's fork (a Legends developer) ports beta.90 to Legends 19.3/19.4 and still registers 3.0.0-beta.90
 variants = {mnshdw = "-mnshdw-"}
+
+[mods.mod_guts_dragonslayer]
+# Up to 1.0.4 no preload, only scripts and the weapon; 1.0.2nocraft (another author) registers 1.0.2r
+match = "guts_dragonslayer"
