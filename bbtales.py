@@ -919,6 +919,23 @@ def wanted(launch, f):
     return [n for n in test_names(f) if not only or (full(n) in only if isinstance(only, list) else only in full(n))]
 
 
+def brief(error):
+    """A mod's error before or between tests as its message, where it was raised and the first caller from elsewhere,
+    as that is a library's raise: the rest is in -v."""
+    head, *rest = error.splitlines()
+    frames = [l for l in rest if l.lstrip().startswith("at ")]
+    root = lambda l: l.partition("(")[2].split("/")[0]
+    shown = frames[:1] + [l for l in frames[1:] if root(l) not in (root(frames[0]), "NATIVE:-1)")][:1]
+    more = len(frames) - len(shown)
+    return "\n".join([head, *shown] + [f"  ... {more} more frames"] * (more > 0))
+
+
+def echoed(error, errors):
+    """The game's "Failed to execute script file" of an error already shown."""
+    m = re.search(r'Failed to execute script file .*Reason: "(.*)"', error)
+    return bool(m) and any(x.startswith(f"SCRIPT_ERROR {m[1]}") for _, x in errors)
+
+
 def report(launch, verbose, strict_boot):
     """The launch's results, [(tale file, test, status, why skipped, rows, Test)], and its crash's lines, if any.
     -vv prints them raw, launch by launch."""
@@ -946,7 +963,8 @@ def report(launch, verbose, strict_boot):
                   and not any(r.search(x) for r in known)]
         if not ((errors and strict_boot) or (no_start and not after)):
             continue
-        lines = [indent(f"ERROR {short(x)}", 3) for _, x in errors] + ([indent(l, 3) for l in tail] if no_start else [])
+        lines = [indent(f"ERROR {short(x if verbose else brief(x))}", 3) for _, x in errors
+                 if verbose or not echoed(x, errors)] + ([indent(l, 3) for l in tail] if no_start else [])
         rows.append((launch.files[0], name, "ERROR", "", lines, Test(name)))
     if no_start:
         rows += [(f, n, "ERROR", f"not run: {stopped}", [indent(f"ERROR not run: {stopped}", 3)], Test(n))
@@ -1110,7 +1128,7 @@ def main():
                     help="script errors outside tests (mod loading, campaign start) aren't an ERROR at setup or "
                          "between tests of the file")
     ap.add_argument("-v", "--verbose", action="count", default=0,
-                    help="a line per test as pytest -v; -vv raw, launch by launch: mods, timings, RNG rows; -vvv also warnings")
+                    help="a line per test as pytest -v, full stacks of errors outside tests; -vv raw, launch by launch: mods, timings, RNG rows; -vvv also warnings")
     ap.add_argument("--no-stable-rng", action="store_true",
                     help="battles draw from the real time and the C runtime's stream, as the game does (see Isolation)")
     ap.add_argument("--sq32", action="store_true",
