@@ -1,7 +1,7 @@
 # codetest — mod tests on the vanilla scripts
 
 Runs a mod's tests against the real game scripts (the game's compiled `.cnut` from the archives
-`../work/gamedata/data_*.dat`, or with bbtales' `--nut DIR` the decompiled scripts in DIR)
+`../work/gamedata-en/data_*.dat`, or with bbtales' `--nut DIR` the decompiled scripts in DIR)
 in a plain Squirrel interpreter, with real Modern Hooks, MSU, stdlib and
 other mods loaded the way the game loads them (their `.nut` and `.cnut`).
 Only what the exe provides natively is stubbed: the module system (`include`/`inherit`/`new`/`isKindOf`/`IO`),

@@ -4,5 +4,14 @@
 # engine = "~/bb/modern-bb-engine"       # the engine checkout, branch bbtales (default: engine/modern-bb-engine)
 # bin = "~/bb/bin"                       # prebuilt engine binaries, never rebuilt (default: <engine>/target/release)
 # game_data = "~/games/bb/data"          # the game's data_*.dat (default: found through Steam)
-# dats = "all"                           # archives mounted, as --dats (default: "game")
 # proton = "Proton 9.0"                  # the Proton --env game runs under (default: "Proton - Experimental")
+#
+# Languages (README, "Languages"): `files` of the game's data dir, names and globs in order, `-name` left out, `name?`
+# only if there. en by default ["data_*.dat", "gfx"]; others over en's.
+[lang.en]
+files = "steam"  # whatever Steam installs
+# files = ["data_*.dat", "gfx", "-data_014.dat", "-data_022.dat"]   # with a translation installed
+# [lang.ru]
+# files = ["data_014.dat", "data_022.dat?"]
+# variant = {russian = "-russian"}   # its builds of mods: a variant by file name, used where the store has one
+# mods = ["mod_rus_menu_fix", "mod_rosetta"]   # added to a tale not naming it, nor leaving out what it needs

@@ -214,6 +214,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	let config = HostConfig {
 		headless: true,
 		frames: PageFrames::Game { waiting_rate: 60 },
+		mods: true,  // as the original: every .zip in data/
 		extra_mods: o.mods.clone(),
 		cef_log: o.logs.as_ref().map(|l| l.join("cef.log")),
 		// Moves paced over virtual time, as the original's.

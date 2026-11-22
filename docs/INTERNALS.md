@@ -46,8 +46,8 @@ runs on a KWin and Xwayland of its own.
 
 ## What a launch does
 
-1. Mounts only the game's `data_*.dat` and the launch's mod zips. The `.dat` go through `work/gamedata/`, symlinks to
-   the Steam install's archives of `--dats` (below). The zips in the game's data dir are never mounted. Saves and
+1. Mounts only the language's files of the game's data dir (README, "Languages") and the launch's mod zips. The
+   files go through `work/gamedata-<lang>/`, symlinks to the install's. The zips in the game's data dir are never mounted. Saves and
    `log.html` go to the launch's run dir; nothing is written to the game's dirs or the original's savegames.
 2. Boots the main menu, then loads `bbtales.nut`, the engine's scripted player
    (`bb-engine/tests/testdata/scripted_player.nut`) and each tale. Each is compiled on its own, with the game's f32
@@ -59,12 +59,6 @@ runs on a KWin and Xwayland of its own.
 The run dir is `work/runs/<stamp>/<n>/`; `saves/` (6.5 MB a save) is deleted once the launch is reported, unless it
 failed or `--keep-saves` is given. The last 20 invocations are kept, and any touched in the last hour, so parallel runs
 don't delete each other's.
-
-The game's archives: only its own are mounted, vanilla and the DLCs, the files of its installed Steam depots
-(`depotcache/<depot>_<manifest>.manifest`). Others in its `data/`, e.g. a translation, are a player's additions and may
-not fit the game's version (`data_014.dat` here, a stale Russian translation, breaks vanilla). `--dats all` mounts every
-`data_*.dat` there, `--dats +data_014.dat,-data_008.dat` adds or leaves out single ones. Without the manifests (not a
-Steam install) every archive is mounted.
 
 The GPU: every launch runs under `intel_gpu.sh`: in `bwrap`, the NVIDIA device nodes are `/dev/null` and `/dev/dri`
 holds only Intel's. Opening an NVIDIA node wakes the dGPU from runtime suspend (RTD3), and on this laptop that has hung

@@ -69,9 +69,9 @@ short list is first; `upstream/probes/` holds probes of several.
   Legends 19.4.23's `scripts/preload.nut` and `root_state.nut` (dated 2026-06-15) lose to the game's of the Nov 9
   update. The log warns `"data_001.dat" (the game's own) overrides 2 files of "mod_legends-19.4.23.zip"`. Not a
   divergence; Legends boots and plays anyway.
-- **`data_014.dat` breaks vanilla.** The install's `data_014.dat` (a Russian translation from May 2026) overrides
-  ~2000 scripts from before the Nov 9 game update. With it, booting fails with `the index 'BanditMarauder' does not
-  exist`. bbtales mounts only the game's own archives (`INTERNALS.md`), so tests run in English vanilla 1.5.2.
+- **A translation's `.dat` replaces the game's scripts.** The Russian `data_014.dat` overrides ~2000 of them, so one
+  older than the game breaks it: May 2026's fails to boot after the Nov 9 update with `the index 'BanditMarauder' does
+  not exist`. Each language mounts only its own files (README, "Languages").
 - **No Fangshire DLC here** (`dlc_fangshire`, `data_002`). The starting stash lacks the Fangshire helm, which shifts
   the RNG from there on. That is why the engine's `parity` test fails here on 155 campaign probe keys (all menu
   probes match): not an engine bug.
@@ -146,15 +146,14 @@ No missing natives showed up in these runs. The two failures are mod incompatibi
 ## The engine's own tests on this machine
 
 ```bash
-BB_ALLOW_SKIPS=1 BB_DATA_DIR=<bbtales>/work/gamedata RUSTC_BOOTSTRAP=1 cargo test --release -p bb-engine --test <name>
+BB_ALLOW_SKIPS=1 RUSTC_BOOTSTRAP=1 cargo test --release -p bb-engine --test <name>
 ```
 
-The shadow data dir is needed because of `data_014.dat` (above).
-
-- `smoke`: the vanilla case passed (menu → campaign → battle → save → load, 3.4 s); the corpus case skipped.
-- `combat_scenarios` `bandit_raiders_on_the_plains`, `the_player_against_bandit_raiders_on_the_plains`: passed,
-  draw-exact with the original, 2 s.
-- `mod_frameworks`: all 3 skipped, no reference mod corpus. The corpus is pinned file by file (SHA-256) to the
+- `smoke`: the vanilla case passes (menu → campaign → battle → save → load); the corpus case skips.
+- `combat_scenarios`: all 32 pass, draw-exact with the original, 10 s.
+- `mod_frameworks`: all 3 skip, no reference mod corpus. The corpus is pinned file by file (SHA-256) to the
   author's own mod set in `bb-engine/src/mod_corpus.txt`. `scripts/refresh_mod_corpus.py` would copy the installed
   mods instead and rewrite that pin list, and the modded goldens would no longer match, so it wasn't made.
-- `parity`: fails on 155 campaign keys (missing Fangshire DLC, above); menu probes match.
+- `parity`: with `BB_DATA_DIR=<bbtales>/work/gamedata-en` it fails only from the missing Fangshire DLC (above) on;
+  menu probes match. The goldens are of the English game: on the install's `data/` the Russian `data_014.dat` makes
+  another battle map, `nav_hook_errors` finds no tile to travel to and throws, and the run waits out its 360 s.

@@ -6,6 +6,11 @@
 ::Tales <- {
     Campaign = {}        // overrides for the new-campaign settings, see ::__Tales.startCampaign()
     Autoplay = true      // answer events with their first button on the world map
+    Lang = "en"          // the run's language, --lang
+}
+// The text of the run's language: tr({en = "Farmer I", ru = "Батрак I"}).
+::Tales.tr <- function (_byLang) {
+    return _byLang[::Tales.Lang];
 }
 
 // The host's natives (js, shot), when it has a page, are in it already.

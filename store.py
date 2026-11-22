@@ -4,11 +4,18 @@ A spec is `id[variant]` followed by a version spec (`==0.9.3`, `~=0.9`, `>=1.8,<
 (`@dev`, `@<path>` of a working copy, `@latest`, `@nexus:<mod>/<file>`, `@sha:<prefix>`), or nothing (the newest
 release in the store).
 """
-import concurrent.futures, hashlib, json, os, re, subprocess, sys, threading, tomllib, zipfile
+import concurrent.futures, copy, hashlib, json, os, re, subprocess, sys, threading, tomllib, zipfile
 from pathlib import Path
-from config import HERE, WORK, SOURCES
+from config import HERE, WORK, SOURCES, CONFIG
 
 REGISTRY = tomllib.loads((HERE / "mods/registry.toml").read_text())
+# A language's builds of mods (`[lang.<code>] variant = {name = file name regex}` in the config) are variants of every
+# mod: such files are picked only by `id[variant]` or a run in that language.
+LANGS = CONFIG.get("lang", {})
+# The game's data dir as it is, the player's own mods too: a set, not a translation, so never in `--lang all`.
+LANGS.setdefault("installed", {"files": ["*.dat", "*.zip"]})
+for _lang in LANGS.values():
+    REGISTRY.setdefault("variants", {}).update(_lang.get("variant", {}))
 # Where store zips come from, most trusted first: the same id, variant and version is taken from the first.
 INDICES = [("gh", "gh_assets.jsonl", "gh_assets"), ("nexus", "nexus_zips.jsonl", "nexus"),
            ("local", "local_zips.jsonl", "local"), ("discord", "discord_zips.jsonl", "discord")]
@@ -16,6 +23,10 @@ INDICES = [("gh", "gh_assets.jsonl", "gh_assets"), ("nexus", "nexus_zips.jsonl",
 
 class SpecError(Exception):
     pass
+
+
+class NoVariant(SpecError):
+    """A mod has builds of the language's variant, none fitting: its tests skip in that language."""
 
 
 # --- Versions and specs ---
@@ -582,9 +593,20 @@ def extra_reqs(e):
     return out
 
 
-def resolve(store, specs, stubs=None):
+def resolve(store, specs, stubs=None, variant=None):
     """Entries for the specs and, transitively, what they require; `stubs` = {token: dir} of test-only mod dirs
-    next to the scenario."""
+    next to the scenario; `variant`: a language's, a mod's build in it where the store has one that fits."""
+    def picked(s):
+        if variant and s.variant is None and s.source in (None, "latest") and store.candidates(s.id, variant):
+            v = copy.copy(s)
+            v.variant = variant
+            try:
+                return pick(store, v)
+            except SpecError as err:
+                have = ", ".join(sorted({c.version for c in store.candidates(s.id, variant)}, key=lambda x: vkey(x) or ((), 0, ())))
+                raise NoVariant(f"a [{variant}] {s.text} (have {have})") from None
+        return pick(store, s)
+
     chosen, stub_entries = {}, []
     explicit, excluded = {}, {s.id for s in specs if s.exclude}
     for s in specs:
@@ -595,7 +617,7 @@ def resolve(store, specs, stubs=None):
             continue
         explicit[s.id] = s
     for s in explicit.values():
-        chosen[s.id] = pick(store, s)
+        chosen[s.id] = picked(s)
     constraints = {}
     for _ in range(20):
         changed = False
@@ -613,7 +635,12 @@ def resolve(store, specs, stubs=None):
                         continue
                     if id in explicit or pe.id != id:
                         raise SpecError(f"{e.id} requires {id} {sp}, but {pe} gives {pv}")
-                ne = best(store.candidates(id, None), spec_text)
+                if variant and (vc := store.candidates(id, variant)):
+                    if not (ne := best(vc, spec_text)):
+                        have = ", ".join(sorted({c.version for c in vc}, key=lambda v: vkey(v) or ((), 0, ())))
+                        raise NoVariant(f"a [{variant}] {id}{spec_text} for {e.id} (have {have})")
+                else:
+                    ne = best(store.candidates(id, None), spec_text)
                 if not ne or not match(ne.version, spec_text):
                     try:
                         pick(store, Spec(id + spec_text))  # raises with what the store has

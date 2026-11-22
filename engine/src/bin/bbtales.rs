@@ -159,6 +159,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	for m in &o.mods {
 		say(out, &format!("RUNNER MOD {}", m.display()));
 	}
+	archives.extend(harness::mod_archives(&o.data).map_err(io)?);  // as the original: every .zip in data/
 	archives.extend(o.mods.iter().cloned());
 	if let Some(logs) = &o.logs {
 		std::fs::create_dir_all(logs).map_err(io)?;

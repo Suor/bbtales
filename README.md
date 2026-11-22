@@ -30,6 +30,7 @@ bbtales.py --env all                          # code, engine and ui side by side
 bbtales.py -r mod_reforged==0.9.3 ...         # another version than the headers pin (Mods)
 bbtales.py tale_battle.nut --show             # show the run in the modern engine
 bbtales.py tale_battle.nut --show --env game  # show the run in the original game
+bbtales.py smoke --env game --lang installed   # your installed mods start a campaign and play it
 ```
 
 Dependencies are loaded automatically, a tale might add extra mods to check compatibility or a tailored behavior. 
@@ -69,7 +70,6 @@ sources = "~/bb/sources"               # collected mod zips with their indices (
 engine = "~/bb/modern-bb-engine"       # the engine checkout, branch bbtales (default: engine/modern-bb-engine)
 bin = "~/bb/bin"                       # prebuilt engine binaries, never rebuilt (default: <engine>/target/release)
 game_data = "~/games/bb/data"          # the game's data_*.dat (default: found through Steam)
-dats = "all"                           # archives mounted, as --dats (default: "game")
 proton = "Proton 9.0"                  # the Proton --env game runs under (default: "Proton - Experimental")
 ```
 
@@ -116,6 +116,7 @@ The header is comments in the first 10 lines, all optional:
 // mods: mod_x@dev mod_msu             the mods loaded (Mods), what they require comes by itself
 // include: lib/helpers.nut            shared helpers, relative to the tale, loaded once before it
 // needs: worldgen map                 envs lacking one skip the file's tests, see below
+// langs: ru                           runs only in these languages (Languages); none: in any
 // allow-errors: REGEX                 errors at setup matching it are fine, e.g. a missing dependency's
 ```
 
@@ -207,6 +208,8 @@ Brothers who fall die as a player's brothers do: off the roster, items released.
   `permanentDestruction`, `seed`, `origin`). Set them in `beforeCampaign`.
 - `::Tales.Autoplay = true` — on the world map, events are answered with their first button. Set false to handle
   `::World.State.getEventScreen()` yourself.
+- `::Tales.Lang` — the run's language (Languages), `"en"` by default; `::Tales.tr({en = "Farmer I", ru = "Батрак I"})`
+  — the text in it, for strings the translation changes.
 - `::Tales.inBattle()`, `::Tales.inWorld()`, `::Tales.survivors()`, `::Tales.repr(v)`,
   `::Tales.equal(a, b)`.
 - `::Tales.ctx()` — the current test's `t`, for code that isn't given it.
@@ -302,7 +305,7 @@ A spec names a mod by the id its preload registers, as pip names a package:
 | --- | --- |
 | `mod_reforged` | the newest release in the store (pre-releases, `-dev`/`-beta`, only when named) |
 | `mod_reforged==0.9.3`, `mod_reforged~=0.9`, `mod_msu>=1.8,<1.9` | a version spec; `~=0.9` = the newest 0.9.x, `~=0.9.3` = >=0.9.3 and 0.9.x |
-| `mod_breditor[legends]`, `mod_reforged[russian]==0.8.18` | a variant: builds sharing an id, told apart by file name (`mods/registry.toml`) |
+| `mod_breditor[legends]`, `mod_reforged[russian]==0.8.18` | a variant: builds sharing an id, told apart by file name (`mods/registry.toml`, a language's in the config: Languages) |
 | `mod_nicknames@dev`, `stdlib@../stdlib` | your working copy: of a mod the run points at or in `dev` (Setup), or at that dir, relative to the tale or `~` |
 | `mod_reforged@latest` | the newest of any kind, pre-releases too |
 | `mod_legacy@nexus:972/8336`, `mod_msu@sha:617af64b` | that Nexus file, that zip |
@@ -325,6 +328,38 @@ Version policy:
 - `stdlib@dev` in every header for now. The released stdlib 2.6 registers through mod_hooks and fails with Modern
   Hooks alone, and its float registration breaks `require("stdlib >= 2.6")`. The working copy has the fix (`1a4ed01`),
   unreleased: drop `@dev` once a release has it.
+
+## Languages
+
+The game's translations aren't bbtales': each is a `[lang.<code>]` of the config (`bbtales.example.toml`), `en` the
+game's own.
+
+```toml
+[lang.en]
+files = ["data_*.dat", "gfx", "-data_014.dat", "-data_022.dat"]   # default: ["data_*.dat", "gfx"]
+
+[lang.ru]
+files = ["data_014.dat", "data_022.dat?"]   # over en's
+variant = {russian = "-russian"}            # its builds of mods: a variant by file name, for every mod
+mods = ["mod_rus_menu_fix", "mod_rosetta"]  # added to a tale not naming it, nor leaving out (`!x`) what it needs
+```
+
+`files` are names in the game's data dir, in order: a name or glob adds, `-name` leaves out, `name?` adds only if
+there (a name missing stops the run). `files = "steam"`, not a list, is what the game's Steam depots installed (vanilla,
+DLCs, `gfx`).
+en's default mounts every archive and the loose fonts, a translation's too: with one installed, leave it out of en.
+Another language's files go over en's.
+
+`--lang ru` runs everything in it: each mod as its `[russian]` build where the store has one that fits the
+requirements, else its default one. `--lang en,ru` runs everything once per language, a column each; `--lang all` in
+`en` and every configured one. A file with `// langs: ru` runs only in those, a SKIP if the run has none of them;
+`--lang all` stops if the config lacks one. The variant is known to every run, so `mod_msu[russian]` in a header works
+without `--lang` too. Each language's launches get a data dir of their own, `work/gamedata-<code>`: symlinks to its
+files, printed at the start of a run.
+
+`installed`, built in, is not a translation but the game's data dir as it is: `["*.dat", "*.zip"]`, the player's mods
+too, and never in `--lang all`. A tale's own mods go over them, so it is for a tale naming none, as `smoke`: the
+bbtales' `tale_smoke.nut` (`bbtales.py smoke`), a campaign started and played with the run's mods.
 
 ## Isolation
 

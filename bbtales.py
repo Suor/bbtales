@@ -9,7 +9,7 @@ Each tale file starts with header comments:
     // needs: worldgen          (optional: skipped in envs that lack it)
 Files with the same header share one game launch. See README.md.
 """
-import argparse, concurrent.futures, contextlib, functools, tempfile, hashlib, html, itertools, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
+import argparse, concurrent.futures, contextlib, fnmatch, functools, tempfile, hashlib, html, itertools, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
 from pathlib import Path
 import store
 from config import HERE, CONFIG, DEV_DIRS, ENGINE, GAME_DATA, WORK, BIN_DIR, built, engine_bin
@@ -17,8 +17,8 @@ from config import HERE, CONFIG, DEV_DIRS, ENGINE, GAME_DATA, WORK, BIN_DIR, bui
 BIN = BIN_DIR / "bbtales"
 BIN_UI = BIN_DIR / "bbtales_ui"
 BIN_APP = BIN_DIR / "bb"  # the engine's windowed game: `--env app`
-DATS = set()  # the game's archives a launch mounts (--dats)
 CODETEST = HERE / "code"
+SMOKE = HERE / "tale_smoke.nut"  # `bbtales.py smoke`
 ENVS = ("code", "engine", "ui", "app", "game")
 ALL = ("code", "engine", "ui")
 AUTO = ("code", "engine", "ui")  # cheapest first
@@ -143,9 +143,9 @@ def log(*a):
 
 # --- Setup ---
 
-def game_dats():
-    """The game's own archives, vanilla and DLCs: the files of its installed Steam depots. Others there (a
-    translation, say) are a player's additions."""
+def steam_files():
+    """What the game's installed Steam depots put into its data dir, vanilla and DLCs: archives and the loose fonts
+    (`gfx`). A translation there is a player's addition."""
     lib = GAME_INSTALL.parent.parent.parent
     acf = lib / "steamapps/appmanifest_365360.acf"
     caches = [lib / "depotcache", lib / "steamapps/depotcache", Path("~/.local/share/Steam/depotcache").expanduser()]
@@ -153,34 +153,37 @@ def game_dats():
     for depot, manifest in re.findall(r'"(\d+)"\s*\{\s*"manifest"\s+"(\d+)"', acf.read_text() if acf.exists() else ""):
         for m in (c / f"{depot}_{manifest}.manifest" for c in caches):
             if m.exists():
-                names.update(x.decode() for x in re.findall(rb"data\\(data_\d+\.dat)", m.read_bytes()))
+                names.update(x.decode() for x in re.findall(rb"data\\([\w.\- ]+)", m.read_bytes()))
                 break
     return names
 
 
-def pick_dats(spec):
-    """--dats: comma-separated changes to the game's own archives: `all` (every data_*.dat there), `+name`, `-name`."""
-    have = {p.name for p in GAME_DATA.glob("data_*.dat")}
-    out = game_dats()
-    if not out:
-        log(f"bbtales: no Steam depot manifests of the game, so every archive in {GAME_DATA} is mounted")
-        out = set(have)
-    for t in filter(None, spec.split(",")):
-        if t == "all":
-            out = set(have)
-        elif t[0] in "+-" and t[1:] in have:
-            (out.add if t[0] == "+" else out.discard)(t[1:])
-        elif t != "game":
-            sys.exit(f"bbtales: --dats: {t!r}, want all, game, +name or -name of the data_*.dat in {GAME_DATA}")
-    return out & have
+def lang_files(code):
+    """The names of the game's data dir a language mounts (README, "Languages"): "steam", the Steam depots', or its
+    `files` in order, names and globs added, `-name` left out, `name?` only if there; en's by default every archive
+    and the loose fonts, another language's over en's."""
+    files = store.LANGS.get(code, {}).get("files", ["data_*.dat", "gfx"] if code == "en" else [])
+    out = set() if code == "en" else lang_files("en")
+    if files == "steam":
+        if not (found := steam_files()):
+            sys.exit(f"bbtales: [lang.{code}] files = \"steam\": no Steam depot manifests of the game in {GAME_INSTALL}")
+        return out | found
+    for f in files:
+        if f.startswith("-"):
+            out -= set(fnmatch.filter(out, f[1:]))
+        else:
+            found = {p.name for p in GAME_DATA.glob(f.rstrip("?"))}
+            if not found and not f.endswith("?"):
+                sys.exit(f"bbtales: [lang.{code}] files: no {f} in {GAME_DATA} (`{f}?` if optional)")
+            out |= found
+    return out
 
 
-def shadow_data():
-    """A data dir of symlinks to the archives of DATS: the game's dir is never touched."""
-    d = WORK / "gamedata"
+def shadow_data(names, name="gamedata"):
+    """A data dir of symlinks to `names` of the game's data dir: the game's dir is never touched."""
+    d = WORK / name
     d.mkdir(parents=True, exist_ok=True)
-    want = {n: GAME_DATA / n for n in DATS}
-    want["gfx"] = GAME_DATA / "gfx"
+    want = {n: GAME_DATA / n for n in names}
     for p in d.iterdir():
         if p.name not in want:
             p.unlink()
@@ -316,6 +319,15 @@ def needs(path: Path):
     return out
 
 
+def langs(path: Path):
+    """`// langs: ru` header lines: the only languages the file runs in; none = any."""
+    out = []
+    for line in path.read_text().splitlines()[:10]:
+        if m := re.match(r"\s*//\s*langs:\s*(.*)", line):
+            out += m[1].split()
+    return out
+
+
 def allowed_errors(path: Path):
     """Regexes from `// allow-errors: REGEX` header lines: expected errors outside tests."""
     return [m[1].strip() for line in path.read_text().splitlines()[:10]
@@ -363,7 +375,7 @@ def content_hash(path, mtime_ns):
     return hashlib.sha1(path.read_bytes()).hexdigest()
 
 
-def snapshot_key(seed, origin, zips, files, env="engine"):
+def snapshot_key(seed, origin, zips, files, env, dats):
     """The campaign a launch starts, as a cache key; None if its files may change it (`beforeCampaign`) or opt out
     (`snapshot=0`: they read what the campaign's start left in memory)."""
     if any("beforeCampaign(" in t or re.search(r"//\s*mode:.*\ssnapshot=0\b", t)
@@ -372,7 +384,7 @@ def snapshot_key(seed, origin, zips, files, env="engine"):
     made_by = GAME_INSTALL / "win32/BattleBrothers.exe" if env == "game" else BIN_APP if env == "app" else BIN  # saves differ
     # By content: a rebuild that changed nothing (`built` touches the binary) keeps the snapshots.
     parts = [seed, origin, str(made_by), content_hash(made_by, made_by.stat().st_mtime_ns)]
-    for p in [*zips, *(GAME_DATA / n for n in sorted(DATS))]:
+    for p in [*zips, *(GAME_DATA / n for n in sorted(dats))]:
         st = p.stat()
         # Zips built here are rewritten every run: by content. The rest by size and time.
         parts += [str(p), hashlib.sha1(p.read_bytes()).hexdigest() if p.is_relative_to(WORK / "built")
@@ -394,13 +406,14 @@ class Launch:
         self.show = self.sound = self.realtime = False  # --show, --sound, --realtime
         self.config = {}  # --config: the engine's settings over bbtales' own
         self.names = {}  # game, app: a script's name in the runner zip: its source
+        self.lang, self.data = "en", None  # --lang, and its data dir of the game's archives
 
     def title(self):
         names = " ".join(stem(f) for f in self.files)
         s = f"{self.mode}" + (f" seed={self.seed} origin={self.origin}" if self.mode == "campaign" else "") \
             + (" fresh" if self.fresh else "") + (" speed=%g,%g" % self.speed if self.speed != (1.0, 1.0) else "")
         mods = self.code_mods if self.env == "code" else ' '.join(m.name for m in self.mods)
-        return f"[{self.idx}] {self.env} {names} ({s}; mods: {mods or '-'})" + \
+        return f"[{self.idx}] {self.env} {names} ({s}{'; lang ' + self.lang if self.lang != 'en' else ''}; mods: {mods or '-'})" + \
             (f" only={self.only}" if self.only else "") + (" snapshot" if self.loaded else "")
 
     def run(self, data, timeout):
@@ -412,6 +425,7 @@ class Launch:
         unsaved = snap.with_suffix(".nut") if snap else None
         self.loaded = bool(snap and snap.exists() and unsaved.exists())
         head.write_text(f"::__Tales.Env = {quote(self.env)};\n"
+                        + f"::Tales.Lang = {quote(self.lang)};\n"
                         + "::__Tales.Has = {" + ", ".join(f"{n} = true" for n in sorted(HAS[self.env])) + "};\n"
                         + (f"::__Tales.Only = {quote(self.only) if isinstance(self.only, str) else '[' + ', '.join(map(quote, self.only)) + ']'};\n"
                            if self.only else "")
@@ -521,7 +535,7 @@ class Launch:
         for name in () if app else ("cursors",):
             if not (install / name).is_symlink():
                 (install / name).symlink_to(GAME_INSTALL / name)
-        for p in [*shadow_data().iterdir(), *self.mods, runner]:
+        for p in [*self.data.iterdir(), *self.mods, runner]:
             (data / p.name).symlink_to(p.resolve() if p.is_symlink() else p)
         docs = self.dir / "app" if app else GAME_WORK / "pfx/pfx/drive_c/users/steamuser/Documents/Battle Brothers"
         game_log = docs / "log.html"
@@ -1101,7 +1115,8 @@ def matrix(envs, results):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*", type=Path,
-                    help="tale files, or dirs searched recursively for tale_*.nut; default: the current dir")
+                    help="tale files, or dirs searched recursively for tale_*.nut, or smoke: a campaign with the run's mods "
+                         "(-r, --lang installed); default: the current dir")
     ap.add_argument("--env",
                     help="code, engine, ui, app (the engine's windowed game, hidden), game (the original, one launch at a time); several "
                          "comma-separated, or all (code, engine, ui): a matrix of the envs' statuses; or auto (default): each "
@@ -1112,9 +1127,10 @@ def main():
     ap.add_argument("-r", dest="mods", action="append", default=[], metavar="SPEC",
                     help="a mod spec (README, \"Mods\") for every launch, replacing the header's of that mod or added; "
                          "several of one mod = a run per version; '*@latest' = the newest of every third-party mod")
-    ap.add_argument("--dats", default=CONFIG.get("dats", "game"),
-                    help="the game's archives mounted: its own (vanilla and DLCs) by default; all, or comma-separated "
-                         "+name/-name, e.g. +data_014.dat (docs/INTERNALS.md)")
+    ap.add_argument("--lang", default="en",
+                    help="the game's languages, comma-separated, each a [lang.<code>] of the config (README, "
+                         "\"Languages\"), en the game's own; all = en and every configured one: a run of everything per "
+                         "language, but files whose `// langs:` lacks it")
     ap.add_argument("--lock", type=Path, help="mount exactly the mods of a previous run's mods.lock (or its run dir)")
     ap.add_argument("--isolate", action="store_true", help="one launch per test (slower, no shared state)")
     ap.add_argument("--snapshot", action=argparse.BooleanOptionalAction,
@@ -1161,7 +1177,7 @@ def main():
     os.nice(max(0, 10 - os.nice(0)))  # at least 10, the launches inherit it: the desktop stays responsive
     if args.parity:
         os.execv(sys.executable, [sys.executable, str(HERE / "parity.py"), *[a for a in sys.argv[1:] if a != "--parity"]])
-    pointed = args.files or [Path(".")]
+    pointed = [SMOKE if str(f) == "smoke" else f for f in args.files] or [Path(".")]
     files = []
     for f in pointed:
         files += sorted(f.rglob("tale_*.nut")) if f.is_dir() else [f]
@@ -1179,6 +1195,19 @@ def main():
         sys.exit("bbtales: --env game runs one launch at a time (they share the Proton prefix), -j can't change that")
     if args.jobs is None:
         args.jobs = 1 if envs == ["game"] else max(1, os.cpu_count() - 2)
+    known = ["en", *(l for l in store.LANGS if l != "en")]
+    run_langs = [l for l in known if l != "installed"] if args.lang == "all" else args.lang.split(",")
+    if bad := [l for l in run_langs if l not in known]:
+        sys.exit(f"bbtales: --lang {bad[0]}: no [lang.{bad[0]}] in the config (README, \"Languages\")")
+    if args.lang == "all" and (bad := [(f, l) for f in args.files for l in langs(f) if l not in known]):
+        sys.exit(f"bbtales: {label(bad[0][0])} runs in {bad[0][1]}: no [lang.{bad[0][1]}] in the config")
+    lang_cfg = {l: store.LANGS.get(l, {}) for l in run_langs}
+    lang_data = {}
+    for l in run_langs:
+        ns = lang_files(l)
+        lang_data[l] = (ns, shadow_data(ns, f"gamedata-{l}"))
+        if args.verbose:
+            print(f"Game files {l}: {' '.join(sorted(ns))}", flush=True)
     sys.path.insert(0, str(CODETEST))
     import codetest
     codetest.SQ32 = args.sq32
@@ -1191,7 +1220,10 @@ def main():
         return [n for n in test_names(f) if not args.only or args.only in f"{stem(f)}::{n}"]
 
     ntests = sum(len(names(f)) for f in args.files)
-    print(f"{len(args.files)} tales, {ntests} tests", flush=True)
+    # A test runs once per language it's in, a SKIP once if in none of them.
+    nruns = sum(len(names(f)) * max(1, sum(not langs(f) or l in langs(f) for l in run_langs)) for f in args.files)
+    print(f"{len(args.files)} tales, {ntests} tests" + (f" in {', '.join(run_langs)}: {nruns}" if len(run_langs) > 1 else ""),
+          flush=True)
     if args.watch:
         args.show = args.sound = args.realtime = True
     if args.show and (bad := [e for e in envs if e not in ("app", "game")]):
@@ -1203,11 +1235,9 @@ def main():
     if args.sound and (bad := [e for e in envs if e not in ("app", "game")]):
         sys.exit(f"bbtales: --sound is only for --env app and game: {bad[0]} has none")
 
-    DATS.update(pick_dats(args.dats))
-    data = shadow_data()
     built_zips = {}
     groups = {}
-    skipped = {e: [] for e in envs}  # (file, what it needs) of files no launch runs in that env
+    skipped = {e: [] for e in envs}  # (file, what it needs[, its tests, default all]) of files no launch runs in that env
     try:
         overrides = store.parse_specs([m for m in args.mods if not m.startswith("*")])
         # Working copies `@dev` takes: the mods the run points at, those named by path, then the config's.
@@ -1228,9 +1258,9 @@ def main():
         lock = {(l["col"], lab): l["mods"] for l in json.loads(lf.read_text()) for lab in l["files"]}
     resolved = {}
 
-    def resolve(col, mods, f):
+    def resolve(col, mods, f, variant=None):
         """The launch's mods: the header's resolved, or the lock's."""
-        key = (col, mods, f.parent)
+        key = (col, mods, f.parent, variant)
         if key not in resolved:
             try:
                 if lock is not None:
@@ -1239,12 +1269,14 @@ def main():
                         sys.exit(f"bbtales: --lock: {label(f)} ({col}) isn't in {args.lock}")
                     entries = locked(st, found, f)
                 else:
-                    entries = store.resolve(st, store.parse_specs(mods, f.parent), stubs(f))
+                    entries = store.resolve(st, store.parse_specs(mods, f.parent), stubs(f), variant)
                     if latest:
                         newest = [f"{e.id}{'[' + e.variant + ']' if e.variant else ''}@latest" for e in entries
                                   if e.source not in ("dev", "stub") and e.id not in st.dev]
                         entries = store.resolve(st, store.parse_specs(list(apply_overrides(mods, store.parse_specs(newest))), f.parent),
-                                                stubs(f))
+                                                stubs(f), variant)
+            except store.NoVariant as e:
+                entries = e  # its tests skip
             except store.SpecError as e:
                 sys.exit(f"bbtales: {label(f)}: {e}")
             resolved[key] = entries
@@ -1265,14 +1297,38 @@ def main():
         i = AUTO.index(m["env"]) if m and m["hash"] == tale_hash(f) else 0
         return first_env(f, i) or first_env(f, 0)
 
+    def with_lang_mods(mods, lang):
+        """The header's mods and the language's: those the header names itself, or needing what it leaves out
+        (`!stdlib`), stay out."""
+        named = {store.Spec(m).id for m in mods}
+        excluded = {store.Spec(m).id for m in mods if m.startswith("!")}
+        out = list(mods)
+        for s in store.parse_specs(lang_cfg[lang].get("mods", [])):
+            try:
+                reqs = {r[0] for r in store.pick(st, s).reqs}
+            except store.SpecError as e:
+                sys.exit(f"bbtales: [lang.{lang}] mods: {e}")
+            if s.id not in named and not reqs & excluded:
+                out.append(s.text)
+        return tuple(out)
+
     picked = {}  # auto: (env, file): the names of the file's tests that start in env
     cols = []
-    for combo in combos:
-        tag = " ".join(o.text for o in combo if len(by_id[o.id]) > 1)
+    for lang, combo in itertools.product(run_langs, combos):
+        tag = " ".join([lang] * (len(run_langs) > 1) + [o.text for o in combo if len(by_id[o.id]) > 1])
         for f in args.files:
             f = f.resolve()
             mode, seed, origin, fresh, mods, launch, free, fspeed = header(f)
-            mods = apply_overrides(mods, combo)
+            mods = apply_overrides(with_lang_mods(mods, lang), combo)
+            if (fl := langs(f)) and lang not in fl:
+                # In none of the run's languages: a SKIP once, not a file left out silently.
+                if lang == run_langs[0] and not set(fl) & set(run_langs):
+                    for env in envs[:1] if auto else envs:
+                        col = f"{env} {tag}".strip()
+                        if col not in cols:
+                            cols.append(col)
+                        skipped.setdefault(col, []).append((f, [f"--lang {','.join(fl)}"]))
+                continue
             for env in envs:
                 col = f"{env} {tag}".strip()
                 if col not in cols:
@@ -1284,7 +1340,7 @@ def main():
                 if auto and not (picked.setdefault((env, f), [n for n in names(f) if begin(f, n) == env])):
                     continue
                 groups.setdefault((col, env, mode, seed, origin, fresh, mods, f.parent, launch, free,
-                                  fspeed or args.speed or (1.0, 1.0)), []).append(f)
+                                  fspeed or args.speed or (1.0, 1.0), lang), []).append(f)
 
     if args.linter != "skip":
         import lint
@@ -1303,7 +1359,7 @@ def main():
     launches = []
     ready = set()
 
-    def mounted(entries, env):
+    def mounted(entries, env, lang):
         """The env's binaries built (once), and what its launch of these mods mounts."""
         if env not in ready:
             ready.add(env)
@@ -1321,15 +1377,16 @@ def main():
         zips = mount(entries, env, built_zips)
         if env == "code":
             import codetest
-            zips = codetest.build_vfs(zips, HERE, args.nut)
+            zips = codetest.build_vfs(zips, HERE, args.nut, lang_data[lang][1])
         return zips
 
-    def new_launch(col, env, spec, entries, zips, fs, only):
+    def new_launch(col, env, spec, entries, zips, fs, only, lang):
         mode, seed, origin, fresh, free, fspeed = spec
         idx = len(launches) + 1
-        snap = snapshot_key(seed, origin, zips, fs, env) \
+        snap = snapshot_key(seed, origin, zips, fs, env, lang_data[lang][0]) \
             if snapshots(env) and mode == "campaign" and env != "code" and not free else None
         l = Launch(idx, mode, seed, origin, fresh, zips, fs, only, runs / stamp / str(idx), snap, env)
+        l.lang, l.data = lang, lang_data[lang][1]
         l.stable_rng = not free and (not args.no_stable_rng or args.snapshot)
         l.draws = args.draws
         l.auto = auto
@@ -1342,9 +1399,12 @@ def main():
         launches.append(l)
         return l
 
-    for (col, env, mode, seed, origin, fresh, mods, sdir, _, free, fspeed), files in groups.items():
-        entries = resolve(col, mods, files[0])
-        zips = mounted(entries, env)
+    for (col, env, mode, seed, origin, fresh, mods, sdir, _, free, fspeed, lang), files in groups.items():
+        entries = resolve(col, mods, files[0], next(iter(lang_cfg[lang].get("variant", {})), None))
+        if isinstance(entries, store.NoVariant):
+            skipped.setdefault(col, []).extend((f, [str(entries)], picked.get((env, f), names(f))) for f in files)
+            continue
+        zips = mounted(entries, env, lang)
         want = {f: picked.get((env, f), names(f)) for f in files}
         # Some of a file's tests start in another env: these by name.
         units = [(files, args.only if all(want[f] == names(f) for f in files)
@@ -1352,7 +1412,7 @@ def main():
         if args.isolate:
             units = [([f], f"{stem(f)}::{n}") for f in files for n in want[f]]
         for fs, only in units:
-            new_launch(col, env, (mode, seed, origin, fresh, free, fspeed), entries, zips, fs, only)
+            new_launch(col, env, (mode, seed, origin, fresh, free, fspeed), entries, zips, fs, only, lang)
 
     multi = len(cols) > 1
 
@@ -1378,7 +1438,7 @@ def main():
     # (several with --isolate).
     pending = {}  # (col, file): launches not done
     for env in cols:
-        for f, _ in skipped.get(env, []):
+        for f, *_ in skipped.get(env, []):
             pending[(env, f)] = 0
     order_key = lambda k: (cols.index(k[0]), stem(k[1]), label(k[1]))
     queue = sorted((k for k in pending if names(k[1])), key=order_key)
@@ -1488,12 +1548,13 @@ def main():
                 stop = False
 
     for env in cols:
-        for f, lacks in skipped.get(env, []):
+        for f, lacks, *only in skipped.get(env, []):
             why = skip_reason(env, lacks)
-            rows = [(f, n, "SKIP", why, [], 0) for n in names(f)]
+            ns = only[0] if only else names(f)
+            rows = [(f, n, "SKIP", why, [], 0) for n in ns]
             got[(env, f)][0].extend(rows)
-            results[env].update({f"{label(f)}::{n}": "SKIP" for n in names(f)})
-            skips[env].update({f"{label(f)}::{n}": why for n in names(f)})
+            results[env].update({f"{label(f)}::{n}": "SKIP" for n in ns})
+            skips[env].update({f"{label(f)}::{n}": why for n in ns})
             total += len(rows)
     # Longest first, by the walls of earlier runs (new launches first of all): the last to start are short.
     walls_file = WORK / "walls.json"
@@ -1508,7 +1569,7 @@ def main():
     refresh()
     ran = []
     with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as ex:
-        futs = [ex.submit(l.run, data, args.timeout) for l in order]
+        futs = [ex.submit(l.run, l.data, args.timeout) for l in order]
         left = set(futs)
         try:
             while left:
@@ -1528,11 +1589,11 @@ def main():
                     rows = [r for r in rows if final(l, r)]
                     for env, rs in again.items():
                         fs = [tf for tf in l.files if any(r[0] == tf for r in rs)]
-                        nl = new_launch(env + l.col[len(l.env):], env, l.spec, l.entries, mounted(l.entries, env), fs,
-                                        [f"{stem(r[0])}::{r[1]}" for r in rs])
+                        nl = new_launch(env + l.col[len(l.env):], env, l.spec, l.entries, mounted(l.entries, env, l.lang), fs,
+                                        [f"{stem(r[0])}::{r[1]}" for r in rs], l.lang)
                         keys[nl.idx] = nl.title().split("] ", 1)[1]
                         track(nl)
-                        futs.append(ex.submit(nl.run, data, args.timeout))
+                        futs.append(ex.submit(nl.run, nl.data, args.timeout))
                         left.add(futs[-1])
                     for tf in l.files:
                         got[(l.col, tf)][0].extend(r for r in rows if r[0] == tf)

@@ -6,7 +6,7 @@ from config import ENGINE, built
 
 HERE = Path(__file__).resolve().parent
 WORK = HERE / "work"
-GAMEDATA = Path(os.environ.get("CODETEST_GAMEDATA", HERE.parent / "work/gamedata"))
+GAMEDATA = Path(os.environ.get("CODETEST_GAMEDATA", HERE.parent / "work/gamedata-en"))
 # sqbb/ on the original's own Squirrel 3.0 (sq30/build.sh); True (bbtales --sq32): on the engine's fork, 3.2 with the
 # original's 3.0 behaviours restored (string hashes, so table order; split, format; compiler fixes).
 SQ32 = False
@@ -44,10 +44,10 @@ def sqdump():
     return str(WORK / "sq30/bin/sqdump")
 
 
-def dats():
-    found = sorted(GAMEDATA.glob("data_*.dat"))
+def dats(gamedata=GAMEDATA):
+    found = sorted(gamedata.glob("data_*.dat"))
     if not found:
-        sys.exit(f"no data_*.dat in {GAMEDATA}: set CODETEST_GAMEDATA, or --nut for the decompiled scripts")
+        sys.exit(f"no data_*.dat in {gamedata}: set CODETEST_GAMEDATA, or --nut for the decompiled scripts")
     return found
 
 
@@ -68,13 +68,13 @@ def layers(token: str, base: Path):
     return [mod_dir(d)]
 
 
-def build_vfs(mods, base: Path, nut: Path = None):
-    """The dir sqbb runs in: only its `vfs.layers`, vanilla (the .dat, or the decompiled scripts in `nut` at the
-    archives' times) and the mods in mount order. Kept per layer list."""
+def build_vfs(mods, base: Path, nut: Path = None, gamedata: Path = GAMEDATA):
+    """The dir sqbb runs in: only its `vfs.layers`, vanilla (the .dat of `gamedata`, or the decompiled scripts in
+    `nut` at the archives' times) and the mods in mount order. Kept per layer list."""
     if nut is None:
-        rows = [["dat", d.absolute()] for d in dats()]
+        rows = [["dat", d.absolute()] for d in dats(gamedata)]
     else:
-        rows = [["nut", nut.absolute(), "scripts", *(d.absolute() for d in sorted(GAMEDATA.glob("data_*.dat")))]]
+        rows = [["nut", nut.absolute(), "scripts", *(d.absolute() for d in sorted(gamedata.glob("data_*.dat")))]]
     rows += [l for tok in mods for l in layers(tok, base)]
     # The data dir's listing, as mods read it to detect other mods by file name.
     rows += [["name", f"data/{Path(os.path.expanduser(t)).stem}" if t.endswith(".zip") else f"data/mod_{Path(t).name}_TMP"]
