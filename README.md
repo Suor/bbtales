@@ -169,7 +169,7 @@ In the page (`ui`, `app`, `game`):
 | `t.js(code)` | the value of the JS expression `code` in the page (objects and arrays as tables and arrays); a JS exception raises |
 | `t.untilJs(code, maxFrames = 600)` | a wait: until `code` is truthy in the page |
 | `t.hover(selector)`, `t.unhover(selector)` | the mouse onto (off) the page's first element matching the jQuery selector; a tooltip shows after its delay |
-| `t.shot(name)` | a PNG of the page, `<run dir>/logs/<name>.png`; returns its path (in `app` and `game`, the whole frame) |
+| `t.shot(name)` | a PNG of the page, `<run dir>/logs/<name>.png`; returns its path (in `app` and `game`, the whole frame; `game` stands still while it's taken) |
 
 The page's timers follow the game's frames: `setTimeout(f, 500)` runs 30 frames later. In `ui` a page
 error (`console.error`, an uncaught exception) fails the test. A wait timing out takes a screenshot (`timeout_<n>.png`).

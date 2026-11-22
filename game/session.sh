@@ -40,6 +40,6 @@ while b := os.read(0, 65536):
     for r in rows:
         if m := re.search(rb"BBTALES_RUNNER SHOT (\S+)", r):
             print(m[1].decode(), flush=True)' |
-    while read -r name; do import -window root "$BBGAME_SHOTS_DIR/$name.png"; done) 9>&- &
+    while read -r name; do f="$BBGAME_SHOTS_DIR/$name.png"; import -window root "png:$f.part" && mv "$f.part" "$f"; done) 9>&- &
 "$P/proton" waitforexitandrun "$BBGAME_INSTALL/win32/BattleBrothers.exe" > "$BBGAME_OUT" 2>&1
 exit 0

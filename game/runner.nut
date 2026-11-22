@@ -52,10 +52,17 @@ local Page = class {
     if ("e" in p.Result) throw "JS: " + p.Result.e;
     return {v = "v" in p.Result ? p.Result.v : null};
 }
-// t.shot: session.sh takes the display's PNG once the log shows the marker, a few frames later.
+// t.shot: session.sh puts the display's PNG in place once the log shows the marker. The game stands still till then,
+// or the capture gets what the test does next (a world hidden, the quit's cleared scene).
 ::__Tales.Runner.shot <- function (_name) {
+    local file = ::__Tales.Runner.LogsDir + "/" + _name + ".png";
+    local seen = "(function () { var x = new XMLHttpRequest(); x.open('GET', 'file:///Z:" + file + "', false); x.send(); "
+        + "return x.responseText.length > 0; })()";
     ::__Tales.Runner.say("SHOT " + _name);
-    return ::__Tales.Runner.LogsDir + "/" + _name + ".png";
+    local until = ::Time.getExactTime() + 10;
+    while (!::__Tales.Runner.js(seen).v)
+        if (::Time.getExactTime() > until) throw "t.shot: no " + file;
+    return file;
 }
 // The windowed engine (app) has these natives of its own.
 if (!("js" in ::__Tales)) {

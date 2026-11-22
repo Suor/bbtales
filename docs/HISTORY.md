@@ -19,6 +19,10 @@ Runner bugs found and fixed, and old measurements. Kept for the record; the READ
   loading screen's fade-in (`onScreenShown`), so `!LoadingScreen.isVisible()` held at once. The test started on the
   old world, which the load then replaced (battles never began). Both now also wait for
   `World.State.m.CampaignToLoadFileName` to clear (2026-11-12).
+- `t.shot` in `game` was taken after the test went on: session.sh grabs the display (`import`, ~0.9 s) once it reads
+  the marker in log.html, while the game kept running. A shot in a launch's last test caught the quit's cleared scene,
+  the HUD over a black map; one followed by `World.setVisible(false)` the same. The game now waits in `t.shot`
+  till the PNG is in place (2026-11-22).
 
 ## Timings
 
