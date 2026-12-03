@@ -7,7 +7,7 @@ Each tale file starts with header comments:
     // mode: menu | campaign [seed=S] [origin=scenario.X] [fresh=0] [rng=free] [snapshot=0] [speed=N|combat=N,world=M]
     // mods: mod_nicknames mod_reforged==0.9.3 mod_msu   (README, "Mods")
     // needs: worldgen          (optional: skipped in envs that lack it)
-    // envs: vanilla, legends   (optional: a run per env, as tox's; README, "Tales")
+    // matrix: vanilla, legends (optional: a run per column, as tox's envs; README, "Tales")
 Files with the same header share one game launch. See README.md.
 """
 import argparse, concurrent.futures, contextlib, fnmatch, functools, tempfile, hashlib, html, itertools, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
@@ -264,11 +264,11 @@ def stem(f: Path):
     return f.stem.removeprefix("tale_") + (f"[{'-'.join(factors)}]" if factors else "")
 
 
-HEADER_KEYS = {"mode", "mods", "needs", "langs", "include", "allow-errors", "envs"}
+HEADER_KEYS = {"mode", "mods", "needs", "langs", "include", "allow-errors", "matrix"}
 
 
 class Tale(Path):
-    """A tale file in one env of its `// envs:`: its user factors, and the bbtales envs it runs in."""
+    """A tale file in one column of its `// matrix:`: its user factors, and the bbtales envs it runs in."""
 
     def __init__(self, *args, factors=(), envs=ENVS):
         super().__init__(*args)
@@ -326,33 +326,33 @@ def expand(spec):
     return out
 
 
-def tale_envs(path: Path):
-    """The tale per user factors of its `// envs:`, each with the bbtales envs (factors of ENVS) named with them;
-    none of them = any. No envs: the tale as it is."""
+def tale_columns(path: Path):
+    """The tale per user factors of its `// matrix:`, each with the bbtales envs (factors of ENVS) named with them;
+    none of them = any. No matrix: the tale as it is."""
     by = {}
     for key, fs, value in header_entries(path):
-        if key != "envs":
+        if key != "matrix":
             continue
         if fs:
-            sys.exit(f"bbtales: {path}: envs: lines take no factors")
+            sys.exit(f"bbtales: {path}: matrix: lines take no factors")
         for name in expand(value):
             factors = name.split("-")
             if bad := [x for x in factors if not re.fullmatch(r"[\w.]+", x)]:
-                sys.exit(f"bbtales: {path}: envs: {name!r}: a bad factor {bad[0]!r}")
+                sys.exit(f"bbtales: {path}: matrix: {name!r}: a bad factor {bad[0]!r}")
             if len(envs := [x for x in factors if x in ENVS]) > 1:
-                sys.exit(f"bbtales: {path}: envs: {name!r} names two bbtales envs")
+                sys.exit(f"bbtales: {path}: matrix: {name!r} names two bbtales envs")
             by.setdefault(tuple(x for x in factors if x not in ENVS), set()).update(envs or ENVS)
     return [Tale(path, factors=fs, envs=es) for fs, es in by.items()] or [Tale(path)]
 
 
 def head(path: Path, key):
-    """The values of the header's key lines in the tale's env: those with factors if it has one of them."""
+    """The values of the header's key lines in the tale's column: those with factors if it has one of them."""
     factors = set(getattr(path, "factors", ()))
-    known = {x for t in tale_envs(Path(path)) for x in t.factors}
+    known = {x for t in tale_columns(Path(path)) for x in t.factors}
     out = []
     for k, fs, value in header_entries(path):
         if bad := [x for x in fs if x not in known]:
-            sys.exit(f"bbtales: {path}: {k}: {bad[0]!r} is no user factor of its envs")
+            sys.exit(f"bbtales: {path}: {k}: {bad[0]!r} is no user factor of its matrix")
         if k == key and (not fs or set(fs) & factors):
             out.append(value)
     return out
@@ -1273,7 +1273,7 @@ def main():
         files += sorted(f.rglob("tale_*.nut")) if f.is_dir() else [f]
     if not files:
         sys.exit("bbtales: no tale files found")
-    args.files = [t for f in files for t in tale_envs(f)]
+    args.files = [t for f in files for t in tale_columns(f)]
     if args.env is None:
         args.env = "app" if args.show or args.watch else "auto"
     auto = args.env == "auto"

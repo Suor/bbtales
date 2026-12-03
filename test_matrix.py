@@ -1,10 +1,11 @@
-"""Tale headers: `// envs:` expanded as tox's, continuation lines, lines of factors. Run: python3 -m pytest test_envs.py"""
+"""Tale headers: `// matrix:` expanded as tox's, continuation lines, lines of factors.
+Run: python3 -m pytest test_matrix.py"""
 import textwrap
 
 import pytest
 
 import bbtales
-from bbtales import Tale, expand, head, header, tale_envs
+from bbtales import Tale, expand, head, header, tale_columns
 
 
 def tale(tmp_path, text):
@@ -18,27 +19,27 @@ def test_expand():
         "code-vanilla", "code-legends", "engine-vanilla", "engine-legends", "ui-reforged", "x"]
 
 
-def test_envs(tmp_path):
+def test_matrix(tmp_path):
     f = tale(tmp_path, """\
-        // envs: {code,engine}-{vanilla,legends}
+        // matrix: {code,engine}-{vanilla,legends}
         //       ui-legends
         test("t", @(t) null);
         """)
-    assert [(t.factors, sorted(t.envs)) for t in tale_envs(f)] == [
+    assert [(t.factors, sorted(t.envs)) for t in tale_columns(f)] == [
         (("vanilla",), ["code", "engine"]), (("legends",), ["code", "engine", "ui"])]
-    assert [bbtales.stem(t) for t in tale_envs(f)] == ["x[vanilla]", "x[legends]"]
+    assert [bbtales.stem(t) for t in tale_columns(f)] == ["x[vanilla]", "x[legends]"]
 
 
-def test_no_envs(tmp_path):
+def test_no_matrix(tmp_path):
     f = tale(tmp_path, "// mods: a b\n")
-    assert [(t.factors, t.envs) for t in tale_envs(f)] == [((), frozenset(bbtales.ENVS))]
+    assert [(t.factors, t.envs) for t in tale_columns(f)] == [((), frozenset(bbtales.ENVS))]
 
 
 def test_factor_lines(tmp_path):
     f = tale(tmp_path, """\
         // mode: campaign seed=s
         //       legends: origin=scenario.y
-        // envs: vanilla, reforged, legends
+        // matrix: vanilla, reforged, legends
         // mods: a@dev b
         //       legends: mod_legends==19.4.23
         //       vanilla,reforged: c
@@ -52,7 +53,7 @@ def test_factor_lines(tmp_path):
         test("t", @(t) null);
         // mods: h
         """)
-    vanilla, reforged, legends = tale_envs(f)
+    vanilla, reforged, legends = tale_columns(f)
     assert [header(t)[4] for t in (vanilla, legends)] == [
         ("a@dev", "b", "c", "d", "f", "g"), ("a@dev", "b", "mod_legends==19.4.23", "d", "f", "g")]
     assert [header(t)[:3] for t in (vanilla, legends)] == [
@@ -64,12 +65,12 @@ def test_factor_lines(tmp_path):
 
 def test_unknown_factor(tmp_path):
     f = tale(tmp_path, """\
-        // envs: code-vanilla, legends
+        // matrix: code-vanilla, legends
         // mods: a
         //       code: b
         """)
     with pytest.raises(SystemExit, match="'code' is no user factor"):
-        header(tale_envs(f)[0])
+        header(tale_columns(f)[0])
 
 
 def test_overrides_not_added():
@@ -80,7 +81,7 @@ def test_overrides_not_added():
 
 
 def test_tale_keys(tmp_path):
-    f = tale(tmp_path, "// envs: a, b\n")
-    a, b = tale_envs(f)
+    f = tale(tmp_path, "// matrix: a, b\n")
+    a, b = tale_columns(f)
     assert (a == b, a == Tale(f, factors=("a",)), len({a, b, Tale(f, factors=("a",))})) == (False, True, 2)
     assert (a.resolve().factors, type(a.parent)) == (("a",), type(f))
