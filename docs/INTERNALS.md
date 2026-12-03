@@ -88,7 +88,7 @@ engine's target dir is shared too, with its dependencies and the CEF download. A
 pinned nightly isn't needed: its one feature, `c_variadic`, is stable since 1.99, and `RUSTC_BOOTSTRAP` only lets the
 leftover `#![feature]` line through. `engine/Cargo.lock` started as the engine's; the workspace's `[patch]` of
 `download-cef` is repeated in `engine/Cargo.toml`. To update the engine, `git pull --recurse-submodules` in the
-checkout (`squirrel-sys` is a submodule).
+checkout (`squirrel-sys` and `bb-test` are submodules, `bb-engine` takes `bb-test-core` from the latter).
 
 ## The mod store
 
