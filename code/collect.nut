@@ -12,15 +12,19 @@ class ::Stub {
 ::__names <- [];
 ::__Tales <- {test = function (_name, _fn, _opts = null) { ::__names.push(_name); }}.setdelegate(::__lenient);
 ::Tales <- {
+    Factors = []
+    factor = @(_name) ::Tales.Factors.find(_name) != null
     smokeTests = function (_mod, _prefix = "smoke") {
         ::__Tales.test(_prefix + ": " + _mod + " is loaded", null);
         ::__Tales.test(_prefix + ": battle, days, save/load", null);
     }
 }.setdelegate(::__lenient);
-// "=i": the next file is tale i, run in a table of its own as ::__Tales.env's; the rest are includes.
+// "@f1,f2": the next tale's factors; "=i": the next file is tale i, run in a table of its own as ::__Tales.env's;
+// the rest are includes.
 local tale = null;
 foreach (f in vargv) {
     if (f == "--") { ::__names = []; continue; }
+    if (f.slice(0, 1) == "@") { ::Tales.Factors = f.len() > 1 ? split(f.slice(1), ",") : []; continue; }
     if (f.slice(0, 1) == "=") { tale = f.slice(1); continue; }
     try {
         if (tale == null) dofile(f);

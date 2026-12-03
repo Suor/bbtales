@@ -101,7 +101,7 @@ test("after a battle", function (t) {
 });
 ```
 
-The header is comments in the first 10 lines, all optional:
+The header is the comments before the tale's code, all optional:
 
 ```squirrel
 // mode: menu                          the tests run at the main menu, no campaign: fast, for hooks and screens
@@ -118,7 +118,24 @@ The header is comments in the first 10 lines, all optional:
 // needs: worldgen map                 envs lacking one skip the file's tests, see below
 // langs: ru                           runs only in these languages (Languages); none: in any
 // allow-errors: REGEX                 errors at setup matching it are fine, e.g. a missing dependency's
+// envs: vanilla, legends              runs the tale once per env, see below
 ```
+
+`// envs:` is tox's env list: names split by commas or spaces, `{a,b}` in one their product, factors joined by `-`. A
+factor that is a bbtales env (code, engine, ui, app, game) runs that env in it only, the others are yours. A header line
+indented further continues the one above; one starting `f1,f2:` counts only in envs with one of those factors, yours
+only (another name stops the run):
+
+```squirrel
+// envs: vanilla, reforged, legends    or {code,engine}-{vanilla,legends}
+// mods: mod_x@dev mod_hooks
+//       reforged: mod_reforged==0.9.3
+//       legends: mod_legends==19.4.23
+```
+
+Its tests show as `drive[legends]::name` (`-k 'drive[legends]'` picks them) and draw from the same seeds in every env.
+`::Tales.factor("legends")` tells the env's factor, at the top level too: a test registered only there. `-r` of a mod
+that only factor lines name replaces it where they do, adds it nowhere else.
 
 The needs, for a file or one test (`test(name, fn, {needs = ["map"]})`):
 
@@ -213,6 +230,7 @@ Brothers who fall die as a player's brothers do: off the roster, items released.
   `::World.State.getEventScreen()` yourself.
 - `::Tales.Lang` — the run's language (Languages), `"en"` by default; `::Tales.tr({en = "Farmer I", ru = "Батрак I"})`
   — the text in it, for strings the translation changes.
+- `::Tales.Factors` — the user factors of the tale's env (`// envs:`), `::Tales.factor(name)` — whether it has one.
 - `::Tales.inBattle()`, `::Tales.inWorld()`, `::Tales.survivors()`, `::Tales.repr(v)`,
   `::Tales.equal(a, b)`.
 - `::Tales.ctx()` — the current test's `t`, for code that isn't given it.

@@ -7,6 +7,11 @@
     Campaign = {}        // overrides for the new-campaign settings, see ::__Tales.startCampaign()
     Autoplay = true      // answer events with their first button on the world map
     Lang = "en"          // the run's language, --lang
+    Factors = []         // the user factors of the tale's env, its `// envs:`
+}
+// Whether the tale's env has this factor: factor("legends").
+::Tales.factor <- function (_name) {
+    return ::Tales.Factors.find(_name) != null;
 }
 // The text of the run's language: tr({en = "Farmer I", ru = "Батрак I"}).
 ::Tales.tr <- function (_byLang) {
@@ -890,8 +895,9 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     ::__Tales.Current = {test = _test, t = t, gen = null, wait = null, frames = 0};
     // MSU makes its dummy player on first use, drawing; the original's UI uses it, the other envs may not.
     if ("MSU" in getroottable() && "getDummyPlayer" in ::MSU) ::MSU.getDummyPlayer();
-    // Each test draws from its own seed, so the ones before it don't shift its rolls.
-    ::__Tales.Seed = ::__Tales.hash(_test.name);
+    // Each test draws from its own seed, so the ones before it don't shift its rolls; the same in each of its tale's envs.
+    local file = split(_test.name, ":")[0], env = file.find("[");
+    ::__Tales.Seed = ::__Tales.hash(env == null ? _test.name : file.slice(0, env) + _test.name.slice(file.len()));
     ::__Tales.Reseeds = 1;
     ::__Tales.Rand0 = ::__Tales.Seed % 2147483646 + 1;
     ::__rng.n = 0; ::__rng.h = 0; ::__rng.marks = []; ::__rng.buf = [];

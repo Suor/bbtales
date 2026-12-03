@@ -7,6 +7,7 @@ Each tale file starts with header comments:
     // mode: menu | campaign [seed=S] [origin=scenario.X] [fresh=0] [rng=free] [snapshot=0] [speed=N|combat=N,world=M]
     // mods: mod_nicknames mod_reforged==0.9.3 mod_msu   (README, "Mods")
     // needs: worldgen          (optional: skipped in envs that lack it)
+    // envs: vanilla, legends   (optional: a run per env, as tox's; README, "Tales")
 Files with the same header share one game launch. See README.md.
 """
 import argparse, concurrent.futures, contextlib, fnmatch, functools, tempfile, hashlib, html, itertools, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
@@ -258,18 +259,118 @@ def mount(entries, env, built):
 # --- Tale files ---
 
 def stem(f: Path):
-    """A tale's name in test ids: `tale_core.nut` is `core`."""
-    return f.stem.removeprefix("tale_")
+    """A tale's name in test ids: `tale_core.nut` is `core`, in its env of factors legends and ru `core[legends-ru]`."""
+    factors = getattr(f, "factors", ())
+    return f.stem.removeprefix("tale_") + (f"[{'-'.join(factors)}]" if factors else "")
+
+
+HEADER_KEYS = {"mode", "mods", "needs", "langs", "include", "allow-errors", "envs"}
+
+
+class Tale(Path):
+    """A tale file in one env of its `// envs:`: its user factors, and the bbtales envs it runs in."""
+
+    def __init__(self, *args, factors=(), envs=ENVS):
+        super().__init__(*args)
+        self.factors, self.envs = tuple(factors), frozenset(envs)
+
+    def with_segments(self, *args):
+        return Path(*args)
+
+    def resolve(self, strict=False):
+        return Tale(super().resolve(strict), factors=self.factors, envs=self.envs)
+
+    def __eq__(self, other):
+        return super().__eq__(other) and getattr(other, "factors", ()) == self.factors
+
+    def __hash__(self):
+        return hash((super().__hash__(), self.factors))
+
+
+@functools.cache
+def _header_entries(path, mtime_ns):
+    out, key = [], None
+    for line in path.read_text().splitlines():
+        m = re.match(r"\s*//(\s*)(.*?)\s*$", line)
+        if not m:
+            if line.strip():
+                break
+            key = None
+            continue
+        km = re.match(r"([\w-]+):\s*(.*)", m[2])
+        if key and len(m[1]) > 1 and m[2]:
+            fm = re.match(r"([\w.]+(?:\s*,\s*[\w.]+)*):\s*(.*)", m[2])
+            out.append((key, tuple(re.split(r"\s*,\s*", fm[1])), fm[2]) if fm else (key, (), m[2]))
+        elif km and km[1] in HEADER_KEYS:
+            key = km[1]
+            out.append((key, (), km[2]))
+        else:
+            key = None
+    return out
+
+
+def header_entries(path: Path):
+    """[(key, factors, value)] of a tale's header, the comments before its code: a `// key: value` line and the lines
+    indented further under it, those of `f1,f2: value` with their factors."""
+    path = Path(path)
+    return _header_entries(path, path.stat().st_mtime_ns)
+
+
+def expand(spec):
+    """tox's env list: names split by commas or spaces, each {a,b} in one a product of its options."""
+    out = []
+    for name in re.findall(r"(?:[^,{}\s]|\{[^{}]*\})+", spec):
+        parts = re.findall(r"\{[^{}]*\}|[^{}]+", name)
+        out += ["".join(p) for p in itertools.product(*([o.strip() for o in x[1:-1].split(",")] if x[0] == "{" else [x]
+                                                        for x in parts))]
+    return out
+
+
+def tale_envs(path: Path):
+    """The tale per user factors of its `// envs:`, each with the bbtales envs (factors of ENVS) named with them;
+    none of them = any. No envs: the tale as it is."""
+    by = {}
+    for key, fs, value in header_entries(path):
+        if key != "envs":
+            continue
+        if fs:
+            sys.exit(f"bbtales: {path}: envs: lines take no factors")
+        for name in expand(value):
+            factors = name.split("-")
+            if bad := [x for x in factors if not re.fullmatch(r"[\w.]+", x)]:
+                sys.exit(f"bbtales: {path}: envs: {name!r}: a bad factor {bad[0]!r}")
+            if len(envs := [x for x in factors if x in ENVS]) > 1:
+                sys.exit(f"bbtales: {path}: envs: {name!r} names two bbtales envs")
+            by.setdefault(tuple(x for x in factors if x not in ENVS), set()).update(envs or ENVS)
+    return [Tale(path, factors=fs, envs=es) for fs, es in by.items()] or [Tale(path)]
+
+
+def head(path: Path, key):
+    """The values of the header's key lines in the tale's env: those with factors if it has one of them."""
+    factors = set(getattr(path, "factors", ()))
+    known = {x for t in tale_envs(Path(path)) for x in t.factors}
+    out = []
+    for k, fs, value in header_entries(path):
+        if bad := [x for x in fs if x not in known]:
+            sys.exit(f"bbtales: {path}: {k}: {bad[0]!r} is no user factor of its envs")
+        if k == key and (not fs or set(fs) & factors):
+            out.append(value)
+    return out
+
+
+def factor_mod_ids(path: Path):
+    """The mods only lines with factors name: `-r` replaces them where they are, doesn't add them elsewhere."""
+    return {store.Spec(s).id for k, fs, value in header_entries(path) if k == "mods" and fs for s in value.split()}
 
 
 def header(path: Path):
-    mode, opts, mods = "menu", {}, []
-    for line in path.read_text().splitlines()[:10]:
-        if m := re.match(r"\s*//\s*mode:\s*(\S+)(.*)", line):
-            mode = m[1]
-            opts = dict(kv.split("=", 1) for kv in m[2].split())
-        elif m := re.match(r"\s*//\s*mods:\s*(.*)", line):
-            mods += m[1].split()
+    mode, opts = "menu", {}
+    for i, value in enumerate(head(path, "mode")):
+        words = value.split()
+        if i == 0:
+            mode, words = words[0], words[1:]
+        opts.update(kv.split("=", 1) for kv in words)
+    mods = [s for value in head(path, "mods") for s in value.split()]
     return (mode, opts.get("seed", "bbtest"), opts.get("origin", "scenario.early_access"),
             opts.get("fresh", "1" if mode == "campaign" else "0") == "1", tuple(mods), opts.get("launch", ""),
             opts.get("rng", "stable") == "free", speed(opts["speed"]) if "speed" in opts else None)
@@ -303,35 +404,22 @@ def speed(spec: str):
 
 def includes(path: Path):
     """Files named by `// include: a.nut b.nut` header lines, relative to the tale file."""
-    out = []
-    for line in path.read_text().splitlines()[:10]:
-        if m := re.match(r"\s*//\s*include:\s*(.*)", line):
-            out += [(path.parent / n).resolve() for n in m[1].split()]
-    return out
+    return [(path.parent / n).resolve() for value in head(path, "include") for n in value.split()]
 
 
 def needs(path: Path):
     """`// needs: a b` header lines."""
-    out = []
-    for line in path.read_text().splitlines()[:10]:
-        if m := re.match(r"\s*//\s*needs:\s*(.*)", line):
-            out += m[1].split()
-    return out
+    return [n for value in head(path, "needs") for n in value.split()]
 
 
 def langs(path: Path):
     """`// langs: ru` header lines: the only languages the file runs in; none = any."""
-    out = []
-    for line in path.read_text().splitlines()[:10]:
-        if m := re.match(r"\s*//\s*langs:\s*(.*)", line):
-            out += m[1].split()
-    return out
+    return [n for value in head(path, "langs") for n in value.split()]
 
 
 def allowed_errors(path: Path):
     """Regexes from `// allow-errors: REGEX` header lines: expected errors outside tests."""
-    return [m[1].strip() for line in path.read_text().splitlines()[:10]
-            if (m := re.match(r"\s*//\s*allow-errors:\s*(.*)", line))]
+    return head(path, "allow-errors")
 
 
 TEST_RE = re.compile(r'^\s*test\(\s*"([^"]+)"', re.M)
@@ -345,7 +433,7 @@ def collect_names(files):
     with tempfile.TemporaryDirectory() as tmp:
         argv = []
         for i, f in enumerate(files):
-            argv += ["--", *map(str, includes(f)), f"={i}", str(f)]
+            argv += ["--", *map(str, includes(f)), "@" + ",".join(getattr(f, "factors", ())), f"={i}", str(f)]
         out = subprocess.run([codetest.interpreter(), str(CODETEST / "collect.nut"), *argv],
                              capture_output=True, text=True)
     for f in files:
@@ -426,6 +514,7 @@ class Launch:
         self.loaded = bool(snap and snap.exists() and unsaved.exists())
         head.write_text(f"::__Tales.Env = {quote(self.env)};\n"
                         + f"::Tales.Lang = {quote(self.lang)};\n"
+                        + f"::Tales.Factors = [{', '.join(map(quote, getattr(next(iter(self.files), None), 'factors', ())))}];\n"
                         + "::__Tales.Has = {" + ", ".join(f"{n} = true" for n in sorted(HAS[self.env])) + "};\n"
                         + (f"::__Tales.Only = {quote(self.only) if isinstance(self.only, str) else '[' + ', '.join(map(quote, self.only)) + ']'};\n"
                            if self.only else "")
@@ -1068,11 +1157,12 @@ def indent(s, n):
     return "\n".join(pad + l if j == 0 else pad + "  " + l for j, l in enumerate(s.splitlines()))
 
 
-def apply_overrides(specs, overrides):
-    """Header specs with each `-r` spec replacing the one of its mod id, or added."""
+def apply_overrides(specs, overrides, not_added=()):
+    """Header specs with each `-r` spec replacing the one of its mod id, or added unless its id is in not_added."""
     over = {o.id: o for o in overrides}
     out = [x for x in specs if store.Spec(x).id not in over]
-    return tuple(out + [o.text for o in overrides])
+    ids = {store.Spec(x).id for x in specs}
+    return tuple(out + [o.text for o in overrides if o.id in ids or o.id not in not_added])
 
 
 def locked(st, entries, f):
@@ -1183,7 +1273,7 @@ def main():
         files += sorted(f.rglob("tale_*.nut")) if f.is_dir() else [f]
     if not files:
         sys.exit("bbtales: no tale files found")
-    args.files = files
+    args.files = [t for f in files for t in tale_envs(f)]
     if args.env is None:
         args.env = "app" if args.show or args.watch else "auto"
     auto = args.env == "auto"
@@ -1289,7 +1379,7 @@ def main():
 
     def first_env(f, i):
         """The first auto env from AUTO[i] on that has what the file needs."""
-        return next((e for e in AUTO[i:] if set(needs(f)) <= HAS[e]), None)
+        return next((e for e in AUTO[i:] if e in f.envs and set(needs(f)) <= HAS[e]), None)
 
     def begin(f, n):
         m = memory.get(f"{label(f)}::{n}")
@@ -1319,17 +1409,19 @@ def main():
         for f in args.files:
             f = f.resolve()
             mode, seed, origin, fresh, mods, launch, free, fspeed = header(f)
-            mods = apply_overrides(with_lang_mods(mods, lang), combo)
+            mods = apply_overrides(with_lang_mods(mods, lang), combo, factor_mod_ids(f))
             if (fl := langs(f)) and lang not in fl:
                 # In none of the run's languages: a SKIP once, not a file left out silently.
                 if lang == run_langs[0] and not set(fl) & set(run_langs):
-                    for env in envs[:1] if auto else envs:
+                    for env in [e for e in envs if e in f.envs][:1 if auto else None]:
                         col = f"{env} {tag}".strip()
                         if col not in cols:
                             cols.append(col)
                         skipped.setdefault(col, []).append((f, [f"--lang {','.join(fl)}"]))
                 continue
             for env in envs:
+                if env not in f.envs:
+                    continue
                 col = f"{env} {tag}".strip()
                 if col not in cols:
                     cols.append(col)
@@ -1339,13 +1431,14 @@ def main():
                     continue
                 if auto and not (picked.setdefault((env, f), [n for n in names(f) if begin(f, n) == env])):
                     continue
-                groups.setdefault((col, env, mode, seed, origin, fresh, mods, f.parent, launch, free,
+                # The tales of a launch share its factors.
+                groups.setdefault((col, env, mode, seed, origin, fresh, mods, (f.parent, f.factors), launch, free,
                                   fspeed or args.speed or (1.0, 1.0), lang), []).append(f)
 
     if args.linter != "skip":
         import lint
         print("Linting tales ...", end=" ", flush=True)
-        found = lint.lint(sorted({p.resolve() for f in args.files for p in [f, *includes(f)]}))
+        found = lint.lint(sorted({Path(p.resolve()) for f in args.files for p in [f, *includes(f)]}))
         print(f"{len(found)} found" if found else "OK", flush=True)
         for f, line, rule, msg in found:
             shown = os.path.relpath(f) if Path(f).is_relative_to(Path.cwd()) else f
