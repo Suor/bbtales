@@ -171,6 +171,7 @@ Asserts log a failure line with file:line and carry on; they return true or fals
 
 Waits, each `yield`ed:
 
+| `t.rolls(values, opts = null)` | the next `Math.rand(min, max)` draws answer `values` in order, then the seeded stream goes on. `opts`: `range = [1, 100]`, only draws of that range take them. A value outside a draw's range throws; values never drawn by the test's end fail it |
 | | |
 | --- | --- |
 | `t.frames(n)` | `n` frames, 1/60 s of game time each |
@@ -301,7 +302,8 @@ tripped us so far.
   does: fire the event, open the screen, fight the battle. Don't call its internal methods or set its flags. A test
   that imitates the mod's own wiring passes after the mod changes it; it checks our model of the mod rather than the
   mod. Call internals only where no game path reaches the code, and say why in a comment.
-- **Assert behaviour, not one seed's luck**: code's RNG differs from the engine's, so its rolls do too.
+- **Assert behaviour, not one seed's luck**: code's RNG differs from the engine's, so its rolls do too. Fix the roll
+  the behaviour hinges on with `t.rolls`.
 - An uncaught script error in a state's hook (e.g. an AI behavior throwing in `tactical_state.onProcessAI`) is logged
   and the game goes on: the test errors, the launch's other tests run. An AI's repeats every think and the turn hangs,
   so bound such a battle with `maxFrames`.

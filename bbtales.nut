@@ -63,7 +63,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 // The RNG trace (docs/DETERMINISM.md): 2-arg Math.rand draws of the current test, counted and
 // hashed (Enduriel's hash, below 2^31 for the original's 32-bit integers), a mark every 2000 draws; with `log` each
 // draw and reseed goes to BBTALES_DRAWS rows with its call site. The engine's scripted player logs `n` too.
-::__rng <- {n = 0, h = 0, marks = [], log = false, buf = [], pinned = null};
+::__rng <- {n = 0, h = 0, marks = [], log = false, buf = [], pinned = null, rolls = []};
 {
     local rand = ::Math.rand, seed = ::Math.seedRandom;
     ::Math.rand = function (...) {
@@ -73,6 +73,14 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         if (t.pinned != null) {
             local c = ::getstackinfos(2);
             if (c != null && c.func in t.pinned && (t.pinned[c.func] == true || t.pinned[c.func](c.locals))) return a;
+        }
+        // t.rolls(): queued answers, the seeded stream not drawn.
+        if (t.rolls.len() > 0 && (t.rolls[0].range == null || (t.rolls[0].range[0] == a && t.rolls[0].range[1] == b))) {
+            local v = t.rolls[0].v;
+            t.rolls.remove(0);
+            if (v < a || v > b) throw "t.rolls: " + v + " is outside Math.rand(" + a + ", " + b + ")";
+            if (t.log && ::__Tales.Current != null) ::__Tales.logDraw(a + "," + b + "=" + v + " rolls");
+            return v;
         }
         local r = rand(a, b);
         t.n++;
@@ -286,6 +294,14 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     function throws(_fn, _match = null) {
         try { _fn(); } catch (e) {
             if (_match == null || (typeof e == "string" && e.find(_match) != null)) return true;
+    // The next Math.rand(min, max) draws answer _values in order, then the seeded stream goes on.
+    // _opts.range = [min, max]: only draws of that range take them. Values left undrawn at the end fail the test.
+    function rolls(_values, _opts = null) {
+        local range = _opts != null && "range" in _opts ? _opts.range : null;
+        local at = this.where();
+        foreach (v in _values) ::__rng.rolls.push({v = v, range = range, at = at});
+    }
+
             this.fails++;
             ::logInfo("BBTALES_ASSERT " + this.name + " | threw " + ::Tales.repr(e) + ", wanted " + _match + " | " + this.where());
             return false;
@@ -900,7 +916,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     ::__Tales.Seed = ::__Tales.hash(env == null ? _test.name : file.slice(0, env) + _test.name.slice(file.len()));
     ::__Tales.Reseeds = 1;
     ::__Tales.Rand0 = ::__Tales.Seed % 2147483646 + 1;
-    ::__rng.n = 0; ::__rng.h = 0; ::__rng.marks = []; ::__rng.buf = [];
+    ::__rng.n = 0; ::__rng.h = 0; ::__rng.marks = []; ::__rng.buf = []; ::__rng.rolls = [];
     ::Math.seedRandom(::__Tales.Seed);
     // A new campaign's factions update one a frame while paused, and the frames since its start are the env's own (the
     // original shows the origin's intro after a second of real time): which one is next, from the first.
@@ -932,6 +948,12 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     local status = skip != null ? (c.t.fails > 0 ? "FAIL" : "SKIP") : _error != null ? "ERROR" : c.t.fails > 0 ? "FAIL" : "PASS";
     if (skip != null) ::logInfo("BBTALES_SKIP " + c.t.name + " | " + skip);
     else if (_error != null) ::logInfo("BBTALES_ASSERT " + c.t.name + " | " + _error + " | -");
+    local rolls = ::__rng.rolls;
+    ::__rng.rolls = [];
+    if (rolls.len() > 0 && _error == null) {
+        c.t.fails++;
+        ::logInfo("BBTALES_ASSERT " + c.t.name + " | t.rolls: never drawn " + ::Tales.repr(rolls.map(@(r) r.v)) + " | " + rolls[0].at);
+    }
     ::logInfo("BBTALES_END " + c.t.name + " " + status + " frames=" + c.frames + ::__Tales.stamp());
 }
 
