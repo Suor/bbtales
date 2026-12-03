@@ -184,7 +184,10 @@ error (`console.error`, an uncaught exception) fails the test. A wait timing out
 - `faction = "Bandits"`, a `::Const.FactionType` key;
 - `terrain = "tactical.plains"`;
 - `setup = function (_props) {}` to change the combat properties;
-- `maxFrames = 36000`.
+- `maxFrames = 36000`;
+- `location = loc` instead: storm a world location (`::Tales.lair()` picks one) as a click on it does. The company
+  moves onto it and fights its defenders on its map; the world runs the aftermath (the location destroyed, its loot,
+  `LastLocationDestroyed*` flags, reputation). `spawn`, `entities`, `faction`, `terrain` and `setup` don't apply.
 
 Who plays the company:
 
@@ -240,6 +243,7 @@ World:
 | --- | --- |
 | `::Tales.townWith(building)` | the first enterable settlement with that building (`"building.crowd"`), or null |
 | `::Tales.visit(town, building)` | enter the town and open the building as a click does; returns the town screen |
+| `::Tales.lair(faction = "Bandits")` | the weakest lair of a `::Const.FactionType` the company can attack, for `t.battle({location})`, or null |
 
 In battle:
 

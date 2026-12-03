@@ -369,31 +369,37 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     //     "chase": with "Run them down!"
     //   player = function (t) {} called every battle frame to play the company instead (`t` optional)
     //   setup = function (_properties) {} to tweak the combat properties
+    //   location = a world location to storm instead: the company moves onto it and enters it, as a click does, and
+    //     fights its defenders on its map; the world then runs the aftermath (destroyed, looted, its flags). Spawn,
+    //     entities, faction, terrain and setup don't apply
     // After `yield`, t.result = {result = ::Const.Tactical.CombatResult.X, frames = N,
     // survivors = {player = N, enemies = N}} (counted as the battle ended). With fight = true
     // the game may report PlayerRetreated on a win: the company isn't player-controlled then.
     function battle(_opts = null) {
         local opts = {spawn = "BanditRaiders", resources = 100, entities = null, faction = "Bandits",
-            terrain = "tactical.plains", fight = true, retreat = false, enemyRetreat = "end", player = null, setup = null, maxFrames = 36000};
+            terrain = "tactical.plains", fight = true, retreat = false, enemyRetreat = "end", player = null, setup = null,
+            location = null, maxFrames = 36000};
         if (_opts != null) foreach (k, v in _opts) opts[k] <- v;
         local from = ::__rng.n, unpin = ::__Tales.StableRng ? ::__Tales.pinBattle() : null;
         local st = ::World.State;
         st.m.IsAutosaving = false;
-        local p = st.getLocalCombatProperties(st.getPlayer().getPos(), true);
-        p.Entities = [];
-        p.Parties = [];
-        p.TerrainTemplate = opts.terrain;
-        p.CombatID = "BBTales";
-        local faction = ::World.FactionManager.getFactionOfType(::Const.FactionType[opts.faction]).getID();
-        if (opts.entities != null) {
-            foreach (e in opts.entities) {
-                if (!("Faction" in e)) e.Faction <- faction;
-                p.Entities.push(e);
+        local p = opts.location != null ? null : st.getLocalCombatProperties(st.getPlayer().getPos(), true);
+        if (p != null) {
+            p.Entities = [];
+            p.Parties = [];
+            p.TerrainTemplate = opts.terrain;
+            p.CombatID = "BBTales";
+            local faction = ::World.FactionManager.getFactionOfType(::Const.FactionType[opts.faction]).getID();
+            if (opts.entities != null) {
+                foreach (e in opts.entities) {
+                    if (!("Faction" in e)) e.Faction <- faction;
+                    p.Entities.push(e);
+                }
+            } else {
+                ::Const.World.Common.addUnitsToCombat(p.Entities, ::Const.World.Spawn[opts.spawn], opts.resources, faction);
             }
-        } else {
-            ::Const.World.Common.addUnitsToCombat(p.Entities, ::Const.World.Spawn[opts.spawn], opts.resources, faction);
+            if (opts.setup != null) opts.setup(p);
         }
-        if (opts.setup != null) opts.setup(p);
         if ("__lastCombatResult" in ::getroottable()) delete ::__lastCombatResult;
         ::__autoplayEngage = true;
         ::__autoplayFight = opts.fight && opts.player == null;
@@ -401,7 +407,13 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         ::__autoplayPlayer = opts.player == null ? null : @() ::Tales.callWith(opts.player, [::Tales.ctx()]);
         // Not Math.rand(): its stream moves with the UI's setDirty calls.
         if (unpin != null && st.m.CombatSeed == 0) st.m.CombatSeed = ::Math.rand(1, 32767);
-        st.startScriptedCombat(p, true, true, true);
+        if (p != null) st.startScriptedCombat(p, true, true, true);
+        else {
+            local player = st.getPlayer();
+            player.setPos(opts.location.getPos());
+            ::World.setPlayerPos(player.getPos());
+            if (!st.enterLocation(opts.location)) throw "can't enter " + opts.location.getName() + ": a menu, a town or a battle is open";
+        }
         local ctx = this;
         return {
             desc = "the battle to end", max = opts.maxFrames,
@@ -417,7 +429,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                 return ::World.State.isVisible() && !::LoadingScreen.isVisible();
             }
             status = function () {
-                if (!::Tales.inBattle()) return "not in battle";
+                if (!::Tales.inBattle()) return "not in battle, combat dialog " + ::World.State.m.CombatDialog.isVisible();
                 return "round " + ::Time.getRound() + ", alive " + ::Tales.repr(::Tales.survivors())
                     + ", ended " + ::Tactical.State.isBattleEnded();
             }
@@ -1119,6 +1131,19 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     local screen = ::World.State.getTownScreen();
     _town.getBuilding(_id).onClicked(screen);
     return screen;
+}
+
+// The weakest lair (fewest resources) of the faction type _faction (a ::Const.FactionType key) the company can
+// attack, the nearer of equals, or null: a `t.battle` location.
+::Tales.lair <- function (_faction = "Bandits") {
+    local f = ::World.FactionManager.getFactionOfType(::Const.FactionType[_faction]), best = null, tile = ::World.State.getPlayer().getTile();
+    if (f == null) return null;
+    foreach (l in f.getSettlements()) {
+        if (!l.isAlive() || !l.isAttackable() || l.isAlliedWithPlayer() || !l.isLocationType(::Const.World.LocationType.Lair)) continue;
+        if (best == null || l.getResources() < best.getResources() || l.getResources() == best.getResources()
+            && l.getTile().getDistanceTo(tile) < best.getTile().getDistanceTo(tile)) best = l;
+    }
+    return best;
 }
 
 // --- In battle ---

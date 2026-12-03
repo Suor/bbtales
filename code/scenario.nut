@@ -164,6 +164,7 @@ Ctx.battle <- function (_opts = null) {
     if (::__Tales.Auto) throw ::__Tales.Unsupported("a battle in auto: the engine has the real map");
     if (opts.terrain != "tactical.plains") throw ::__Tales.Unsupported("a battle on " + opts.terrain + ": a flat map only");
     if (opts.player == ::__botTick) throw ::__Tales.Unsupported("the engine's scripted player (input paths)");
+    if ("location" in opts) throw ::__Tales.Unsupported("storming a location: no world map");
     local entities = [];
     local faction = ::World.FactionManager.getFactionOfType(::Const.FactionType[opts.faction]).getID();
     if (opts.entities != null) {

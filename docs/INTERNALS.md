@@ -229,7 +229,8 @@ header names.
 - `code/` — codetest, the `code` env's interpreter and stubs (`code/README.md`).
 - `game/` — `--env game` and `app`: `runner.nut`, `launch.sh`, `session.sh`.
 - `known_errors.txt` — regexes of known boot errors that don't fail a run.
-- `examples/` — `tale_menu_smoke.nut`, `tale_nicknames_campaign.nut`, `tale_battle.nut`. The first two each have one
+- `examples/` — `tale_menu_smoke.nut`, `tale_nicknames_campaign.nut`, `tale_battle.nut`,
+  `tale_storm.nut`. The first two each have one
   deliberately failing test, to show how failures and errors are reported, so `./bbtales.py examples/` exits 1.
 - `probes/parity/` and `parity.py` — the parity suite, `--parity`. Not found by discovery: they need `game`.
 - `upstream/probes/` — probes of engine divergences (`ENGINE_ISSUES.md`).
