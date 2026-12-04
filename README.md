@@ -112,7 +112,7 @@ The header is the comments before the tale's code, all optional:
 //     rng=free                        battles roll as the game does, unpinned (Isolation)
 //     snapshot=0                      generate the world each time, never load a saved start (Speed)
 //     speed=4, speed=combat=4,world=2 as --speed, and wins over it (Speed)
-//     launch=part2                    this file gets a game of its own, run in parallel with the others (-j)
+//     launch=slow                     only to isolate: shares games with no file but those of this launch=
 // mods: mod_x@dev mod_msu             the mods loaded (Mods), what they require comes by itself
 // include: lib/helpers.nut            shared helpers, relative to the tale, loaded once before it
 // needs: worldgen map                 envs lacking one skip the file's tests, see below
@@ -411,7 +411,9 @@ Tests of one launch share the game: the world, the roster, globals, hooks they i
   with that reason: put `speed=1` on such a tale's mode line.
 - `--snapshot` (the default in `game`): a campaign launch loads the campaign start an earlier launch with the same
   seed, origin and mods saved, ~0.4 s instead of 2–5 s. Files with `beforeCampaign` or `snapshot=0` never do.
-- `-j N` launches run in parallel, all CPUs but 2 by default; `game` takes one at a time.
+- `-j N` launches run in parallel, all CPUs but 2 by default; `game` takes one at a time. The tests of the files
+  sharing a header are split between them evenly, by their walls in earlier runs (`work/test_walls.json`), each launch
+  paying its boot and campaign start on top.
 
 ## Results
 

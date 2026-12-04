@@ -495,6 +495,7 @@ class Launch:
         self.config = {}  # --config: the engine's settings over bbtales' own
         self.names = {}  # game, app: a script's name in the runner zip: its source
         self.lang, self.data = "en", None  # --lang, and its data dir of the game's archives
+        self.est = None  # the wall expected from earlier runs' test walls
 
     def title(self):
         names = " ".join(stem(f) for f in self.files)
@@ -866,6 +867,7 @@ class Test:
         self.cut = False  # the launch stopped in it
         self.expect = []  # t.expectErrors(): its script errors containing one of these are no ERROR
         self.wall = self.cpu = None
+        self.start = None  # its wall stamp at the begin
         self.xfail = None  # why it fails by design
 
 
@@ -917,6 +919,7 @@ def parse(launch: Launch, partial=False):
             stamp = {k: float(v) for k, v in re.findall(r"(\w+)=([\d.]+)", stamp)}
         if text.startswith("BBTALES_BEGIN "):
             cur = Test(text[len("BBTALES_BEGIN "):])
+            cur.start = stamp.get("wall")
             begun = stamp
             tests.append(cur)
         elif text.startswith("BBTALES_END ") and cur:
@@ -1499,20 +1502,69 @@ def main():
         launches.append(l)
         return l
 
-    for (col, env, mode, seed, origin, fresh, mods, sdir, _, free, fspeed, lang), files in groups.items():
+    # A group's tests are split between the -j launches evenly, by their walls in earlier runs; each launch pays its
+    # boot and campaign start on top.
+    tests_file = WORK / "test_walls.json"
+    twalls = json.loads(tests_file.read_text()) if tests_file.exists() else {}
+
+    def overhead(env):
+        return twalls.get(f"{env} *", 3.0)
+
+    @functools.cache
+    def typical(env):
+        known = sorted(v for k, v in twalls.items() if k.startswith(env + " ") and not k.endswith(" *"))
+        return known[len(known) // 2] if known else 1.0
+
+    def cost(env, tests):
+        return sum(twalls.get(f"{env} {label(f)}::{n}", typical(env)) for f, n in tests)
+
+    def wanted_tests(env, files):
+        return [(f, n) for f in files for n in picked.get((env, f), names(f))]
+
+    all_tests = {k: wanted_tests(k[1], fs) for k, fs in groups.items()}
+    total_work = sum(overhead(k[1]) + cost(k[1], ts) for k, ts in all_tests.items())
+    target = max([total_work / max(1, args.jobs)] + [overhead(k[1]) + cost(k[1], [t]) for k, ts in all_tests.items() for t in ts])
+
+    def chunks(env, fresh, tests):
+        """The tests as the launches to run them: longest first into the least loaded of as many as fit the target.
+        A fresh tale's tests go one by one, a shared campaign's tale whole; the original game runs one at a time."""
+        units = [[t] for t in tests] if fresh else [[t for t in tests if t[0] == f] for f in dict.fromkeys(f for f, _ in tests)]
+        if args.jobs < 2 or args.isolate or env == "game" or len(units) < 2:
+            return [tests]
+        k = int(max(1, min(args.jobs, len(units), -(-cost(env, tests) // max(target - overhead(env), 1e-6)))))
+        bins, loads = [[] for _ in range(k)], [0.0] * k
+        for u in sorted(units, key=lambda u: -cost(env, u)):
+            i = loads.index(min(loads))
+            bins[i] += u
+            loads[i] += cost(env, u)
+        order = {t: i for i, t in enumerate(tests)}
+        return [sorted(b, key=order.get) for b in bins if b]
+
+    def launch_tests(col, env, spec, entries, zips, files, tests, lang):
+        """The launches running these tests of the files."""
+        out = []
+        for ts in chunks(env, spec[3], tests):
+            fs = [f for f in files if any(t[0] == f for t in ts)]
+            # Some of a file's tests run elsewhere: these by name.
+            only = args.only if ts == [(f, n) for f in fs for n in names(f)] else [f"{stem(f)}::{n}" for f, n in ts]
+            l = new_launch(col, env, spec, entries, zips, fs, only, lang)
+            l.est = overhead(env) + cost(env, ts)
+            out.append(l)
+        return out
+
+    for key, files in groups.items():
+        col, env, mode, seed, origin, fresh, mods, sdir, _, free, fspeed, lang = key
         entries = resolve(col, mods, files[0], next(iter(lang_cfg[lang].get("variant", {})), None))
         if isinstance(entries, store.NoVariant):
             skipped.setdefault(col, []).extend((f, [str(entries)], picked.get((env, f), names(f))) for f in files)
             continue
         zips = mounted(entries, env, lang)
-        want = {f: picked.get((env, f), names(f)) for f in files}
-        # Some of a file's tests start in another env: these by name.
-        units = [(files, args.only if all(want[f] == names(f) for f in files)
-                  else [f"{stem(f)}::{n}" for f in files for n in want[f]])]
+        spec = (mode, seed, origin, fresh, free, fspeed)
         if args.isolate:
-            units = [([f], f"{stem(f)}::{n}") for f in files for n in want[f]]
-        for fs, only in units:
-            new_launch(col, env, (mode, seed, origin, fresh, free, fspeed), entries, zips, fs, only, lang)
+            for f, n in all_tests[key]:
+                new_launch(col, env, spec, entries, zips, [f], f"{stem(f)}::{n}", lang)
+        else:
+            launch_tests(col, env, spec, entries, zips, files, all_tests[key], lang)
 
     multi = len(cols) > 1
 
@@ -1660,7 +1712,7 @@ def main():
     walls_file = WORK / "walls.json"
     walls = json.loads(walls_file.read_text()) if walls_file.exists() else {}
     keys = {l.idx: l.title().split("] ", 1)[1] for l in launches}
-    order = sorted(launches, key=lambda l: -walls.get(keys[l.idx], float("inf")))
+    order = sorted(launches, key=lambda l: -(l.est if l.est is not None else walls.get(keys[l.idx], float("inf"))))
     if args.jobs == 1:  # one at a time the order doesn't change the total: the output's order shows soonest
         order = sorted(launches, key=lambda l: min(queue.index(k) for k in ((l.col, f) for f in l.files) if k in queue)
                        if any((l.col, f) in queue for f in l.files) else len(queue))
@@ -1668,6 +1720,7 @@ def main():
     refresh = stream if args.verbose == 1 else draw if TTY and args.verbose == 0 else flush
     refresh()
     ran = []
+    seen_walls, overheads = {}, {}  # the tests' walls, env: the launches' walls beyond their tests'
     with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as ex:
         futs = [ex.submit(l.run, l.data, args.timeout) for l in order]
         left = set(futs)
@@ -1682,19 +1735,26 @@ def main():
                     f = sum(r[2] in ("FAIL", "ERROR", "XPASS") for r in rows) + bool(crash)
                     if crash:
                         crashed.append(f"{l.title()}: {crash[0][3:]}")
+                    elif l.wall is not None and rows and None not in [r[5].start for r in rows] + [rows[-1][5].wall]:
+                        # A test costs till the next one begins: the fresh campaign's reload is its too.
+                        starts = [r[5].start for r in rows]
+                        ends = starts[1:] + [starts[-1] + rows[-1][5].wall]
+                        for (tf, name, status, *_), s, e in zip(rows, starts, ends):
+                            if status != "SKIP":
+                                seen_walls[f"{l.env} {label(tf)}::{name}"] = round(e - s, 3)
+                        overheads.setdefault(l.env, []).append(l.wall - (ends[-1] - starts[0]))
                     again = {}  # auto: env: the rows skipped here it runs next, a launch per env
                     for r in rows:
                         if not final(l, r):
                             again.setdefault(next_env(r[0], l.env), []).append(r)
                     rows = [r for r in rows if final(l, r)]
                     for env, rs in again.items():
-                        fs = [tf for tf in l.files if any(r[0] == tf for r in rs)]
-                        nl = new_launch(env + l.col[len(l.env):], env, l.spec, l.entries, mounted(l.entries, env, l.lang), fs,
-                                        [f"{stem(r[0])}::{r[1]}" for r in rs], l.lang)
-                        keys[nl.idx] = nl.title().split("] ", 1)[1]
-                        track(nl)
-                        futs.append(ex.submit(nl.run, nl.data, args.timeout))
-                        left.add(futs[-1])
+                        for nl in launch_tests(env + l.col[len(l.env):], env, l.spec, l.entries, mounted(l.entries, env, l.lang),
+                                               l.files, [(r[0], r[1]) for r in rs], l.lang):
+                            keys[nl.idx] = nl.title().split("] ", 1)[1]
+                            track(nl)
+                            futs.append(ex.submit(nl.run, nl.data, args.timeout))
+                            left.add(futs[-1])
                     for tf in l.files:
                         got[(l.col, tf)][0].extend(r for r in rows if r[0] == tf)
                         got[(l.col, tf)][1].extend(p for p in crash if p not in got[(l.col, tf)][1])
@@ -1726,6 +1786,12 @@ def main():
     tmp = walls_file.with_suffix(f".{os.getpid()}")
     tmp.write_text(json.dumps(walls, indent=0, sort_keys=True))
     tmp.replace(walls_file)
+    twalls = json.loads(tests_file.read_text()) if tests_file.exists() else {}
+    twalls.update(seen_walls)
+    twalls.update({f"{env} *": round(sorted(ws)[len(ws) // 2], 2) for env, ws in overheads.items()})
+    tmp = tests_file.with_suffix(f".{os.getpid()}")
+    tmp.write_text(json.dumps(twalls, indent=0, sort_keys=True))
+    tmp.replace(tests_file)
     if failures:
         print("\n" + " FAILURES ".center(WIDTH, "="))
         for head, lines in failures:
