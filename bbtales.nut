@@ -343,12 +343,13 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     // Run the world map for _n days (fractions fine). Quiet by default: the company can't be
     // attacked meanwhile. The world is paused again afterwards.
     function days(_n, _opts = null) {
-        local opts = {quiet = true, speed = 4.0};
+        local opts = {quiet = true, events = false, speed = 4.0};
         if (_opts != null) foreach (k, v in _opts) opts[k] <- v;
         opts.speed *= ::__Tales.Speed.world;
         local player = ::World.State.getPlayer();
         local wasAttackable = player.isAttackable();
         if (opts.quiet) player.setAttackable(false);
+        local lastEvent = ::World.Events.m.LastEventTime;
         local target = ::Time.getVirtualTimeF() + _n * ::World.getTime().SecondsPerDay;
         local from = ::__rng.n;
         ::World.State.m.LastWorldSpeedMult = opts.speed;
@@ -358,6 +359,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             desc = _n + " days", max = (_n * ::World.getTime().SecondsPerDay * 120 / opts.speed).tointeger() + 600,
             check = function (w) {
                 local ws = ::World.State;
+                // Random events, which may start a battle, are held off; special ones (ambitions) still come
+                if (!opts.events) ::World.Events.m.LastEventTime = ::Time.getVirtualTimeF();
                 if (ws.isPaused() && !ws.getEventScreen().isVisible() && !::Tales.inBattle()) {
                     ws.setAutoPause(false);
                     ws.setPause(false);
@@ -380,6 +383,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                 ::World.State.setPause(true);
                 ::__Tales.rngRow(_n + " days", from);
                 if (opts.quiet) ::World.State.getPlayer().setAttackable(wasAttackable);
+                if (!opts.events) ::World.Events.m.LastEventTime = lastEvent;
             }
         };
     }

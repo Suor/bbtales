@@ -179,7 +179,7 @@ Waits, each `yield`ed:
 | --- | --- |
 | `t.frames(n)` | `n` frames, 1/60 s of game time each |
 | `t.until(fn, maxFrames = 600, desc = "a condition")` | until `fn()` (or `fn(t)`) is true; a test error after `maxFrames` |
-| `t.days(n, opts = null)` | run the world map for `n` days (fractions fine), then pause it again. `opts`: `quiet = true` (the company can't be attacked meanwhile), `speed = 4.0`. Events are answered (`::Tales.Autoplay`). A day is ~1600 frames ≈ 0.5 s at speed 4 |
+| `t.days(n, opts = null)` | run the world map for `n` days (fractions fine), then pause it again. `opts`: `quiet = true` (the company can't be attacked meanwhile), `events = false` (random events fire meanwhile; special ones, as ambitions, always do), `speed = 4.0`. Events are answered (`::Tales.Autoplay`). A day is ~1600 frames ≈ 0.5 s at speed 4 |
 | `t.load(name)` | load a save made by `t.save(name)`; back on the world map, paused. Root-table globals survive, as in the game |
 | `t.battle(opts = null)` | a scripted battle next to the company, back on the world map when it yields (below) |
 | `t.newCampaign(opts = null)` | quit to the main menu and start a new campaign through it, past the origin's intro, paused. `opts`: `origin = "scenario.early_access"`, `seed = "bbtest-new"`. Saves made before stay. Later tests still reload the launch's first campaign (`fresh`) |
