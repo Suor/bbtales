@@ -290,10 +290,6 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         return false;
     }
 
-    // _fn must throw; _match, if given, must be a substring of the error.
-    function throws(_fn, _match = null) {
-        try { _fn(); } catch (e) {
-            if (_match == null || (typeof e == "string" && e.find(_match) != null)) return true;
     // The next Math.rand(min, max) draws answer _values in order, then the seeded stream goes on.
     // _opts.range = [min, max]: only draws of that range take them. Values left undrawn at the end fail the test.
     function rolls(_values, _opts = null) {
@@ -302,6 +298,10 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         foreach (v in _values) ::__rng.rolls.push({v = v, range = range, at = at});
     }
 
+    // _fn must throw; _match, if given, must be a substring of the error.
+    function throws(_fn, _match = null) {
+        try { _fn(); } catch (e) {
+            if (_match == null || (typeof e == "string" && e.find(_match) != null)) return true;
             this.fails++;
             ::logInfo("BBTALES_ASSERT " + this.name + " | threw " + ::Tales.repr(e) + ", wanted " + _match + " | " + this.where());
             return false;
@@ -943,17 +943,17 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     ::__autoplayEngage = false;
     ::__autoplayFight = false;
     ::__autoplayPlayer = null;
-    // A failed assert before the unsupported part is still a failure.
-    local skip = ::__Tales.Skip;
-    local status = skip != null ? (c.t.fails > 0 ? "FAIL" : "SKIP") : _error != null ? "ERROR" : c.t.fails > 0 ? "FAIL" : "PASS";
-    if (skip != null) ::logInfo("BBTALES_SKIP " + c.t.name + " | " + skip);
-    else if (_error != null) ::logInfo("BBTALES_ASSERT " + c.t.name + " | " + _error + " | -");
     local rolls = ::__rng.rolls;
     ::__rng.rolls = [];
     if (rolls.len() > 0 && _error == null) {
         c.t.fails++;
         ::logInfo("BBTALES_ASSERT " + c.t.name + " | t.rolls: never drawn " + ::Tales.repr(rolls.map(@(r) r.v)) + " | " + rolls[0].at);
     }
+    // A failed assert before the unsupported part is still a failure.
+    local skip = ::__Tales.Skip;
+    local status = skip != null ? (c.t.fails > 0 ? "FAIL" : "SKIP") : _error != null ? "ERROR" : c.t.fails > 0 ? "FAIL" : "PASS";
+    if (skip != null) ::logInfo("BBTALES_SKIP " + c.t.name + " | " + skip);
+    else if (_error != null) ::logInfo("BBTALES_ASSERT " + c.t.name + " | " + _error + " | -");
     ::logInfo("BBTALES_END " + c.t.name + " " + status + " frames=" + c.frames + ::__Tales.stamp());
 }
 

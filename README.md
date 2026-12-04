@@ -168,10 +168,10 @@ Asserts log a failure line with file:line and carry on; they return true or fals
 | `t.env` | `"code"`, `"engine"`, `"ui"`, `"app"` or `"game"` |
 | `t.state` | a table of the test's own, empty at its start: state for its callbacks (Pitfalls) |
 | `t.skip(what)` | end the test as SKIP: this env can't do `what` |
+| `t.rolls(values, opts = null)` | the next `Math.rand(min, max)` draws answer `values` in order, then the seeded stream goes on. `opts`: `range = [1, 100]`, only draws of that range take them. A value outside a draw's range throws; values never drawn by the test's end fail it |
 
 Waits, each `yield`ed:
 
-| `t.rolls(values, opts = null)` | the next `Math.rand(min, max)` draws answer `values` in order, then the seeded stream goes on. `opts`: `range = [1, 100]`, only draws of that range take them. A value outside a draw's range throws; values never drawn by the test's end fail it |
 | | |
 | --- | --- |
 | `t.frames(n)` | `n` frames, 1/60 s of game time each |
