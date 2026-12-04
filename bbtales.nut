@@ -1335,7 +1335,9 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 // The mod _id is registered, through Modern Hooks or mod_hooks.
 ::Tales.hasMod <- function (_id) {
     if ("Hooks" in ::getroottable() && ::Hooks.hasMod(_id)) return true;
-    return "mods_isRegistered" in ::getroottable() && ::mods_isRegistered(_id);
+    if ("mods_isRegistered" in ::getroottable()) return ::mods_isRegistered(_id);
+    // Adam's mod_hooks alone has no mods_isRegistered
+    return "mods_getRegisteredMod" in ::getroottable() && ::mods_getRegisteredMod(_id) != null;
 }
 
 // The distinct elements of _arr in their first order; _sort: sorted.
