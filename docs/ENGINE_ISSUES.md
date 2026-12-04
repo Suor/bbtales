@@ -11,6 +11,7 @@ short list is first; `upstream/probes/` holds probes of several.
   (`ZIP_PATCHES` in `bbtales.py`, `work/patched/`).
 - `World.getRoster(id)` of a missing id returns null in the engine and raises in the original. `::Tales.recruit` handles
   it.
+- `Math.min`/`max` given a non-number read it as 0 here: `Math.min(9, null)` is 0, the original's 9.
 - No Fangshire DLC here: the starting stash lacks its helm, which shifts the RNG.
 - The AI playing the company reports `PlayerRetreated` (3) even after a win: assert on `t.result.survivors`.
 - Modern Hooks' "error and quit" doesn't quit headless: assert on `::Hooks.Popup.m.ForceQuit`, allow the errors.
@@ -65,6 +66,14 @@ short list is first; `upstream/probes/` holds probes of several.
   answers a missing id through that wrapper, so a recruit made after the fallback got the hooks only in the engine
   (Elite Few's master talent, VAP's perks; `probes/parity/ef_roster_hooks.nut`). `::Tales.recruit` now creates through
   `getRoster` after `createRoster`, as settlements make their recruits.
+- **`Math.min`/`max` given a non-number** (null, bool, string, table) read it as 0 here. The original's `Var<int>` leaves
+  it unset: the second argument reads a stale address (tens of millions, it varies per launch), the first takes the
+  second's value. So `min(9, null)` and `min(null, 9)` are 9 there, 0 here; `max(9, null)` is that address. Legends'
+  `getRosterTierCombat` (`mod_legends/hooks/scenarios/world/starting_scenario.nut:89`) passes null for an origin
+  without `RosterTierMaxCombat`: early access takes 1 brother into battle here, 6 in the original. `minf`/`maxf`/`abs`/`absf`
+  read the same address, as a tiny float for the `f` ones (probed 2026-12-03). Upstream 0.4.0 raises a script error
+  there instead (`feat!: natives check their arguments' types`); branch `math-null-args` of the engine checkout makes
+  `min`/`max` read them as the original does, a PR draft.
 - **A mod's `.nut` older than the game's `.cnut` is ignored**, as in the original (`docs/modding.md` of the engine).
   Legends 19.4.23's `scripts/preload.nut` and `root_state.nut` (dated 2026-06-15) lose to the game's of the Nov 9
   update. The log warns `"data_001.dat" (the game's own) overrides 2 files of "mod_legends-19.4.23.zip"`. Not a
