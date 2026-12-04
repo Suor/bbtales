@@ -137,11 +137,14 @@ Its tests show as `drive[legends]::name` (`-k 'drive[legends]'` picks them) and 
 column. `::Tales.factor("legends")` tells the column's factor, at the top level too: a test registered only there. `-r`
 of a mod that only factor lines name replaces it where they do, adds it nowhere else.
 
-The needs, for a file or one test (`test(name, fn, {needs = ["map"]})`):
+The needs, for a file or one test (`test(name, {needs = ["map"]}, fn)`: the options before the body):
 
 - `worldgen` (engine, ui, app, game): a generated world, settlements, the seed's roster, world parties.
 - `map` (engine, ui, app, game): a real battle map; code's battles are on a flat 32×32 one.
 - `ui` (ui, app, game): the UI page: `t.js`, `t.untilJs`, `t.hover`.
+
+`test(name, {xfail = "why"}, fn)`: a test failing by design, e.g. a control showing a bug's cause without the mod. Its
+failure or error is XFAIL (`x`), not a failure; its pass is XPASS (`X`), a failure: the marker is stale.
 
 Top-level code runs at the main menu, before any campaign: only register tests there.
 

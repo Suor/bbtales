@@ -135,12 +135,17 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
 // --- Registration (called at the top level of a test file) ---
 
+// test(name, fn) or test(name, opts, fn): the body last.
 // _opts.needs: what the test needs beyond the API (e.g. ["worldgen"]), skipped where the env lacks it.
-::__Tales.test <- function (_file, _name, _fn, _opts = null) {
+// _opts.xfail: why it fails by design (a control showing a bug's cause): a failure is XFAIL, a pass XPASS, a failure.
+::__Tales.test <- function (_file, _name, _opts, _fn = null) {
+    if (_fn == null) { _fn = _opts; _opts = null; }
+    else if (typeof _opts != "table") throw "test(\"" + _name + "\"): the options go before the body, test(name, opts, fn)";
     local name = _file + "::" + _name;
     if (::__Tales.Only != null && (typeof ::__Tales.Only == "array" ? ::__Tales.Only.find(name)
                                    : name.find(::__Tales.Only)) == null) return;
-    ::__Tales.Tests.push({name = name, fn = _fn, needs = _opts != null && "needs" in _opts ? _opts.needs : []});
+    ::__Tales.Tests.push({name = name, fn = _fn, needs = _opts != null && "needs" in _opts ? _opts.needs : [],
+                          xfail = _opts != null && "xfail" in _opts ? _opts.xfail : null});
 }
 
 // Runs at the main menu before New Campaign: set MSU settings, Const tweaks, ::Tales.Campaign.
@@ -157,7 +162,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 ::__Tales.env <- function (_file) {
     ::__Tales.File = _file;
     return {
-        test = function (_name, _fn, _opts = null) { ::__Tales.test(_file, _name, _fn, _opts); },
+        test = function (_name, _a, _b = null) { ::__Tales.test(_file, _name, _a, _b); },
         beforeCampaign = ::__Tales.beforeCampaign
         setupCampaign = ::Tales.setupCampaign
     }.setdelegate(::getroottable());
@@ -923,6 +928,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     if (::__Tales.StableRng && ::Tales.inWorld()) ::World.FactionManager.m.NextFactionToUpdate = 2;
     if (::Tales.inWorld() && !::Tales.inBattle()) ::World.State.setPause(true);
     ::logInfo("BBTALES_BEGIN " + _test.name + ::__Tales.stamp());
+    if (_test.xfail != null) ::logInfo("BBTALES_XFAIL " + _test.name + " | " + _test.xfail);
     foreach (n in _test.needs) {
         if (n in ::__Tales.Has) continue;
         ::__Tales.Skip = "needs " + n;

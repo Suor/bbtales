@@ -2,7 +2,9 @@
 // mods: mod_msu stdlib@dev
 
 // Storming a lair runs the world's aftermath: the lair destroyed, its loot and the flags events and ambitions read.
-test("storms a bandit lair", function (t) {
+test("storms a bandit lair",
+     {needs = ["worldgen"]},
+     function (t) {
     ::Tales.toughen(null, true);
     local lair = ::Tales.lair("Bandits"), stats = ::World.Statistics.getFlags();
     t.ok(lair != null, "a bandit lair");
@@ -15,4 +17,4 @@ test("storms a bandit lair", function (t) {
         [name, faction, 1], "[LastLocationDestroyedName, LastLocationDestroyedFaction, LastCombatResult]");
     t.eq(::World.Assets.getBusinessReputation() - rep, ::Const.World.Assets.ReputationOnVictoryVSLocation, "reputation for a location");
     t.ok(!::Tales.inBattle() && ::World.State.isVisible(), "back on the world map");
-}, {needs = ["worldgen"]});
+});

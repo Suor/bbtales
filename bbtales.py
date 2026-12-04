@@ -866,6 +866,7 @@ class Test:
         self.cut = False  # the launch stopped in it
         self.expect = []  # t.expectErrors(): its script errors containing one of these are no ERROR
         self.wall = self.cpu = None
+        self.xfail = None  # why it fails by design
 
 
 def parse(launch: Launch, partial=False):
@@ -930,6 +931,8 @@ def parse(launch: Launch, partial=False):
             cur = None
         elif text.startswith("BBTALES_ASSERT "):
             sink(("assert", text.split(" | ", 1)[1]))
+        elif text.startswith("BBTALES_XFAIL ") and cur:
+            cur.xfail = text.split(" | ", 1)[1]
         elif text.startswith("BBTALES_SKIP "):
             sink(("skip", text.split(" | ", 1)[1]))
         elif text.startswith("BBTALES_PROBE "):
@@ -992,6 +995,9 @@ def test_rows(launch, tests, known, verbose):
         # the first of them decides.
         first = next((x for x in t.lines if x in errors or x[0] == "assert"), None)
         status = t.status if not first else "ERROR" if first[0] == "error" or first[1].endswith(" | -") else "FAIL"
+        if t.xfail is not None and status != "SKIP":
+            status = "XFAIL" if status in ("FAIL", "ERROR") else "XPASS"
+            t.lines.insert(0, ("log", f"{status}: {t.xfail}"))
         file, _, name = t.name.partition("::")
         why = next((x[1] for x in t.lines if x[0] == "skip"), "") if status == "SKIP" else ""
         # A skipped test's error is the Unsupported it raised.
@@ -1088,7 +1094,7 @@ def report(launch, verbose, strict_boot):
 
 
 PYTEST = {"PASS": ("PASSED", 32), "FAIL": ("FAILED", 31), "ERROR": ("ERROR", 31), "SKIP": ("SKIPPED", 33),
-          "CRASH": ("CRASHED", 31)}
+          "XFAIL": ("XFAIL", 33), "XPASS": ("XPASS", 31), "CRASH": ("CRASHED", 31)}
 
 
 WIDTH = shutil.get_terminal_size((80, 24)).columns
@@ -1108,7 +1114,8 @@ def render(name, statuses, pct=None):
 class Live:
     """A tale file's results as pytest prints them while they come: its name, then a . F E s per test (or with -v a
     line per test), the progress at the terminal's right edge."""
-    MARKS = {"PASS": (".", 32), "FAIL": ("F", 31), "ERROR": ("E", 31), "SKIP": ("s", 33), "CRASH": ("!", 31)}
+    MARKS = {"PASS": (".", 32), "FAIL": ("F", 31), "ERROR": ("E", 31), "SKIP": ("s", 33), "XFAIL": ("x", 33),
+             "XPASS": ("X", 31), "CRASH": ("!", 31)}
 
     def __init__(self, name, verbose, progress):
         self.name, self.verbose, self.progress, self.n, self.pct = name, verbose, progress, 0, progress(0)
@@ -1192,7 +1199,7 @@ def matrix(envs, results):
         cells = []
         for e in envs:
             st = [v for k, v in results[e].items() if k.split("/", 1)[0] == mod]
-            cells.append(f"{e} {st.count('PASS')}/{sum(x in ('FAIL', 'ERROR') for x in st)}/{st.count('SKIP')}")
+            cells.append(f"{e} {st.count('PASS')}/{sum(x in ('FAIL', 'ERROR', 'XPASS') for x in st)}/{st.count('SKIP')}")
         print(f"   {mod:24} " + "   ".join(f"{c:18}" for c in cells))
     div = [(k, {e: results[e].get(k) for e in envs}) for k in tests]
     div = [(k, st) for k, st in div if "PASS" in st.values() and {"FAIL", "ERROR"} & set(st.values())]
@@ -1573,7 +1580,7 @@ def main():
             failures.append((f"CRASH of the launch of {fname(*k)}", got[k][1]))
         heads = {SETUP: f"ERROR at setup of {fname(*k)}", BETWEEN: f"ERROR between tests of {fname(*k)}"}
         failures.extend((heads.get(test, f"{fname(*k)}::{test}"), lines)
-                        for _, test, st, _, lines, _ in rows if st not in ("PASS", "SKIP"))
+                        for _, test, st, _, lines, _ in rows if st not in ("PASS", "SKIP", "XFAIL"))
 
     def stream(stop=False):
         """-v: each test's line as it finishes, whatever file it's in (in order with -j1: launches run in it)."""
@@ -1672,7 +1679,7 @@ def main():
                     l = fut.result()
                     ran.append(l)
                     rows, crash = report(l, args.verbose, not args.allow_boot_errors)
-                    f = sum(r[2] in ("FAIL", "ERROR") for r in rows) + bool(crash)
+                    f = sum(r[2] in ("FAIL", "ERROR", "XPASS") for r in rows) + bool(crash)
                     if crash:
                         crashed.append(f"{l.title()}: {crash[0][3:]}")
                     again = {}  # auto: env: the rows skipped here it runs next, a launch per env
@@ -1752,7 +1759,9 @@ def main():
     summary = [f"{counts.count('PASS')} passed", f"{counts.count('FAIL')} failed" if "FAIL" in counts else "",
                f"{counts.count('ERROR')} error{'s' * (counts.count('ERROR') > 1)}" if "ERROR" in counts else "",
                f"{len(crashed)} launch{'es' * (len(crashed) > 1)} crashed" if crashed else "",
-               f"{counts.count('SKIP')} skipped" if "SKIP" in counts else ""]
+               f"{counts.count('SKIP')} skipped" if "SKIP" in counts else "",
+               f"{counts.count('XFAIL')} xfailed" if "XFAIL" in counts else "",
+               f"{counts.count('XPASS')} xpassed" if "XPASS" in counts else ""]
     if crashed:
         print("\n" + color("\n".join(f"CRASHED {c}" for c in crashed), 31))
     bar = f" {', '.join(x for x in summary if x)} in {time.monotonic() - t0:.0f}s ".center(WIDTH, "=")
