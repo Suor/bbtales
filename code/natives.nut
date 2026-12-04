@@ -95,10 +95,11 @@ root.buildTextFromTemplate <- function (_text, _vars) {
     return _text;
 };
 root.createColor <- function (_s) {
-    // R/G/B as the exe's color has them, 0-255 from "#rrggbb" (hex_skill rolls until they sum over 150)
+    // R/G/B/A as the exe's color has them, 0-255 from "[#]rrggbb[aa]" (hex_skill rolls until they sum over 150)
     local c = {Hex = _s, r = 0, g = 0, b = 0, a = 1, R = 0, G = 0, B = 0, A = 255, varyRGB = function (...) {}};
-    if (typeof _s == "string" && _s.len() >= 7 && _s[0] == '#')
-        foreach (i, k in ["R", "G", "B"]) c[k] = ::hexStringToInt(_s.slice(1 + i * 2, 3 + i * 2));
+    local hex = typeof _s == "string" && _s.len() > 0 && _s[0] == '#' ? _s.slice(1) : _s;
+    if (typeof hex == "string" && hex.len() >= 6)
+        foreach (i, k in ["R", "G", "B", "A"]) if (hex.len() >= 2 * i + 2) c[k] = ::hexStringToInt(hex.slice(2 * i, 2 * i + 2));
     return c;
 };
 root.createColorRGB <- function (_r, _g, _b) { return {r = _r, g = _g, b = _b, a = 1}; };
@@ -256,7 +257,7 @@ local nextEntityID = {v = 1};
 CT.renderers <- {};
 local function sprite(_name) {
     return ::__ctStub("sprite", {
-        Visible = true, Color = null, Saturation = 1.0, Alpha = 255, Scale = 1.0,
+        Visible = true, Color = ::createColor("#ffffff"), Saturation = 1.0, Alpha = 255, Scale = 1.0,
         HasBrush = false, Brush = {Name = "", TextureName = ""}, ID = _name, Rotation = 0.0, Mirror = false,
         IgnoreAmbientColor = false, IsFadingDone = true,
         function setBrush(_b) { this.Brush = {Name = _b, TextureName = ""}; this.HasBrush = true; }
