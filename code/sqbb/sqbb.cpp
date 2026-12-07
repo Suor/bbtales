@@ -3,7 +3,7 @@
 // ::__CT_FILES lists them for IO.enumerateFiles. Other paths load from disk as before.
 // Built on sq30's 3.0, the game's .cnut loads as it is; on the engine's 3.2 fork, transcoded as the engine does.
 //   vfs.layers, tab-separated lines in mount order:
-//     dat <archive>            its .cnut only
+//     dat <archive>
 //     zip <archive>
 //     dir <root> <sub>...      files under each <root>/<sub>, named relative to <root>
 //     nut <root> <prefix> <archive>...  decompiled scripts standing in for <prefix>/x.cnut, at the archives' times
@@ -52,7 +52,7 @@ static bool ends(const std::string &s, const char *suffix)
 	return s.size() >= n && s.compare(s.size() - n, n, suffix) == 0;
 }
 
-static void mount_zip(std::map<std::string, Entry> &files, const std::string &path, bool cnutOnly)
+static void mount_zip(std::map<std::string, Entry> &files, const std::string &path)
 {
 	mz_zip_archive *z = (mz_zip_archive *)calloc(1, sizeof(mz_zip_archive));
 	if (!mz_zip_reader_init_file(z, path.c_str(), 0)) { fprintf(stderr, "sqbb: can't read %s\n", path.c_str()); exit(2); }
@@ -63,7 +63,7 @@ static void mount_zip(std::map<std::string, Entry> &files, const std::string &pa
 		std::string rel = st.m_filename;
 		// Some mods are zipped on Windows with `\` separators.
 		for (size_t k = 0; k < rel.size(); k++) if (rel[k] == '\\') rel[k] = '/';
-		if (rel.empty() || rel[rel.size() - 1] == '/' || cnutOnly && !ends(rel, ".cnut")) continue;
+		if (rel.empty() || rel[rel.size() - 1] == '/') continue;
 		Entry e = {(int)zips.size() - 1, i, "", (long long)st.m_time, true, false};
 		files[rel] = e;
 	}
@@ -98,7 +98,7 @@ static void mount_dir(std::map<std::string, Entry> &files, const std::string &ro
 static void mount_nut(std::map<std::string, Entry> &files, const std::vector<std::string> &fs)
 {
 	std::map<std::string, Entry> times, found;
-	for (size_t i = 3; i < fs.size(); i++) mount_zip(times, fs[i], true);
+	for (size_t i = 3; i < fs.size(); i++) mount_zip(times, fs[i]);
 	mount_dir(found, fs[1], "");
 	for (std::map<std::string, Entry>::iterator it = found.begin(); it != found.end(); ++it) {
 		if (!ends(it->first, ".nut")) continue;
@@ -348,7 +348,7 @@ static void sqbb_mount(HSQUIRRELVM v)
 		std::string line = buf;
 		while (!line.empty() && (line[line.size() - 1] == '\n' || line[line.size() - 1] == '\r')) line.erase(line.size() - 1);
 		std::vector<std::string> fs = fields(line);
-		if (fs[0] == "dat" || fs[0] == "zip") mount_zip(files, fs[1], fs[0] == "dat");
+		if (fs[0] == "dat" || fs[0] == "zip") mount_zip(files, fs[1]);
 		else if (fs[0] == "dir") for (size_t i = 2; i < fs.size(); i++) mount_dir(files, fs[1], fs[i] == "." ? "" : fs[i]);
 		else if (fs[0] == "nut") mount_nut(files, fs);
 		else if (fs[0] == "name") extra.push_back(fs[1]);
