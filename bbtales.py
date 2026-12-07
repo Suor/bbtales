@@ -1057,7 +1057,7 @@ def report(launch, verbose, strict_boot):
     stopped = next((r[len("STOPPED "):] for r in runner if r.startswith("STOPPED")), None)
     # The runner's own stop before the tests is the mods' or the tales' doing: the campaign didn't start.
     no_start = not tests and stopped is not None and launch.rc in (2, 3)
-    crash = []
+    crash, cut_name = [], None
     if not no_start and (launch.rc != 0 or "done" not in times):
         why = {124: "TIMEOUT: the launch hung", 2: "BOOT/LOAD FAILURE", 3: "FRAME FAILURE",
                0: "the runner stopped without its RUNNER TIME done"}.get(launch.rc, f"CRASH rc={launch.rc}")
@@ -1065,6 +1065,7 @@ def report(launch, verbose, strict_boot):
         # A test it cut short has no status: the crash is a bug of the engine, the game or bbtales.
         if tests and tests[-1].cut:
             cut = tests.pop()
+            cut_name = cut.name.partition("::")[2]
             crash.append(f"in {cut.name}:")
             crash += [indent(f"{k.upper()} {short(x)}", 3) for k, x in cut.lines if k in ("assert", "error", "log")]
         crash += [indent(f"{k.upper()} {short(x)}", 3) for k, x, a in outside if a and k == "error"]
@@ -1078,9 +1079,11 @@ def report(launch, verbose, strict_boot):
         lines = [indent(f"ERROR {short(x if verbose else brief(x))}", 3) for _, x in errors
                  if verbose or not echoed(x, errors)] + ([indent(l, 3) for l in tail] if no_start else [])
         rows.append((launch.files[0], name, "ERROR", "", lines, Test(name)))
-    if no_start:
-        rows += [(f, n, "ERROR", f"not run: {stopped}", [indent(f"ERROR not run: {stopped}", 3)], Test(n))
-                 for f in launch.files for n in wanted(launch, f)]
+    # A test the launch was to run and never began, its campaign's reload failing say, is an ERROR too
+    done = {r[1] for r in rows} | {cut_name}
+    why = stopped or next((x.splitlines()[0] for k, x, _ in reversed(outside) if k == "error"), "the launch ended before it")
+    rows += [(f, n, "ERROR", f"not run: {why}", [indent(f"ERROR not run: {short(why)}", 3)], Test(n))
+             for f in launch.files for n in wanted(launch, f) if n not in done]
     if verbose > 1:
         tm = " ".join(f"{k}={v:.1f}s" for k, v in times.items())
         print(f"\n== {launch.title()}\n   rc={launch.rc} wall={launch.wall:.1f}s {tm}")
