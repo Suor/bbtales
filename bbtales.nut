@@ -8,6 +8,8 @@
     Autoplay = true      // answer events with their first button on the world map
     Lang = "en"          // the run's language, --lang
     Factors = []         // the user factors of the tale's column, its `// matrix:`
+    Stages = []          // the tale's `// stages:`, in order
+    Stage = null         // the stage this launch runs, one of Stages
 }
 // Whether the tale's column has this factor: factor("legends").
 ::Tales.factor <- function (_name) {
@@ -141,11 +143,23 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 ::__Tales.test <- function (_file, _name, _opts, _fn = null) {
     if (_fn == null) { _fn = _opts; _opts = null; }
     else if (typeof _opts != "table") throw "test(\"" + _name + "\"): the options go before the body, test(name, opts, fn)";
+    // A test outside stage() blocks belongs to the last stage.
+    if (::Tales.Stage != null && !::__Tales.InStage && ::Tales.Stage != ::Tales.Stages.top()) return;
     local name = _file + "::" + _name;
     if (::__Tales.Only != null && (typeof ::__Tales.Only == "array" ? ::__Tales.Only.find(name)
                                    : name.find(::__Tales.Only)) == null) return;
     ::__Tales.Tests.push({name = name, fn = _fn, needs = _opts != null && "needs" in _opts ? _opts.needs : [],
                           xfail = _opts != null && "xfail" in _opts ? _opts.xfail : null});
+}
+
+// stage(name, fn): fn registers the tests of that stage of the tale's `// stages:`, run in its launch.
+::__Tales.InStage <- false;
+::__Tales.stage <- function (_name, _fn) {
+    if (::Tales.Stages.find(_name) == null) throw "stage(\"" + _name + "\"): no such stage in the tale's `// stages:`";
+    if (_name != ::Tales.Stage) return;
+    ::__Tales.InStage = true;
+    try { _fn(); } catch (e) { ::__Tales.InStage = false; throw e; }
+    ::__Tales.InStage = false;
 }
 
 // Runs at the main menu before New Campaign: set MSU settings, Const tweaks, ::Tales.Campaign.
@@ -163,6 +177,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     ::__Tales.File = _file;
     return {
         test = function (_name, _a, _b = null) { ::__Tales.test(_file, _name, _a, _b); },
+        stage = ::__Tales.stage
         beforeCampaign = ::__Tales.beforeCampaign
         setupCampaign = ::Tales.setupCampaign
     }.setdelegate(::getroottable());

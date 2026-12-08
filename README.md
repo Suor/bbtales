@@ -118,8 +118,26 @@ The header is the comments before the tale's code, all optional:
 // needs: worldgen map                 envs lacking one skip the file's tests, see below
 // langs: ru                           runs only in these languages (Languages); none: in any
 // allow-errors: REGEX                 errors at setup matching it are fine, e.g. a missing dependency's
-// matrix: vanilla, legends            runs the tale once per column, see below
+// matrix: vanilla, legends            runs the tale once per column (Matrix)
+// stages: old -> dev                  launches one after another, the saves of each go to the next (Matrix)
 ```
+
+The needs, for a file or one test (`test(name, {needs = ["map"]}, fn)`: the options before the body):
+
+- `worldgen` (engine, ui, app, game): a generated world, settlements, the seed's roster, world parties.
+- `map` (engine, ui, app, game): a real battle map; code's battles are on a flat 32×32 one.
+- `ui` (ui, app, game): the UI page: `t.js`, `t.untilJs`, `t.hover`.
+- `saves` (engine, ui, app, game): saves on disk, what `// stages:` needs.
+
+`test(name, {xfail = "why"}, fn)`: a test failing by design, e.g. a control showing a bug's cause without the mod. Its
+failure or error is XFAIL (`x`), not a failure; its pass is XPASS (`X`), a failure: the marker is stale.
+
+Top-level code runs at the main menu, before any campaign: only register tests there.
+
+A test function is plain, or a generator when it contains `yield`. Each `yield <wait>` suspends it until the wait is
+over. An uncaught error ends the test as ERROR, with its stack and locals in the report. The next test still runs.
+
+### Matrix
 
 `// matrix:` names its columns as tox's env list: split by commas or spaces, `{a,b}` in one their product, factors
 joined by `-`. A factor that is a bbtales env (code, engine, ui, app, game) runs that env in it only, the others are
@@ -137,19 +155,28 @@ Its tests show as `drive[legends]::name` (`-k 'drive[legends]'` picks them) and 
 column. `::Tales.factor("legends")` tells the column's factor, at the top level too: a test registered only there. `-r`
 of a mod that only factor lines name replaces it where they do, adds it nowhere else.
 
-The needs, for a file or one test (`test(name, {needs = ["map"]}, fn)`: the options before the body):
+`// stages:` runs a column as launches one after another, each a factor of its own, e.g. to save under an older
+version of a mod and load under yours. Saves `t.save()` makes in a stage go to the launches of the next one, before
+their tests start; `t.load()` finds them. A factor line's `a-b` takes both factors:
 
-- `worldgen` (engine, ui, app, game): a generated world, settlements, the seed's roster, world parties.
-- `map` (engine, ui, app, game): a real battle map; code's battles are on a flat 32×32 one.
-- `ui` (ui, app, game): the UI page: `t.js`, `t.untilJs`, `t.hover`.
+```squirrel
+// mode: campaign
+// stages: old -> dev
+// matrix: v21, v22
+// mods: mod_x@dev
+//       old-v21: mod_x==2.1
+//       old-v22: mod_x==2.2
 
-`test(name, {xfail = "why"}, fn)`: a test failing by design, e.g. a control showing a bug's cause without the mod. Its
-failure or error is XFAIL (`x`), not a failure; its pass is XPASS (`X`), a failure: the marker is stale.
+stage("old", function () {
+    test("a company to load", function (t) { /* ... */ t.save("company"); });
+});
 
-Top-level code runs at the main menu, before any campaign: only register tests there.
+test("loads under dev", function (t) { yield t.load("company"); /* ... */ });
+```
 
-A test function is plain, or a generator when it contains `yield`. Each `yield <wait>` suspends it until the wait is
-over. An uncaught error ends the test as ERROR, with its stack and locals in the report. The next test still runs.
+`stage(name, fn)` registers fn's tests in that stage; tests outside one go to the last. `-k` picking a test of a
+later stage runs the stages before it whole. `::Tales.Stage` names the launch's. A stage's tests show as
+`drive[v21-old]::name`. Saves are on disk in every env but code, where these tales skip.
 
 ### The test context `t`
 
@@ -180,7 +207,7 @@ Waits, each `yield`ed:
 | `t.frames(n)` | `n` frames, 1/60 s of game time each |
 | `t.until(fn, maxFrames = 600, desc = "a condition")` | until `fn()` (or `fn(t)`) is true; a test error after `maxFrames` |
 | `t.days(n, opts = null)` | run the world map for `n` days (fractions fine), then pause it again. `opts`: `quiet = true` (the company can't be attacked meanwhile), `events = false` (random events fire meanwhile; special ones, as ambitions, always do), `speed = 4.0`. Events are answered (`::Tales.Autoplay`). A day is ~1600 frames ≈ 0.5 s at speed 4 |
-| `t.load(name)` | load a save made by `t.save(name)`; back on the world map, paused. Root-table globals survive, as in the game |
+| `t.load(name)` | load a save made by `t.save(name)`, in this launch or a stage before; back on the world map, paused. Root-table globals survive, as in the game |
 | `t.battle(opts = null)` | a scripted battle next to the company, back on the world map when it yields (below) |
 | `t.newCampaign(opts = null)` | quit to the main menu and start a new campaign through it, past the origin's intro, paused. `opts`: `origin = "scenario.early_access"`, `seed = "bbtest-new"`. Saves made before stay. Later tests still reload the launch's first campaign (`fresh`) |
 

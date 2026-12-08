@@ -10,25 +10,44 @@ class ::Stub {
 ::__lenient <- {_get = @(_k) ::Stub(), _set = function (_k, _v) { this.rawset(_k, _v); }};
 ::getroottable().setdelegate(::__lenient);
 ::__names <- [];
-::__Tales <- {test = function (_name, _fn, _opts = null) { ::__names.push(_name); }}.setdelegate(::__lenient);
+::__inStage <- false;
+::__Tales <- {
+    test = function (_name, _fn, _opts = null) {
+        // A test outside stage() blocks belongs to the last stage.
+        if (::Tales.Stage == null || ::__inStage || ::Tales.Stage == ::Tales.Stages.top()) ::__names.push(_name);
+    }
+    stage = function (_name, _fn) {
+        if (_name != ::Tales.Stage) return;
+        ::__inStage = true;
+        try { _fn(); } catch (e) { ::__inStage = false; throw e; }
+        ::__inStage = false;
+    }
+}.setdelegate(::__lenient);
 ::Tales <- {
     Factors = []
+    Stages = []
+    Stage = null
     factor = @(_name) ::Tales.Factors.find(_name) != null
     smokeTests = function (_mod, _prefix = "smoke") {
         ::__Tales.test(_prefix + ": " + _mod + " is loaded", null);
         ::__Tales.test(_prefix + ": battle, days, save/load", null);
     }
 }.setdelegate(::__lenient);
-// "@f1,f2": the next tale's factors; "=i": the next file is tale i, run in a table of its own as ::__Tales.env's;
-// the rest are includes.
+// "@f1,f2": the next tale's factors; "^a,b": its stages, the last factor its own; "=i": the next file is tale i, run
+// in a table of its own as ::__Tales.env's; the rest are includes.
 local tale = null;
 foreach (f in vargv) {
     if (f == "--") { ::__names = []; continue; }
     if (f.slice(0, 1) == "@") { ::Tales.Factors = f.len() > 1 ? split(f.slice(1), ",") : []; continue; }
+    if (f.slice(0, 1) == "^") {
+        ::Tales.Stages = f.len() > 1 ? split(f.slice(1), ",") : [];
+        ::Tales.Stage = ::Tales.Stages.len() ? ::Tales.Factors.top() : null;
+        continue;
+    }
     if (f.slice(0, 1) == "=") { tale = f.slice(1); continue; }
     try {
         if (tale == null) dofile(f);
-        else loadfile(f).call({test = ::__Tales.test}.setdelegate(::getroottable()));
+        else loadfile(f).call({test = ::__Tales.test, stage = ::__Tales.stage}.setdelegate(::getroottable()));
     } catch (e) { print("ERROR\t" + f + "\t" + e + "\n"); }
     if (tale != null) foreach (n in ::__names) print(tale + "\t" + n + "\n");
     tale = null;

@@ -85,3 +85,35 @@ def test_tale_keys(tmp_path):
     a, b = tale_columns(f)
     assert (a == b, a == Tale(f, factors=("a",)), len({a, b, Tale(f, factors=("a",))})) == (False, True, 2)
     assert (a.resolve().factors, type(a.parent)) == (("a",), type(f))
+
+
+def test_stages(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(bbtales.CODETEST))
+    f = tale(tmp_path, """\
+        // stages: old -> dev
+        // matrix: a, b
+        // mods: m@dev
+        //       old-a: m==1
+        //       old: n
+        stage("old", function () {
+            test("make", @(t) null);
+        });
+        test("check", @(t) null);
+        stage("dev", function () {
+            test("also check", @(t) null);
+        });
+        """)
+    cols = tale_columns(f)
+    assert [(t.factors, t.stages) for t in cols] == [
+        (("a", "old"), ("old", "dev")), (("a", "dev"), ("old", "dev")),
+        (("b", "old"), ("old", "dev")), (("b", "dev"), ("old", "dev"))]
+    assert [header(t)[4] for t in cols] == [("m@dev", "m==1", "n"), ("m@dev",), ("m@dev", "n"), ("m@dev",)]
+    assert [bbtales.test_names(t) for t in cols] == [["make"], ["check", "also check"]] * 2
+    assert [bbtales.needs(t) for t in cols[:2]] == [["saves"], ["saves"]]
+
+
+@pytest.mark.parametrize("line", ["old", "old -> old", "old -> code", "old -> a b"])
+def test_bad_stages(tmp_path, line):
+    f = tale(tmp_path, f"// stages: {line}\n")
+    with pytest.raises(SystemExit, match="stages: one line"):
+        tale_columns(f)

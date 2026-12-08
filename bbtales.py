@@ -25,10 +25,10 @@ ALL = ("code", "engine", "ui")
 AUTO = ("code", "engine", "ui")  # cheapest first
 AUTO_ENVS = WORK / "auto_envs.json"  # --env auto: the env each test ran in last time
 # What each env provides of what a test or file may declare in `needs` (README, "Tales").
-HAS = {"code": set(), "engine": {"worldgen", "map"},
-       "ui": {"worldgen", "map", "ui"},
-       "app": {"worldgen", "map", "ui"},
-       "game": {"worldgen", "map", "ui"}}
+HAS = {"code": set(), "engine": {"worldgen", "map", "saves"},
+       "ui": {"worldgen", "map", "ui", "saves"},
+       "app": {"worldgen", "map", "ui", "saves"},
+       "game": {"worldgen", "map", "ui", "saves"}}
 # The original game under Proton (`--env game`, docs/ORIGINAL_GAME.md): its isolated install and prefix.
 GAME_INSTALL = GAME_DATA.parent
 GAME_WORK = WORK / "game"
@@ -264,21 +264,21 @@ def stem(f: Path):
     return f.stem.removeprefix("tale_") + (f"[{'-'.join(factors)}]" if factors else "")
 
 
-HEADER_KEYS = {"mode", "mods", "needs", "langs", "include", "allow-errors", "matrix"}
+HEADER_KEYS = {"mode", "mods", "needs", "langs", "include", "allow-errors", "matrix", "stages"}
 
 
 class Tale(Path):
     """A tale file in one column of its `// matrix:`: its user factors, and the bbtales envs it runs in."""
 
-    def __init__(self, *args, factors=(), envs=ENVS):
+    def __init__(self, *args, factors=(), envs=ENVS, stages=()):
         super().__init__(*args)
-        self.factors, self.envs = tuple(factors), frozenset(envs)
+        self.factors, self.envs, self.stages = tuple(factors), frozenset(envs), tuple(stages)
 
     def with_segments(self, *args):
         return Path(*args)
 
     def resolve(self, strict=False):
-        return Tale(super().resolve(strict), factors=self.factors, envs=self.envs)
+        return Tale(super().resolve(strict), factors=self.factors, envs=self.envs, stages=self.stages)
 
     def __eq__(self, other):
         return super().__eq__(other) and getattr(other, "factors", ()) == self.factors
@@ -299,7 +299,7 @@ def _header_entries(path, mtime_ns):
             continue
         km = re.match(r"([\w-]+):\s*(.*)", m[2])
         if key and len(m[1]) > 1 and m[2]:
-            fm = re.match(r"([\w.]+(?:\s*,\s*[\w.]+)*):\s*(.*)", m[2])
+            fm = re.match(r"([\w.-]+(?:\s*,\s*[\w.-]+)*):\s*(.*)", m[2])
             out.append((key, tuple(re.split(r"\s*,\s*", fm[1])), fm[2]) if fm else (key, (), m[2]))
         elif km and km[1] in HEADER_KEYS:
             key = km[1]
@@ -311,7 +311,7 @@ def _header_entries(path, mtime_ns):
 
 def header_entries(path: Path):
     """[(key, factors, value)] of a tale's header, the comments before its code: a `// key: value` line and the lines
-    indented further under it, those of `f1,f2: value` with their factors."""
+    indented further under it, those of `f1,f2: value` with their factors (`a-b`: both a and b)."""
     path = Path(path)
     return _header_entries(path, path.stat().st_mtime_ns)
 
@@ -342,7 +342,22 @@ def tale_columns(path: Path):
             if len(envs := [x for x in factors if x in ENVS]) > 1:
                 sys.exit(f"bbtales: {path}: matrix: {name!r} names two bbtales envs")
             by.setdefault(tuple(x for x in factors if x not in ENVS), set()).update(envs or ENVS)
-    return [Tale(path, factors=fs, envs=es) for fs, es in by.items()] or [Tale(path)]
+    cols = [Tale(path, factors=fs, envs=es) for fs, es in by.items()] or [Tale(path)]
+    stages = tale_stages(path)
+    return [Tale(path, factors=c.factors + (s,), envs=c.envs, stages=stages) for c in cols for s in stages] or cols
+
+
+def tale_stages(path: Path):
+    """`// stages: old -> dev`: the launches the tale's column runs in this order, a factor each; the saves of one go
+    to the next."""
+    values = [v for k, fs, v in header_entries(path) if k == "stages"]
+    if not values:
+        return ()
+    stages = tuple(x.strip() for x in values[0].split("->"))
+    if len(values) > 1 or len(stages) < 2 or any(not re.fullmatch(r"\w+", x) or x in ENVS for x in stages) \
+            or len(set(stages)) < len(stages):
+        sys.exit(f"bbtales: {path}: stages: one line of two or more names, `old -> dev`")
+    return stages
 
 
 def head(path: Path, key):
@@ -351,9 +366,9 @@ def head(path: Path, key):
     known = {x for t in tale_columns(Path(path)) for x in t.factors}
     out = []
     for k, fs, value in header_entries(path):
-        if bad := [x for x in fs if x not in known]:
+        if bad := [x for f in fs for x in f.split("-") if x not in known]:
             sys.exit(f"bbtales: {path}: {k}: {bad[0]!r} is no user factor of its matrix")
-        if k == key and (not fs or set(fs) & factors):
+        if k == key and (not fs or any(set(f.split("-")) <= factors for f in fs)):
             out.append(value)
     return out
 
@@ -408,8 +423,8 @@ def includes(path: Path):
 
 
 def needs(path: Path):
-    """`// needs: a b` header lines."""
-    return [n for value in head(path, "needs") for n in value.split()]
+    """`// needs: a b` header lines; a tale of stages needs saves on disk, to pass them on."""
+    return [n for value in head(path, "needs") for n in value.split()] + ["saves"] * bool(getattr(path, "stages", ()))
 
 
 def langs(path: Path):
@@ -433,7 +448,8 @@ def collect_names(files):
     with tempfile.TemporaryDirectory() as tmp:
         argv = []
         for i, f in enumerate(files):
-            argv += ["--", *map(str, includes(f)), "@" + ",".join(getattr(f, "factors", ())), f"={i}", str(f)]
+            argv += ["--", *map(str, includes(f)), "@" + ",".join(getattr(f, "factors", ())),
+                     "^" + ",".join(getattr(f, "stages", ())), f"={i}", str(f)]
         out = subprocess.run([codetest.interpreter(), str(CODETEST / "collect.nut"), *argv],
                              capture_output=True, text=True)
     for f in files:
@@ -496,6 +512,8 @@ class Launch:
         self.names = {}  # game, app: a script's name in the runner zip: its source
         self.lang, self.data = "en", None  # --lang, and its data dir of the game's archives
         self.est = None  # the wall expected from earlier runs' test walls
+        self.after = []  # the launches of the stages before this one's: it waits for them and takes their saves
+        self.done = threading.Event()
 
     def title(self):
         names = " ".join(stem(f) for f in self.files)
@@ -506,6 +524,22 @@ class Launch:
             (f" only={self.only}" if self.only else "") + (" snapshot" if self.loaded else "")
 
     def run(self, data, timeout):
+        try:
+            for p in self.after:
+                p.done.wait()
+            return self.run_now(data, timeout)
+        finally:
+            self.done.set()
+
+    def take_saves(self, dest):
+        """The saves of the launches of the stage before, but bbtales' own."""
+        for p in self.after:
+            for sav in (p.dir / "saves").glob("*.sav"):
+                if not sav.name.startswith("bbtales_"):
+                    dest.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(sav, dest / sav.name)
+
+    def run_now(self, data, timeout):
         self.dir.mkdir(parents=True, exist_ok=True)
         # The engine's input-driven scripted player: t.battle({player = ::__botTick}).
         scripts = [HERE / "bbtales.nut", ENGINE / "bb-engine/tests/testdata/scripted_player.nut"]
@@ -516,6 +550,8 @@ class Launch:
         head.write_text(f"::__Tales.Env = {quote(self.env)};\n"
                         + f"::Tales.Lang = {quote(self.lang)};\n"
                         + f"::Tales.Factors = [{', '.join(map(quote, getattr(next(iter(self.files), None), 'factors', ())))}];\n"
+                        + (f"::Tales.Stages = [{', '.join(map(quote, stages))}];\n::Tales.Stage = {quote(self.files[0].factors[-1])};\n"
+                           if (stages := getattr(next(iter(self.files), None), 'stages', ())) else "")
                         + "::__Tales.Has = {" + ", ".join(f"{n} = true" for n in sorted(HAS[self.env])) + "};\n"
                         + (f"::__Tales.Only = {quote(self.only) if isinstance(self.only, str) else '[' + ', '.join(map(quote, self.only)) + ']'};\n"
                            if self.only else "")
@@ -544,6 +580,7 @@ class Launch:
                "--timeout", str(timeout)]
         for m in self.mods:
             cmd += ["--mod", str(m)]
+        self.take_saves(self.dir / "saves")
         for s in scripts:
             cmd += ["--tale", s[1], str(s[0])] if isinstance(s, tuple) else ["--script", str(s)]
         if self.loaded:
@@ -631,9 +668,10 @@ class Launch:
         game_log = docs / "log.html"
         game_log.unlink(missing_ok=True)
         shutil.rmtree(docs / "savegames", ignore_errors=True)
+        self.take_saves(docs / "savegames")
         if self.loaded:
             os.utime(snap)  # in use: see the pruning in main()
-            (docs / "savegames").mkdir(parents=True)
+            (docs / "savegames").mkdir(parents=True, exist_ok=True)
             shutil.copy(snap, docs / "savegames/bbtales_snapshot.sav")
         if app:
             docs.mkdir(parents=True, exist_ok=True)
@@ -1157,7 +1195,7 @@ class Live:
 
 # What a `needs` name stands for, in why a file's tests skip.
 NEED_TEXT = {"ui": "the game's UI page (HTML/JS)",
-             "worldgen": "world generation", "map": "the world map"}
+             "worldgen": "world generation", "map": "the world map", "saves": "saves on disk (stages)"}
 
 
 def skip_reason(env, lacks):
@@ -1319,8 +1357,17 @@ def main():
     print(f"Collecting tales in {where} ...", end=" ", flush=True)
     collect_names(args.files)
 
+    def picked_by_only(f):
+        return [n for n in test_names(f) if args.only in f"{stem(f)}::{n}"]
+
     def names(f):
-        return [n for n in test_names(f) if not args.only or args.only in f"{stem(f)}::{n}"]
+        """The tests -k picks; all of a stage's tests when it picks some of a later stage: they make its saves."""
+        if not args.only:
+            return test_names(f)
+        later = f.stages[f.stages.index(f.factors[-1]) + 1:] if f.stages else ()
+        if any(picked_by_only(Tale(f, factors=f.factors[:-1] + (s,), stages=f.stages)) for s in later):
+            return test_names(f)
+        return picked_by_only(f)
 
     ntests = sum(len(names(f)) for f in args.files)
     # A test runs once per language it's in, a SKIP once if in none of them.
@@ -1549,7 +1596,8 @@ def main():
         for ts in chunks(env, spec[3], tests):
             fs = [f for f in files if any(t[0] == f for t in ts)]
             # Some of a file's tests run elsewhere: these by name.
-            only = args.only if ts == [(f, n) for f in fs for n in names(f)] else [f"{stem(f)}::{n}" for f, n in ts]
+            only = args.only if ts == [(f, n) for f in fs for n in names(f)] \
+                and all(args.only in f"{stem(f)}::{n}" for f, n in ts if args.only) else [f"{stem(f)}::{n}" for f, n in ts]
             l = new_launch(col, env, spec, entries, zips, fs, only, lang)
             l.est = overhead(env) + cost(env, ts)
             out.append(l)
@@ -1569,6 +1617,16 @@ def main():
         else:
             launch_tests(col, env, spec, entries, zips, files, all_tests[key], lang)
 
+    def link_stages(ls):
+        """A launch of a stage waits for the launches of its tales' stage before, in its column's run of mods."""
+        for l in ls:
+            for f in l.files:
+                if f.stages and f.factors[-1] != f.stages[0]:
+                    prev = Tale(f, factors=f.factors[:-1] + (f.stages[f.stages.index(f.factors[-1]) - 1],))
+                    l.after += [p for p in launches if prev in p.files and p.lang == l.lang and p not in l.after
+                                and p.col.split(" ", 1)[1:] == l.col.split(" ", 1)[1:]]
+
+    link_stages(launches)
     multi = len(cols) > 1
 
     many_mods = len({label(f).rsplit("/", 1)[0] for f in args.files}) > 1
@@ -1719,6 +1777,18 @@ def main():
     if args.jobs == 1:  # one at a time the order doesn't change the total: the output's order shows soonest
         order = sorted(launches, key=lambda l: min(queue.index(k) for k in ((l.col, f) for f in l.files) if k in queue)
                        if any((l.col, f) in queue for f in l.files) else len(queue))
+    # Each after the stages before it: the pool starts launches as submitted, so a waiting one never holds them up.
+    staged = []
+
+    def put(l):
+        if l not in staged:
+            for p in l.after:
+                put(p)
+            staged.append(l)
+
+    for l in order:
+        put(l)
+    order = staged
     t0 = time.monotonic()
     refresh = stream if args.verbose == 1 else draw if TTY and args.verbose == 0 else flush
     refresh()
@@ -1755,6 +1825,7 @@ def main():
                         for nl in launch_tests(env + l.col[len(l.env):], env, l.spec, l.entries, mounted(l.entries, env, l.lang),
                                                l.files, [(r[0], r[1]) for r in rs], l.lang):
                             keys[nl.idx] = nl.title().split("] ", 1)[1]
+                            link_stages([nl])
                             track(nl)
                             futs.append(ex.submit(nl.run, nl.data, args.timeout))
                             left.add(futs[-1])
@@ -1769,8 +1840,11 @@ def main():
                             skips[l.col][f"{label(tf)}::{name}"] = why
                         elif why:
                             notrun[l.col][f"{label(tf)}::{name}"] = why
-                    if not f and not args.keep_saves:
-                        shutil.rmtree(l.dir / "saves", ignore_errors=True)
+                    l.ok = not f
+                    # A stage's saves stay till the launches of the next one are done with them.
+                    for x in [l] + l.after if not args.keep_saves else []:
+                        if getattr(x, "ok", False) and not any(x in y.after and not y.done.is_set() for y in launches):
+                            shutil.rmtree(x.dir / "saves", ignore_errors=True)
                     total += len(rows)
                     failed += f
                 refresh()
