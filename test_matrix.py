@@ -112,6 +112,16 @@ def test_stages(tmp_path, monkeypatch):
     assert [bbtales.needs(t) for t in cols[:2]] == [["saves"], ["saves"]]
 
 
+def test_many_tales(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(bbtales.CODETEST))
+    files = []
+    for i in range(300):
+        files.append(tmp_path / f"tale_{i}.nut")
+        files[-1].write_text(f'test("t{i}", @(t) null);\n')
+    bbtales.collect_names(files)
+    assert [bbtales.test_names(f) for f in files] == [[f"t{i}"] for i in range(300)]
+
+
 @pytest.mark.parametrize("line", ["old", "old -> old", "old -> code", "old -> a b"])
 def test_bad_stages(tmp_path, line):
     f = tale(tmp_path, f"// stages: {line}\n")

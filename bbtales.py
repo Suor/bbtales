@@ -10,7 +10,7 @@ Each tale file starts with header comments:
     // matrix: vanilla, legends (optional: a run per column, as tox's envs; README, "Tales")
 Files with the same header share one game launch. See README.md.
 """
-import argparse, concurrent.futures, contextlib, fnmatch, functools, tempfile, hashlib, html, itertools, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
+import argparse, concurrent.futures, contextlib, fnmatch, functools, hashlib, html, itertools, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
 from pathlib import Path
 import store
 from config import HERE, CONFIG, DEV_DIRS, ENGINE, GAME_DATA, WORK, BIN_DIR, built, engine_bin
@@ -445,21 +445,27 @@ def collect_names(files):
     """The names of the tests each tale registers, in order: its top level (and includes) run by codetest's
     interpreter with test() only recording them (code/collect.nut)."""
     import codetest
-    with tempfile.TemporaryDirectory() as tmp:
-        argv = []
-        for i, f in enumerate(files):
-            argv += ["--", *map(str, includes(f)), "@" + ",".join(getattr(f, "factors", ())),
-                     "^" + ",".join(getattr(f, "stages", ())), f"={i}", str(f)]
-        out = subprocess.run([codetest.interpreter(), str(CODETEST / "collect.nut"), *argv],
-                             capture_output=True, text=True)
     for f in files:
         NAMES[f] = []
-    # Other lines are the interpreter's own error reports.
-    for i, name in (l.split("\t", 1) for l in out.stdout.splitlines() if "\t" in l):
-        if i == "ERROR":
-            print(f"bbtales: collecting tests: {name}", file=sys.stderr)
-        else:
-            NAMES[files[int(i)]].append(name)
+    # sq's main pushes every argument onto the VM's stack of 1024 slots: past it, it segfaults.
+    batches = [[]]
+    for i, f in enumerate(files):
+        args = ["--", *map(str, includes(f)), "@" + ",".join(getattr(f, "factors", ())),
+                "^" + ",".join(getattr(f, "stages", ())), f"={i}", str(f)]
+        if len(batches[-1]) + len(args) > 500:
+            batches.append([])
+        batches[-1] += args
+    for argv in batches:
+        out = subprocess.run([codetest.interpreter(), str(CODETEST / "collect.nut"), *argv],
+                             capture_output=True, text=True)
+        if out.returncode:
+            sys.exit(f"bbtales: collecting tests: the interpreter exited with {out.returncode}\n{out.stderr}")
+        # Other lines are the interpreter's own error reports.
+        for i, name in (l.split("\t", 1) for l in out.stdout.splitlines() if "\t" in l):
+            if i == "ERROR":
+                print(f"bbtales: collecting tests: {name}", file=sys.stderr)
+            else:
+                NAMES[files[int(i)]].append(name)
 
 
 def test_names(path: Path):
@@ -1594,6 +1600,8 @@ def main():
         """The launches running these tests of the files."""
         out = []
         for ts in chunks(env, spec[3], tests):
+            if not ts:
+                continue
             fs = [f for f in files if any(t[0] == f for t in ts)]
             # Some of a file's tests run elsewhere: these by name.
             only = args.only if ts == [(f, n) for f in fs for n in names(f)] \
