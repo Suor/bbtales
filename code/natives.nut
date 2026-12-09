@@ -332,7 +332,13 @@ local function sprite(_name) {
 ::__ctCallv <- function (_fn, _env, _args) {
     local a = [_env];
     a.extend(_args);
-    try { return _fn.acall(a); } catch (e) { CT.goOn(e); }
+    CT.handled <- false;
+    try { return _fn.acall(a); }
+    catch (e) {
+        CT.goOn(e);
+        // A call failing before the callee runs (its arity) skips the error handler: the exe logs it without a stack.
+        if (!CT.handled) logRow("error", "" + e, "Script Error");
+    }
 }
 
 // Run `_obj`'s `_name` if it has one, as the exe's ignore-missing calls: `in` sees only an

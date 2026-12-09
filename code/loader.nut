@@ -33,6 +33,7 @@ seterrorhandler(function (_e) {
     foreach (f in frames) stack.push((f.func != null ? f.func : "?") + " " + f.src + ":" + f.line);
     ::__CT.lastFrames <- frames;
     ::__CT.lastStack <- stack;
+    ::__CT.handled <- true;
     if ("scriptError" in ::__CT) ::__CT.scriptError(_e);
 });
 
