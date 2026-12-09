@@ -29,5 +29,5 @@ def test_deferred_errors(tmp_path):
                        cwd=tmp_path, capture_output=True, text=True)
     assert re.findall(r"^(deferred::\w+) (\w+)|^   (ERROR .*)", p.stdout, re.M) == [
         ("deferred::arity", "ERROR", ""), ("deferred::throws", "ERROR", ""),
-        ("", "", "ERROR [Error Script] Error wrong number of parameters"),
+        ("", "", "ERROR [Script Error] wrong number of parameters"),
         ("", "", "ERROR SCRIPT_ERROR boom")]

@@ -954,10 +954,14 @@ def parse(launch: Launch, partial=False):
         if not line.startswith("ROW "):
             continue
         _, cls, tag, text = (line.split(" ", 3) + [""] * 4)[:4]
+        # The exe's one tag with a space, of an uncaught error without a stack.
+        if tag == "Script" and text.startswith("Error "):
+            tag, text = "Script Error", text[len("Error "):]
         text = text.replace("<br>", "\n")
         if not text.startswith("BBTALES_"):
             text = html.unescape(re.sub(r"<[^>]*>", "", text))
         cls = cls.capitalize()
+        where = tag if cls in tag.split() else f"{cls} {tag}"
         if text.startswith(("BBTALES_BEGIN ", "BBTALES_END ")):
             text, _, stamp = text.partition(" @ ")
             stamp = {k: float(v) for k, v in re.findall(r"(\w+)=([\d.]+)", stamp)}
@@ -993,9 +997,9 @@ def parse(launch: Launch, partial=False):
         elif text.startswith(("BBTALES_INTERNAL",)):
             sink(("error", text))
         elif cls in ("Error", "Critical"):
-            sink(("error", f"[{cls} {tag}] {text}"))
+            sink(("error", f"[{where}] {text}"))
         elif cls == "Warning":
-            sink(("warning", f"[{cls} {tag}] {text}"))
+            sink(("warning", f"[{where}] {text}"))
     if cur and cur.status is None and partial:
         tests.pop()
     elif cur and cur.status is None:
