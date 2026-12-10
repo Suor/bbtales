@@ -489,7 +489,7 @@ def dev_copy(d):
     if not info:
         return None
     mk = (d / "Makefile").read_text() if (d / "Makefile").exists() else ""
-    m = re.search(r"^MOD_NAME\s*=\s*(\S+)", mk, re.M)
+    m = re.search(r'^MOD_NAME\s*=\s*"?([^"\s]+)', mk, re.M)
     prefix = info[0] if not m else m[1] if m[1] == "stdlib" else f"mod_{m[1]}"
     return info[0], d, prefix, info[1]
 
