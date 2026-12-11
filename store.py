@@ -499,15 +499,16 @@ def dev_info(d):
     srcs = []
     for p in sorted((d / "scripts/!mods_preload").glob("*.nut")):
         srcs.append(strip_comments(p.read_text(errors="replace")))
+    config = [strip_comments(p.read_text(errors="replace")) for p in sorted((d / "scripts/config").glob("*.nut"))]
     for src in srcs:
         for m in REGISTER.finditer(src):
             args = re.split(r",(?![^(\[]*[)\]])", balanced(src, m.end() - 1))
             if len(args) < 2:
                 continue
-            i = resolve_expr(args[0], srcs)
+            i = resolve_expr(args[0], srcs, config)
             if not i or i.startswith(("vanilla", "test_")):
                 continue
-            v = resolve_expr(args[1], srcs)
+            v = resolve_expr(args[1], srcs, config)
             vf = reg(i).get("version_file")
             if vf:
                 f, rx = vf.split(":", 1)
