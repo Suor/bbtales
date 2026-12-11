@@ -268,23 +268,28 @@ HEADER_KEYS = {"mode", "mods", "needs", "langs", "include", "allow-errors", "mat
 
 
 class Tale(Path):
-    """A tale file in one column of its `// matrix:`: its user factors, and the bbtales envs it runs in."""
+    """A tale file in one column of its `// matrix:`: its user factors, and the bbtales envs it runs in; in a run, its
+    language too: the tests a tale registers may differ by ::Tales.Lang."""
 
-    def __init__(self, *args, factors=(), envs=ENVS, stages=()):
+    def __init__(self, *args, factors=(), envs=ENVS, stages=(), lang=None):
         super().__init__(*args)
-        self.factors, self.envs, self.stages = tuple(factors), frozenset(envs), tuple(stages)
+        self.factors, self.envs, self.stages, self.lang = tuple(factors), frozenset(envs), tuple(stages), lang
 
     def with_segments(self, *args):
         return Path(*args)
 
     def resolve(self, strict=False):
-        return Tale(super().resolve(strict), factors=self.factors, envs=self.envs, stages=self.stages)
+        return Tale(super().resolve(strict), factors=self.factors, envs=self.envs, stages=self.stages, lang=self.lang)
+
+    def in_lang(self, lang):
+        return Tale(self.resolve(), factors=self.factors, envs=self.envs, stages=self.stages, lang=lang)
 
     def __eq__(self, other):
-        return super().__eq__(other) and getattr(other, "factors", ()) == self.factors
+        return super().__eq__(other) and getattr(other, "factors", ()) == self.factors \
+            and getattr(other, "lang", None) == self.lang
 
     def __hash__(self):
-        return hash((super().__hash__(), self.factors))
+        return hash((super().__hash__(), self.factors, self.lang))
 
 
 @functools.cache
@@ -451,6 +456,7 @@ def collect_names(files):
     batches = [[]]
     for i, f in enumerate(files):
         args = ["--", *map(str, includes(f)), "@" + ",".join(getattr(f, "factors", ())),
+                "~" + (getattr(f, "lang", None) or "en"),
                 "^" + ",".join(getattr(f, "stages", ())), f"={i}", str(f)]
         if len(batches[-1]) + len(args) > 500:
             batches.append([])
@@ -1367,7 +1373,7 @@ def main():
     codetest.interpreter()  # a rebuild says so on its own line
     where = Path(args.files[0] if len(args.files) == 1 else ".").resolve().name
     print(f"Collecting tales in {where} ...", end=" ", flush=True)
-    collect_names(args.files)
+    collect_names([f.in_lang(l) for l in run_langs for f in args.files])
 
     def picked_by_only(f):
         return [n for n in test_names(f) if args.only in f"{stem(f)}::{n}"]
@@ -1377,13 +1383,14 @@ def main():
         if not args.only:
             return test_names(f)
         later = f.stages[f.stages.index(f.factors[-1]) + 1:] if f.stages else ()
-        if any(picked_by_only(Tale(f, factors=f.factors[:-1] + (s,), stages=f.stages)) for s in later):
+        if any(picked_by_only(Tale(f, factors=f.factors[:-1] + (s,), stages=f.stages, lang=f.lang)) for s in later):
             return test_names(f)
         return picked_by_only(f)
 
-    ntests = sum(len(names(f)) for f in args.files)
+    ntests = len({(label(f), n) for f in args.files for l in run_langs for n in names(f.in_lang(l))})
     # A test runs once per language it's in, a SKIP once if in none of them.
-    nruns = sum(len(names(f)) * max(1, sum(not langs(f) or l in langs(f) for l in run_langs)) for f in args.files)
+    nruns = sum(len(names(f.in_lang(l))) for f in args.files
+                for l in [l for l in run_langs if not langs(f) or l in langs(f)] or run_langs[:1])
     print(f"{len(args.files)} tales, {ntests} tests" + (f" in {', '.join(run_langs)}: {nruns}" if len(run_langs) > 1 else ""),
           flush=True)
     if args.watch:
@@ -1479,7 +1486,7 @@ def main():
     for lang, combo in itertools.product(run_langs, combos):
         tag = " ".join([lang] * (len(run_langs) > 1) + [o.text for o in combo if len(by_id[o.id]) > 1])
         for f in args.files:
-            f = f.resolve()
+            f = f.in_lang(lang)
             mode, seed, origin, fresh, mods, launch, free, fspeed = header(f)
             mods = apply_overrides(with_lang_mods(mods, lang), combo, factor_mod_ids(f))
             if (fl := langs(f)) and lang not in fl:
@@ -1636,7 +1643,7 @@ def main():
         for l in ls:
             for f in l.files:
                 if f.stages and f.factors[-1] != f.stages[0]:
-                    prev = Tale(f, factors=f.factors[:-1] + (f.stages[f.stages.index(f.factors[-1]) - 1],))
+                    prev = Tale(f, factors=f.factors[:-1] + (f.stages[f.stages.index(f.factors[-1]) - 1],), lang=f.lang)
                     l.after += [p for p in launches if prev in p.files and p.lang == l.lang and p not in l.after
                                 and p.col.split(" ", 1)[1:] == l.col.split(" ", 1)[1:]]
 

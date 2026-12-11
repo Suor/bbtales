@@ -122,6 +122,16 @@ def test_many_tales(tmp_path, monkeypatch):
     assert [bbtales.test_names(f) for f in files] == [[f"t{i}"] for i in range(300)]
 
 
+def test_names_by_lang(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(bbtales.CODETEST))
+    f = Tale(tale(tmp_path, """\
+        test("any", @(t) null);
+        if (::Tales.Lang == "en") test("en only", @(t) null);
+        """))
+    bbtales.collect_names([f.in_lang("en"), f.in_lang("ru")])
+    assert [bbtales.test_names(f.in_lang(l)) for l in ["en", "ru"]] == [["any", "en only"], ["any"]]
+
+
 @pytest.mark.parametrize("line", ["old", "old -> old", "old -> code", "old -> a b"])
 def test_bad_stages(tmp_path, line):
     f = tale(tmp_path, f"// stages: {line}\n")
