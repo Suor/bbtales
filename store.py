@@ -260,9 +260,9 @@ def read_zip(path):
                 for s in req_strings(balanced(src, m.end() - 1), src):
                     if r := parse_req(s):
                         reqs.append(list(r))
-    # Mods of mod_hooks' API need it; those of Modern Hooks', it.
+    # Mods registering or queueing the old way need mod_hooks, those of Modern Hooks' API need it: a mod may do both.
     own = {i for i, _ in ids}
-    if uses_mods and not uses_hooks and "mod_hooks" not in own and own:
+    if uses_mods and "mod_hooks" not in own and own:
         reqs.append(["mod_hooks", ""])
     if uses_hooks and "mod_modern_hooks" not in own and own:
         reqs.append(["mod_modern_hooks", ""])
