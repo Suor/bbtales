@@ -375,8 +375,10 @@ a compat run. Every run writes `<run dir>/mods.lock`, `--lock <run dir or file>`
 
 Version policy:
 
-- Bug-repro tests pin every third-party mod they involve with `==`, at the version they reproduced on. Smoke and core
-  tests pin too, so a normal run doesn't change by itself. `-r '*@latest'` is the compat check.
+- Bug-repro tests pin every third-party mod they involve with `==`, at the version they reproduced on.
+- Other tests take a mod's newest release, unpinned (`legends: mod_legends`); an older line still worth checking gets a
+  column of its own (`legends19: mod_legends~=19.4`, its newest). A new release failing them is ours to fix: the runs
+  are local, not CI. `-r '*@latest'` adds pre-releases.
 - Frameworks (Modern Hooks, MSU, stdlib) come in through `require`, unpinned. A header names one only when the mod
   under test uses it without requiring it: MSU as an optional dependency, mod_hooks for `::mods_*` mods.
 - `stdlib@dev` in every header for now. The released stdlib 2.6 registers through mod_hooks and fails with Modern
