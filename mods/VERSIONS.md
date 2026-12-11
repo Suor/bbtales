@@ -34,6 +34,7 @@ Fetched 2026-11-12 (newest releases on that day), unchanged except where noted. 
 | `mod_career_stats-1.0.2.zip` | Career Stats 1.0.2 (newest; for Fun Facts KB8) | — | Nexus 569, `service/sources/nexus/` |
 | `mod_Legacy-2.13.zip` | Legacy 2.13 (bundles `mod_legacy_perma_hook` 1.1.9; for perma's bridge report) | — | Nexus 972 file 8336, `service/sources/nexus/` |
 | `mod_sato_balance-2.3.1.zip` | Sato's Balance Mod 2.3.1 (for hackflows_perks HP-KB2) | — | GitHub release asset, `service/sources/gh_assets/489788522-sato_balance_2.3.1.zip` |
+| `BackgroundBonuses-1.16.1.zip` | Background Bonuses 1.16.1 (for Fixes' free perks) | 2026-08-24 | Nexus 830, the game's data dir |
 
 Not fetched:
 
