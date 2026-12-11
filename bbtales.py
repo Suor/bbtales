@@ -1234,6 +1234,8 @@ def locked(st, entries, f):
             e = st.dev_entry(x["id"], Path(x["dir"]) if "dir" in x else None)
             if e.version != x["version"]:
                 log(f"bbtales: --lock: the working copy of {x['id']} is {e.version} now, was {x['version']}")
+        elif x["source"] == "zip":
+            e = store.zip_entry(x["id"], Path(x["path"]), x["sha256"])
         elif x["source"] == "stub":
             e = store.Entry(x["id"], None, None, "stub", None, None, {}, [], x["file"], stubs(f)[x["id"]])
         else:
@@ -1432,7 +1434,7 @@ def main():
                     entries = store.resolve(st, store.parse_specs(mods, f.parent), stubs(f), variant)
                     if latest:
                         newest = [f"{e.id}{'[' + e.variant + ']' if e.variant else ''}@latest" for e in entries
-                                  if e.source not in ("dev", "stub") and e.id not in st.dev]
+                                  if e.source not in ("dev", "zip", "stub") and e.id not in st.dev]
                         entries = store.resolve(st, store.parse_specs(list(apply_overrides(mods, store.parse_specs(newest))), f.parent),
                                                 stubs(f), variant)
             except store.NoVariant as e:

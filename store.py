@@ -1,7 +1,7 @@
 """Mod specs, the mod store and the resolver behind `// mods:` headers, `-r` and `--lock` (README, "Mods").
 
 A spec is `id[variant]` followed by a version spec (`==0.9.3`, `~=0.9`, `>=1.8,<1.9`) or a source
-(`@dev`, `@<path>` of a working copy, `@latest`, `@nexus:<mod>/<file>`, `@sha:<prefix>`), or nothing (the newest
+(`@dev`, `@<path>` of a working copy or a zip, `@latest`, `@nexus:<mod>/<file>`, `@sha:<prefix>`), or nothing (the newest
 release in the store).
 """
 import concurrent.futures, copy, hashlib, json, os, re, subprocess, sys, threading, tomllib, zipfile
@@ -93,14 +93,15 @@ class Spec:
         self.exclude = m[1].startswith("!")  # `!id`: never mounted, though required (a missing-dependency test)
         rest = m[3] or ""
         self.source = rest[1:] if rest.startswith("@") else None
-        self.path = None  # `id@../stdlib`: a working copy, relative to base (the tale's dir) or ~
+        self.path = None  # `id@../stdlib`, `id@x.zip`: a working copy or a zip, relative to base (the tale's dir) or ~
         if self.source and self.source.startswith((".", "/", "~")):
             self.path = ((base or Path.cwd()) / Path(self.source).expanduser()).resolve()
-            self.text, self.source = text.replace(self.source, str(self.path)), "dev"
+            kind = "zip" if self.path.suffix == ".zip" else "dev"
+            self.text, self.source = text.replace(self.source, str(self.path)), kind
         self.version = "" if self.source is not None else rest
         if self.version:
             match("1", self.version)  # validates
-        if self.source and not re.match(r"^(dev|latest|nexus:\d+/\d+|sha:[0-9a-f]{4,64})$", self.source):
+        if self.source and not re.match(r"^(dev|zip|latest|nexus:\d+/\d+|sha:[0-9a-f]{4,64})$", self.source):
             raise SpecError(f"bad source in {text!r}: want @dev, @<path>, @latest, @nexus:<mod>/<file> or @sha:<prefix>")
 
     def __repr__(self):
@@ -321,7 +322,7 @@ def read_all(paths):
 # --- The store ---
 
 class Entry:
-    """A mod as a launch mounts it: a store zip (by sha256), a working copy (`dev`), or a stub dir."""
+    """A mod as a launch mounts it: a store zip (by sha256), a zip named by path, a working copy (`dev`), or a stub dir."""
 
     def __init__(self, id, version, variant, source, path=None, sha=None, provides=(), reqs=(), name=None, dir=None):
         self.id, self.version, self.variant, self.source = id, version, variant, source
@@ -332,7 +333,8 @@ class Entry:
 
     def lock(self):
         return {"id": self.id, "variant": self.variant, "version": self.version, "source": self.source,
-                "sha256": self.sha, "file": self.name, **({"dir": str(self.dir)} if self.source == "dev" else {})}
+                "sha256": self.sha, "file": self.name, **({"dir": str(self.dir)} if self.source == "dev" else {}),
+                **({"path": str(self.path)} if self.source == "zip" else {})}
 
     def __repr__(self):
         return f"{self.id}{'[' + self.variant + ']' if self.variant else ''}=={self.version} ({self.source})"
@@ -478,6 +480,20 @@ class Store:
         return sorted({e.variant or "" for e in self.entries if e.id == id})
 
 
+def zip_entry(id, path, sha=None):
+    """The zip at path, mounted as is under its own name: the game orders mods by file name; sha: a lock's."""
+    if not path.is_file():
+        raise SpecError(f"{id}@{path}: no such zip")
+    d = read_zip(path)
+    provides = {i: v or declared_version(None, path.name) for i, v in d["ids"]}
+    if id not in provides:
+        raise SpecError(f"{id}@{path}: the zip registers {', '.join(provides) or 'nothing'}, not {id}")
+    h = sha256(path)
+    if sha and h != sha:
+        raise SpecError(f"--lock: {path} has changed since, its sha256 isn't {sha}")
+    return Entry(id, provides[id], None, "zip", path, h, provides, d["reqs"])
+
+
 # The game's dirs a mod zip holds: a working copy without a Makefile's SOURCES is zipped from these.
 GAME_DIRS = ("scripts", "gfx", "ui", "sounds", "music", "brushes", "preload")
 
@@ -557,6 +573,8 @@ def pick(store, spec):
         if spec.version and not match(e.version, spec.version):
             raise SpecError(f"{spec}: the working copy of {spec.id} is {e.version}")
         return e
+    if spec.source == "zip":
+        return zip_entry(spec.id, spec.path)
     cands = store.candidates(spec.id, spec.variant)
     if spec.source and spec.source.startswith("sha:"):
         found = [e for e in store.entries if e.sha and e.sha.startswith(spec.source[4:]) and e.id == spec.id]
