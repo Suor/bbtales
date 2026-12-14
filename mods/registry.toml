@@ -2,11 +2,16 @@
 # Ids and versions come from each zip's preload registration, requirements from its `require`/`mods_queue`.
 
 # Per mod id:
-#   requires    = ids it needs without declaring them ("id if SPEC": only those versions of it)
+#   requires    = ids it needs without declaring them, "id SPEC" with a version ({version}: its own),
+#                 "... if SPEC": only those versions of it
 #   variants    = {name = file name regex}, default = the variant a bare id means
 #   version     = "declared": the Nexus declared version / file name's, for mods registering a bogus one
 #   match       = file name regex giving this id to zips whose preload is compiled
 #   version_file = "file:regex": where the version is when the preload's registration can't show it
+[mods.mod_legends]
+# Its assets come in the same release, and a newer one lacks files it loads; it declares only ">=".
+requires = ["mod_legends_assets <={version}"]
+
 [mods.stdlib]
 # Up to 2.6 it registers through mod_hooks when that is loaded and fails with Modern Hooks alone.
 requires = ["mod_hooks if <=2.6"]

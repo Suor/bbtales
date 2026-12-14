@@ -48,3 +48,11 @@ def test_zip_lock(tmp_path):
         assert str(err) == f"--lock: {z} has changed since, its sha256 isn't {lock['sha256']}"
     else:
         raise AssertionError("no SpecError")
+
+
+def test_registry_requires_own_version(tmp_path, monkeypatch):
+    monkeypatch.setitem(store.REGISTRY.setdefault("mods", {}), "mod_x",
+                        {"requires": ["mod_x_assets <={version}", "mod_y if <1.0"]})
+    mod_zip(tmp_path / "x.zip", "mod_x", "1.0.3")
+    e = store.pick(None, store.Spec("mod_x@./x.zip", tmp_path))
+    assert store.extra_reqs(e) == [["mod_x_assets", "<=1.0.3"]]

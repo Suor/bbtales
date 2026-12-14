@@ -602,13 +602,16 @@ def pick(store, spec):
 
 
 def extra_reqs(e):
-    """The registry's `requires` of an entry: "id", or "id if SPEC" for those releases only (a working copy
-    may have fixed it under the same version)."""
+    """The registry's `requires` of an entry: "id [SPEC]", SPEC's {version} its own, or "... if SPEC" for those
+    releases only (a working copy may have fixed it under the same version)."""
     out = []
     for r in reg(e.id).get("requires", []):
-        id, _, when = r.partition(" if ")
+        req, _, when = r.partition(" if ")
+        id, _, spec = req.strip().partition(" ")
+        if "{version}" in spec and not e.version:
+            spec = ""
         if not when or (e.source != "dev" and e.version and match(e.version, when)):
-            out.append([id.strip(), ""])
+            out.append([id, spec.replace("{version}", e.version or "")])
     return out
 
 
