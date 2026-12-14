@@ -1522,6 +1522,8 @@ def main():
                     continue
                 if auto and not (picked.setdefault((env, f), [n for n in names(f) if begin(f, n) == env])):
                     continue
+                if not names(f):  # a column -k leaves empty: its mods may not even resolve
+                    continue
                 # The tales of a launch share its factors.
                 groups.setdefault((col, env, mode, seed, origin, fresh, mods, (f.parent, f.factors), launch, free,
                                   fspeed or args.speed or (1.0, 1.0), lang), []).append(f)
