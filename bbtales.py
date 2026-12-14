@@ -511,6 +511,9 @@ def snapshot_key(seed, origin, zips, files, env, dats):
     made_by = GAME_INSTALL / "win32/BattleBrothers.exe" if env == "game" else BIN_APP if env == "app" else BIN  # saves differ
     # By content: a rebuild that changed nothing (`built` touches the binary) keeps the snapshots.
     parts = [seed, origin, str(made_by), content_hash(made_by, made_by.stat().st_mtime_ns)]
+    # The harness scripts that start the campaign: a change to them is a different start.
+    parts += [hashlib.sha1(p.read_bytes()).hexdigest()
+              for p in (HERE / "bbtales.nut", HERE / "game/runner.nut", ENGINE / "bb-engine/src/harness.rs")]
     for p in [*zips, *(GAME_DATA / n for n in sorted(dats))]:
         st = p.stat()
         # Zips built here are rewritten every run: by content. The rest by size and time.
