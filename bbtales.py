@@ -10,7 +10,7 @@ Each tale file starts with header comments:
     // matrix: vanilla, legends (optional: a run per column, as tox's envs; README, "Tales")
 Files with the same header share one game launch. See README.md.
 """
-import argparse, concurrent.futures, contextlib, fnmatch, functools, hashlib, html, itertools, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time, urllib.request, zipfile
+import argparse, concurrent.futures, contextlib, fnmatch, functools, hashlib, html, itertools, json, os, re, shlex, shutil, signal, struct, subprocess, sys, threading, time, urllib.request, zipfile
 from pathlib import Path
 import store
 from config import HERE, CONFIG, DEV_DIRS, ENGINE, GAME_DATA, WORK, BIN_DIR, built, engine_bin
@@ -405,6 +405,17 @@ TURN_BAR_JS = ("(function (k) { var m = Screens.TacticalScreen.getModule('TurnSe
                ".forEach(function (f) { m[f] /= k; }); })(%r);")
 
 
+def size_game_config(_config):
+    """The game takes its resolution and UI scale from its config at start: --config's there, the display's size."""
+    cfg = GAME_WORK / "pfx/pfx/drive_c/users/steamuser/Documents/Battle Brothers/config.cfg"
+    if not cfg.exists():
+        return
+    data = bytearray(cfg.read_bytes())
+    struct.pack_into("<II", data, 10, int(_config.get("video.width", 1280)), int(_config.get("video.height", 720)))
+    struct.pack_into("<ff", data, 0x2e, float(_config.get("video.ui_scale", 1.0)), float(_config.get("video.scene_scale", 1.0)))
+    cfg.write_bytes(data)
+
+
 def config_arg(value):
     """--config: a settings file's `key = value` lines, or `key=value` pairs comma-separated."""
     pairs = Path(value).read_text().splitlines() if Path(value).is_file() else value.split(",")
@@ -709,6 +720,7 @@ class Launch:
                        BBGAME_SOUND="1" if self.sound else "", BBGAME_LOG=str(game_log), BBGAME_SHOTS_DIR=str(self.dir / "logs"),
                        BBGAME_SIZE=f"{self.config.get('video.width', 1280)}x{self.config.get('video.height', 720)}")
             (self.dir / "logs").mkdir(exist_ok=True)
+            size_game_config(self.config)
         if not app:
             no_steam_start()
         t0 = time.monotonic()
