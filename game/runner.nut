@@ -191,7 +191,10 @@ if (::__Tales.Runner.Show) {
         case "intro":
             // Past the origin's intro event (shown 1 s of real time in), answered by the autoplay.
             local since = ::Time.getRealTimeF() - r.PhaseStart;
-            if (since < 1.5 || (::World.State.getEventScreen().isVisible() && since < 10)) return;
+            // And past Legends' special events, retried 4 s of real time later: else the fresh save holds them due.
+            local ev = ::World.Events, due = ev.m.ActiveEvent != null;
+            if ("SpecialEvents" in ev.m) foreach (id in ev.m.SpecialEvents) due = due || ev.getEvent(id).isValid();
+            if (since < 1.5 || ((::World.State.getEventScreen().isVisible() || due) && since < 10)) return;
             return r.campaignStarted();
         case "tests":
             if (::__Tales.Finished) {
