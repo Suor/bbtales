@@ -47,7 +47,7 @@ short list is first; `upstream/probes/` holds probes of several.
      Hooks' loader handshake (`queryData`, `resumeOnInit`), MSU's `connectBackend` late JS. Any other callback (a button,
      a tooltip query, a settings save) a test calls by hand on the screen's Squirrel object.
   3. Tooltips' Squirrel side: `TooltipEvents` and the mods' hooks on it return the tooltip data (called by the test).
-  4. Not there: the mods' JS and CSS, anything the page computes or decides (KNOWN_BUGS #4 of Autopilot, stale status
+  4. Not there: the mods' JS and CSS, anything the page computes or decides (BUGS.md #4 of Autopilot, stale status
      icons; button visibility; DOM bindings such as Fun Facts' per-row tooltips; layout, images, fonts, text fitting),
      screenshots, input that only the page routes (keys handled in JS: the wait-all popup's Enter/Esc).
 

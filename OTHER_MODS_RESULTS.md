@@ -3,8 +3,7 @@
 Headless game-scenario suites for hackflow's mods besides nicknames, fun_facts and autopilot, on
 modern-bb-engine through this runner (vanilla 1.5.2 + Modern Hooks 0.6.0 + MSU 1.8.0 + stdlib,
 hackflow's mod_hooks shim; Reforged 0.8.18 where the mod claims compatibility). Each mod's suite
-is `~/projects/bbm/mods/<mod>/tales/` with its `README.md` and, where something was found,
-`FOUND_BUGS.md`. Known-bug ids follow the mod's `KNOWN_BUGS.md` (`CA-KB1` = camps_and_artifacts'
+is `~/projects/bbm/mods/<mod>/tales/` with its `README.md` and `BUGS.md`. Known-bug ids follow `BUGS.md` (`CA-KB1` = camps_and_artifacts'
 #1); new bugs are `CA1`, `IW1`, …. A bug test fails while the bug is open.
 
 ```bash
@@ -19,7 +18,7 @@ Packed and `--isolate` give the same statuses for every bug test. `nicknames` (4
 
 ## Per mod
 
-Which known bugs reproduce: each mod's `KNOWN_BUGS.md`, "Repro status".
+Which known bugs reproduce: each mod's `BUGS.md`.
 
 | Mod | Tests | Pass | Fail | Bugs (fail now) |
 | --- | --- | --- | --- | --- |
@@ -132,7 +131,7 @@ So every bug reproduced on Reforged 0.8.18 is still there on 0.9.3 and nothing n
 
 The reports skipped before as needing Legends / Hardened / SSU / newer Reforged, now on the real mods
 (`mods/VERSIONS.md`): new files `<mod>/tales/tale_{legends,hardened,cr218,legacy}*.nut` (details in each mod's
-`FOUND_BUGS.md`, repro lines in its `KNOWN_BUGS.md`, "Repro status (Discord section)"). Added tests only;
+`BUGS.md`). Added tests only;
 the counts above are unchanged.
 
 | Mod | New tests | Pass | Fail | Bugs (fail now) |
@@ -202,7 +201,7 @@ script errors in the log.
 
 ## Known bugs of mods without a file
 
-Collected 2026-11-11, Discord deep search 2026-11-12; sources and link formats as in any `mods/<mod>/tales/KNOWN_BUGS.md`.
+Collected 2026-11-11, Discord deep search 2026-11-12; sources and link formats as in any `mods/<mod>/tales/BUGS.md`.
 
 ### mod_vap
 

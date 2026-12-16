@@ -90,9 +90,9 @@ New page errors, triaged:
 | `s.setFromString is not a function` in `extern/jquery.animate.min.js` | town screen | the jsdom page's: a commented-out `<script>` in `main.html` was run; fixed (`531ef89`) |
 | `Cannot read properties of undefined (reading 'css'/'velocity')` at `turnsequencebar_module.js:996/1011` | most battles | vanilla UI: a portrait leaves the turn bar while its first-slot resize animation runs; the animation's end reads the removed portrait's data. No mod on the stack, harmless; in `known_errors.txt` |
 
-Mods' own JS logged no error in either suite. Bugs found or confirmed in the page: Autopilot KNOWN_BUGS #4 (status
+Mods' own JS logged no error in either suite. Bugs found or confirmed in the page: Autopilot BUGS.md #4 (status
 bar shows the previous bro's effect icons after a cost preview; passes with `-r '!mod_autopilot_new'`) and Fun Facts KB8
-(Career Stats' obituary tooltip lost to Fun Facts'), in the mods' `FOUND_BUGS.md` ("In the real UI page, jsdom"),
+(Career Stats' obituary tooltip lost to Fun Facts'), in the mods' `BUGS.md` ("In the real UI page, jsdom"),
 tests `autopilot/tales/ui_js_kb4.nut`, `fun_facts/tales/ui_js_kb8.nut`; plus JS-level checks that pass:
 Autopilot's five turn-bar buttons and their hover tooltips (`ui_js_buttons.nut`), Fun Facts' obituary row tooltips
 (`ui_js_obituary.nut`). Found on the way, vanilla's own: the status bar's fade-out empties the bar after the next
@@ -235,7 +235,7 @@ that times out saves `timeout_<n>.png` and lists the shown screens.
 1. Fun Facts suite (63 tests, 11 launches): **the same statuses** as headless (1 run each, plus 2 earlier page runs);
    no page errors.
 2. Autopilot suite (99 tests, 19 launches): 2 page runs gave identical statuses; vs headless 7 tests differ, none a
-   mod bug (Autopilot `FOUND_BUGS.md`, "In the real UI page"): 3 time out because the tests act on popups
+   mod bug (Autopilot `BUGS.md`, "In the real UI page"): 3 time out because the tests act on popups
    mid-fade (the stub shows none) — confirming a popup during its fade-in, or opening the flee dialog during the
    popup's fade-out, leaves vanilla's tactical menu stack with an entry nothing pops, and the battle's end waits on it
    forever; their launches lose their later tests (10 more). 3 AI-battle tests fail on the battle's outcome (the
@@ -247,7 +247,7 @@ that times out saves `timeout_<n>.png` and lists the shown screens.
    - Autopilot buttons in the DOM + the AI button's tooltip (`autopilot/tales/tale_ui_page.nut`, port of
      `autopilot_buttons.sh`): one each of AI, wait all, shield wall; "AI Control (Q) | Give control of the party to
      the AI." — passes.
-   - **Autopilot KNOWN_BUGS #4 reproduced and explained**: after a tile hover's cost preview, bros with no effects
+   - **Autopilot BUGS.md #4 reproduced and explained**: after a tile hover's cost preview, bros with no effects
      show a morale icon left from an earlier actor; without Autopilot (`ui_page_vanilla.nut`) they don't. Cause:
      Autopilot's `showEntityStatusEffectbar` override hides the container without emptying it; patched with
      `.empty()` via `t.js`, the test passes.

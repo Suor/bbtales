@@ -123,4 +123,4 @@ Before, with mods it didn't repeat, for two reasons, both the original game's to
 AI battles under Reforged were seen to differ too (kills per brother), likely the same cause; not rechecked.
 
 Making `Math.rand()` and the reseeds follow the test's seed by default (the stable RNG) changed the status of 6 tests
-of all suites, each passing on one launch's luck before (2026-11-12, see the mods' FOUND_BUGS).
+of all suites, each passing on one launch's luck before (2026-11-12, see the mods' BUGS.md).
