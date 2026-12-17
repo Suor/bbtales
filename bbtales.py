@@ -209,12 +209,12 @@ def zip_dir(src: Path, out_dir: Path) -> Path:
     if not src.is_dir():
         sys.exit(f"bbtales: no mod dir {src}")
     out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / f"{src.name}.zip"
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    tmp = out_dir / f"{src.name}.zip.{os.getpid()}.{threading.get_ident()}.tmp"
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(src.rglob("*")):
             if p.is_file():
                 z.write(p, p.relative_to(src))
-    return out
+    return store.place_built(tmp, out_dir, f"{src.name}.zip")[0]
 
 
 def working_copies(p: Path):

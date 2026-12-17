@@ -56,3 +56,33 @@ def test_registry_requires_own_version(tmp_path, monkeypatch):
     mod_zip(tmp_path / "x.zip", "mod_x", "1.0.3")
     e = store.pick(None, store.Spec("mod_x@./x.zip", tmp_path))
     assert store.extra_reqs(e) == [["mod_x_assets", "<=1.0.3"]]
+
+
+def dev_mod(d, makefile):
+    (d / "scripts/!mods_preload").mkdir(parents=True)
+    (d / "scripts/!mods_preload/mod_x.nut").write_text('::Hooks.register("mod_x", "1.0", "X");')
+    (d / "brushes").mkdir()
+    (d / "brushes/i_x.brush").write_text("brush")
+    (d / "Makefile").write_text(makefile)
+    return store.Entry("mod_x", "1.0", None, "dev", name="mod_x_1.0.zip", dir=d)
+
+
+def test_build_dev_by_content(tmp_path):
+    e = dev_mod(tmp_path / "x", "SOURCES = brushes scripts\n")
+    first = store.build_dev(e, tmp_path / "built")
+    (tmp_path / "x/brushes/i_x.brush").write_text("brush, rebuilt")
+    second = store.build_dev(e, tmp_path / "built")
+    import zipfile
+    assert (first.name, second.name) == ("mod_x_1.0.zip", "mod_x_1.0.zip")
+    assert zipfile.ZipFile(first).read("brushes/i_x.brush") == b"brush"
+    assert zipfile.ZipFile(second).read("brushes/i_x.brush") == b"brush, rebuilt"
+
+
+def test_build_dev_make_fails(tmp_path):
+    e = dev_mod(tmp_path / "x", "include ../nowhere/Makefile.common\n")
+    try:
+        store.build_dev(e, tmp_path / "built")
+    except store.SpecError as err:
+        assert str(err).startswith(f"{tmp_path / 'x'}: make can't tell its SOURCES: Makefile:1: ../nowhere/Makefile.common")
+    else:
+        raise AssertionError("no SpecError")

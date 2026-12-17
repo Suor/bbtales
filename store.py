@@ -4,7 +4,7 @@ A spec is `id[variant]` followed by a version spec (`==0.9.3`, `~=0.9`, `>=1.8,<
 (`@dev`, `@<path>` of a working copy or a zip, `@latest`, `@nexus:<mod>/<file>`, `@sha:<prefix>`), or nothing (the newest
 release in the store).
 """
-import concurrent.futures, copy, hashlib, json, os, re, subprocess, sys, threading, tomllib, zipfile
+import concurrent.futures, copy, hashlib, json, os, re, shutil, subprocess, sys, threading, time, tomllib, zipfile
 from pathlib import Path
 from config import HERE, WORK, SOURCES, CONFIG
 
@@ -687,7 +687,10 @@ def build_dev(e, out_dir):
     src = e.dir
     run = lambda *cmd: subprocess.run(cmd, cwd=src, capture_output=True, text=True)
     if (src / "Makefile").exists():
-        sources = run("make", "-s", "--eval", "bbtales-vars: ; @echo $(SOURCES)", "bbtales-vars").stdout.split()
+        mk = run("make", "-s", "--eval", "bbtales-vars: ; @echo $(SOURCES)", "bbtales-vars")
+        if mk.returncode:
+            raise SpecError(f"{src}: make can't tell its SOURCES: {mk.stderr.strip()}")
+        sources = mk.stdout.split()
         run("make", "-s", "include")  # generates i_* includes, where the mod has them
     else:
         sources = [d for d in GAME_DIRS if (src / d).is_dir()]
@@ -700,15 +703,30 @@ def build_dev(e, out_dir):
         for p in (src / s).rglob("i_*") if (src / s).is_dir() else []:
             files.add(str(p.relative_to(src)))
     out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / e.name
-    tmp = out.with_suffix(f".{os.getpid()}.tmp")
+    tmp = out_dir / f"{e.name}.{os.getpid()}.{threading.get_ident()}.tmp"
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(files):
             if (src / f).is_file():
                 z.write(src / f, f)
-    tmp.replace(out)
-    e.path, e.sha = out, sha256(out)
-    return out
+    e.path, e.sha = place_built(tmp, out_dir, e.name)
+    return e.path
+
+
+def place_built(tmp, out_dir, name):
+    """(path, sha256) of a zip just built, moved to a dir of its content: a parallel run's rebuild never rewrites a zip
+    a running game reads."""
+    h = sha256(tmp)
+    out = out_dir / h[:16] / name
+    if out.exists():
+        tmp.unlink()
+        os.utime(out.parent)
+    else:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp.replace(out)
+    for d in out_dir.iterdir():  # no launch lasts a day
+        if d.is_dir() and d != out.parent and time.time() - d.stat().st_mtime > 86400:
+            shutil.rmtree(d, ignore_errors=True)
+    return out, h
 
 
 def mount_path(e):
