@@ -414,6 +414,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     //     "chase": with "Run them down!"
     //   player = function (t) {} called every battle frame to play the company instead (`t` optional)
     //   setup = function (_properties) {} to tweak the combat properties
+    //   seed = N: the battle's draws, its map's too, start from N instead of the test's stream
     //   location = a world location to storm instead: the company moves onto it and enters it, as a click does, and
     //     fights its defenders on its map; the world then runs the aftermath (destroyed, looted, its flags). Spawn,
     //     entities, faction, terrain and setup don't apply
@@ -423,8 +424,13 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     function battle(_opts = null) {
         local opts = {spawn = "BanditRaiders", resources = 100, entities = null, faction = "Bandits",
             terrain = "tactical.plains", fight = true, retreat = false, enemyRetreat = "end", player = null, setup = null,
-            location = null, maxFrames = 36000};
+            location = null, maxFrames = 36000, seed = null};
         if (_opts != null) foreach (k, v in _opts) opts[k] <- v;
+        if (opts.seed != null) {
+            ::__Tales.Seed = opts.seed;
+            ::__Tales.Reseeds = 1;
+            ::Math.seedRandom(opts.seed);
+        }
         local from = ::__rng.n, unpin = ::__Tales.StableRng ? ::__Tales.pinBattle() : null;
         local st = ::World.State;
         st.m.IsAutosaving = false;
