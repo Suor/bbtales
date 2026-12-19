@@ -327,12 +327,19 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	}
 	script("::__Tales.start();", "start")?;
 	let mut frames = 0u64;
+	// A hang is a test's: a launch of many long tests runs past the cap legitimately.
+	let (mut test, mut test_frames) = (None, 0u64);
 	while !eval("::__Tales.Finished") {
-		if frames >= o.max_frames {
-			return Err((124, format!("not finished after {frames} frames")));
+		let index = tactical_player::eval_i64(&engine, "::__Tales.Index").ok().flatten();
+		if index != test {
+			(test, test_frames) = (index, 0);
+		}
+		if test_frames >= o.max_frames {
+			return Err((124, format!("a test not finished after {test_frames} frames")));
 		}
 		step()?;
 		frames += 1;
+		test_frames += 1;
 		// Outside any try, so a test's error reaches the error handler with its stack.
 		if let Err(e) = engine.run_script("::__Tales.tick();", "tick") {
 			script(&format!("::__Tales.tickFailed({:?});", one_line(&e)), "tick failed")?;

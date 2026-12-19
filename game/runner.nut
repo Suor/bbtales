@@ -17,6 +17,7 @@ foreach (k, v in ::getroottable())
 ::__Tales.Runner.Phase <- "boot";
 ::__Tales.Runner.Frames <- 0;     // frames of the current phase
 ::__Tales.Runner.TestFrames <- 0;
+::__Tales.Runner.OneTest <- [-1, 0];  // the test's Index, its frames: a hang is a test's, not a long launch's
 ::__Tales.Runner.Inside <- null;  // what the last step was running: still set at the next one when it raised
 ::__Tales.Runner.Loaded <- false;  // the scripts are, the autoplay with them: it runs every frame from then on
 ::__Tales.Runner.PhaseStart <- 0.0;  // real time the current phase began
@@ -202,7 +203,10 @@ if (::__Tales.Runner.Show) {
                 r.say("FRAMES " + r.TestFrames);
                 return r.quit(0);
             }
-            if (r.TestFrames++ >= r.MaxFrames) return r.stop("not finished after " + r.TestFrames + " frames");
+            r.TestFrames++;
+            if (r.OneTest[0] != ::__Tales.Index) r.OneTest = [::__Tales.Index, 0];
+            if (r.OneTest[1]++ >= r.MaxFrames)
+                return r.stop("a test not finished after " + r.OneTest[1] + " frames");
             r.holdTimeout();
             r.Inside = "tick";
             ::__Tales.tick();
