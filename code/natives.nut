@@ -14,6 +14,9 @@ local function noteStub(_name) {
     local t = _fields != null ? _fields : {};
     return t.setdelegate({
         function _get(_k) {
+            // A free variable read with the native as `this` (vanilla's callbacks read `Const`) is
+            // the root's, as in the original
+            if (_k in root) throw null;
             local full = _name + "." + _k;
             return function (...) { noteStub(full); return null; };
         }
