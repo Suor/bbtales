@@ -237,10 +237,18 @@ T.addEntityToMap <- function (_e, _x, _y) {
     ::__ctCallIf(_e, "onPlacedOnMap");
 };
 // The callbacks get (tile or actor, tag). Not in the original's walk order.
-T.queryTilesInRange <- function (_tile, _min, _max, _onlyVisible, _rest, _fn, _tag) {
+// Tiles as the original filters them (the engine's `tactical_grid/query.rs`): passable, empty if
+// asked, out of other factions' zones of control when allies are listed, `TVTotal` at least the
+// floor the 8-argument form puts before the allies; never the centre.
+T.queryTilesInRange <- function (_tile, _min, _max, _onlyEmpty, ...) {
+    local n = vargv.len(), floor = n == 4 ? vargv[0] : -9000;
+    local allied = vargv[n - 3], fn = vargv[n - 2], tag = vargv[n - 1];
     foreach (t in CT.battle.tiles) {
         local d = t.getDistanceTo(_tile);
-        if (d >= _min && d <= _max) ::__ctCall(_fn, this, t, _tag);
+        if (d > 0 && d >= _min && d <= _max && t.Type != ::Const.Tactical.TerrainType.Impassable
+                && (!_onlyEmpty || t.IsEmpty) && t.TVTotal >= floor
+                && (allied.len() == 0 || !t.hasZoneOfControlOtherThan(allied)))
+            ::__ctCall(fn, this, t, tag);
     }
 };
 T.queryActorsInRange <- function (_tile, _min, _max, _fn = null, _tag = null) {
