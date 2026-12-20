@@ -649,7 +649,7 @@ class Launch:
         import fcntl
         if self.env != "game":
             return self.run_game_locked(scripts, timeout, snap)
-        GAME_WORK.mkdir(parents=True, exist_ok=True)
+        (GAME_WORK / "pfx").mkdir(parents=True, exist_ok=True)  # Proton makes the prefix only inside it
         # Other bbtales processes too: one launch at a time on this machine.
         with open(GAME_WORK / "launch.lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
