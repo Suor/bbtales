@@ -125,7 +125,9 @@ The header is the comments before the tale's code, all optional:
 The needs, for a file or one test (`test(name, {needs = ["map"]}, fn)`: the options before the body):
 
 - `worldgen` (engine, ui, app, game): a generated world, settlements, the seed's roster, world parties.
-- `map` (engine, ui, app, game): a real battle map; code's battles are on a flat 32×32 one.
+- `map` (engine, ui, app, game): a real battle map and moves on it as the game's (path costs,
+  zone of control stops); code's battles are on a flat 32×32 one, its moves take the shortest
+  path at once.
 - `ui` (ui, app, game): the UI page: `t.js`, `t.untilJs`, `t.hover`.
 - `saves` (engine, ui, app, game): saves on disk, what `// stages:` needs.
 
