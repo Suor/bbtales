@@ -3,8 +3,10 @@
 // mods: stdlib@dev
 //       legends: mod_legends==20.0.10
 
-// V16 of the mods repo's VANILLA_BUGS.md, the game's own bug. The first bro bleeds out
-// on ending his turn, his dog is let out while the turn bar is locked.
+// The game's own bug. Ending a turn runs the bro's onTurnEnd(), then drops the first in the turn
+// bar, taken for him. If he bleeds out in there, his dog is let out and put first, so the dog is
+// dropped, the dead bro stays first and the bar is locked for good. Legends since 20.0.5 has its own
+// insertEntity() against such freezes, but it goes by isTurnStarted(), false by onTurnEnd().
 local function driver(seen) {
     return function () {
         if (!::Tales.inBattle() || ::Tactical.State.isBattleEnded()) return;
@@ -34,7 +36,7 @@ local function driver(seen) {
 }
 
 test("a dog let out by a bro bleeding out on his turn's end acts",
-     {xfail = "V16: the dog is dropped from the turn bar for its owner, the battle hangs"},
+     {xfail = "the dog is dropped from the turn bar for its owner, the battle hangs"},
      function (t) {
     ::Tales.toughen(null, true);
     local seen = t.state.seen <- {frames = 0, dogActs = false};
