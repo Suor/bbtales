@@ -26,6 +26,8 @@ Fetched 2026-11-12 (newest releases on that day), unchanged except where noted. 
 | `mod_legends-19.4.23.zip` | Legends 19.4.23 "Bandits & Greenskins" (needs vanilla 1.5.2-3…<1.5.3, MSU ≥ 1.9.0; ships its own mod_hooks) | 2026-11-10 | GitHub Battle-Brothers-Legends/Legends-public release asset (downloaded) |
 | `mod_legends-assets-19.4.23.zip` | Legends assets 19.4.23 (358 MB) | 2026-11-10 | same release (downloaded) |
 | `mod_legends-assets-20.0.7.zip` | Legends assets 20.0.7 (380 MB), for the newest Legends the store gives | 2026-12-13 | GitHub Battle-Brothers-Legends/Legends-public release asset (downloaded) |
+| `mod_legends-20.0.10.zip` | Legends 20.0.10 (for V16 of mods/VANILLA_BUGS.md) | 2026-12-22 | GitHub Battle-Brothers-Legends/Legends-public release asset (downloaded) |
+| `mod_legends-assets-20.0.9.zip` | Legends assets 20.0.9, required by Legends 20.0.10 | 2026-12-18 | same repo, release 20.0.9 (downloaded) |
 | `mod_stronghold-2.18.1.zip` | Stronghold 2.18.1 (old `::mods_*` API) | 2026-05-03 | GitHub TaroEld/mod_stronghold, gh_assets/411267216 (asset named `mod_stronghold.zip`) |
 | `mod_sellswords_updated_8.5.2.zip` | Sellswords Updated (SSU) 8.5.2 — the last for Legends 19, does NOT boot on Legends 19.4 (see below); 9.0.x needs Legends 20 | 2025-11-15 | GitHub EmoUsedHM01/Sellswords-Updated, gh_assets/316771847 |
 | `mod_nggh_magic_concept_3.0.0-beta.90a-unstable.zip` | NgGH Magic Origins 3.0.0-beta.90 — newest, does NOT boot on Legends 19.4 | 2026-02-25 | GitHub NgGH707/NgGH-Magic-Origins-Mod, gh_assets/362531932 |
