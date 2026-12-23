@@ -160,7 +160,7 @@ load order is the game's.
   run.
 - `--speed` scales the virtual clock of battles, the AI's turn and evaluation delays and the turn bar's slides (`t.js`'s
   way into the page) by `combat`, `t.days`' world speed by `world`. Code's clock ignores speeds: only the AI delays
-  change there. It changes no outcome measured: all suites (`../mods/` and `thirdparty/`, 548 tests) gave the same
+  change there. It changes no outcome measured: all suites (`../mods/` and `tales/`, 548 tests) gave the same
   statuses in engine at 1, 2, 4 and 8, code at 1 and 2, and the battle parity probes stayed draw-exact between engine
   and game at 1, 4 and 8, with the same draws as at 1 (2026-11-13, `work/speed/`). Engine suite wall, A/B twice each,
   on CPUs 0-11 at `-j 15`: 268/232 s at 1, 216/208 at 2, 181/182 at 4, 174/174 at 8 (CPU 2547 s → 2043 s).
@@ -236,8 +236,9 @@ header names.
 - `upstream/probes/` — probes of engine divergences (`ENGINE_ISSUES.md`).
 - `rngdiff.py RUN_A RUN_B` — where two runs of the same tests part: the first differing draw, both call sites.
 - `lint.py` — Squirrel 3.0 pitfalls in tales and mods (`SQUIRREL_3_0.md`); `test_lint.py`, `lint_cases.nut` its test.
-- `thirdparty/` — smoke tests of the third-party mods themselves on the engine (Reforged 0.9, Hardened, Crock Pot,
-  Black Pyramid, Clever Recruiter, Legends, Stronghold, SSU, NgGH); `lib/tp_smoke.nut` is their shared body.
+- `tales/` — smoke tests of mods on the engine (Reforged 0.9, Hardened, Crock Pot, Black Pyramid,
+  Clever Recruiter, Legends, Stronghold, SSU, NgGH; `lib/tp_smoke.nut` is their shared body) and
+  repros of bugs in mods and in the game itself.
 - `bench/` — `ui_page.sh` (the page against headless, `UI_VARIANTS.md`), `measure.py` (wall, CPU, RSS/PSS of a
   command's process tree) and the launches measured in `RESOURCES.md` (`b_*.nut`).
 - `docs/` — this, `DETERMINISM.md`, `ENGINE_ISSUES.md`, `ORIGINAL_GAME.md`, `SQUIRREL_3_0.md`, `HISTORY.md` (runner

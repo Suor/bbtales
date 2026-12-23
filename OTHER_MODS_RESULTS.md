@@ -177,9 +177,9 @@ hash no script has: the stream is shifted). A real bug of Black Pyramid 0.4, not
   immediately when loading any save; saves can be created but not loaded"), BP 0.4 in the original game: the same
   stack (`item_container.nut:1055`, `slotType = 0, i = 1`, `Failed to create new instance from "(null : 0x00000000)"`),
   after a return to the main menu (`service/data/logs/Reforged/1545767305911210085/log.html`).
-- Without nicknames: the same (`thirdparty/bp_load.nut`, removed 2026-11-13: BP's bug, fixed in 1.x). Black Pyramid 1.4.4 + Reforged 0.9.3 (`bp_load_144.nut`): both
+- Without nicknames: the same (`tales/bp_load.nut`, removed 2026-11-13: BP's bug, fixed in 1.x). Black Pyramid 1.4.4 + Reforged 0.9.3 (`bp_load_144.nut`): both
   loads pass, its `item_serialize.nut` reads the bool always ("symmetric with the writer").
-- Repro: `./bbtales.py thirdparty/tale_bp_load_144.nut`: "load as from the main menu" swaps in new empty flags
+- Repro: `./bbtales.py tales/tale_bp_load_144.nut`: "load as from the main menu" swaps in new empty flags
   before `t.load` (as a new `world_state` has); 1.4.4 PASS, BP 0.4 (the removed `bp_load.nut`) gave ERROR.
   The real main-menu path: `--snapshot` (after a `--snapshot -k running` run made the snapshot) fails the BP 0.4 launch
   at its start with the same error, and runs the 1.4.4 one.
@@ -188,7 +188,7 @@ hash no script has: the stream is shifted). A real bug of Black Pyramid 0.4, not
 
 ## NgGH with Legends 19.4 (2026-11-15)
 
-`thirdparty/tale_smoke_nggh.nut` on NgGH 3.0.0-beta.90 (the newest release, 2026-02-25) + Legends 19.4.23 was a
+`tales/tale_smoke_nggh.nut` on NgGH 3.0.0-beta.90 (the newest release, 2026-02-25) + Legends 19.4.23 was a
 launch error in both envs. Not the harness: beta.90's release notes target Legends 19.2.47, which needs vanilla
 < 1.5.2; on 19.4 `mod_nggh/config/config.nut:961` throws on `::Legends.Perk.LegendFavouredEnemyGhoul` and skips the
 rest of the file, so `::Const.Items.NotForHumanArmorList` (line 1205) never exists and NgGH's `human.nut` hook throws

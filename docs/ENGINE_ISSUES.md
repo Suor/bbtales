@@ -134,7 +134,7 @@ short list is first; `upstream/probes/` holds probes of several.
 
 ## Third-party mods on the engine (2026-11-12)
 
-`./bbtales.py -j 8 thirdparty/`: each mod set boots, starts a campaign, wins an AI battle, runs 2 days and
+`./bbtales.py -j 8 tales/`: each mod set boots, starts a campaign, wins an AI battle, runs 2 days and
 saves/loads (`lib/tp_smoke.nut`), all on the newest versions (`mods/VERSIONS.md`):
 
 | Set | Boot | Battle, days, save/load |

@@ -31,7 +31,7 @@ and 0.9.3 boot without errors.
 
 ## Status (2026-11-17)
 
-`bbtales.py --env code -j6 ../mods thirdparty`: 400 PASS, 59 FAIL, 7 ERROR, 95 SKIP of 561. The VM is 3.0.4 now
+`bbtales.py --env code -j6 ../mods tales`: 400 PASS, 59 FAIL, 7 ERROR, 95 SKIP of 561. The VM is 3.0.4 now
 (infosia/squirrel3 at 38047dc5; its `in` precedence and compile error message as the game's, so their patches are
 gone) and sqbb compiles with debug info as the game: `work/probe_lines/` matches the game's stacks in all 11 cases
 (2 differed). Its `const` of a bool, a statement after an `if`/`else` block on its line and a `case` on a local are
@@ -41,14 +41,14 @@ from the tales' own edits: the same on 3.0.5).
 ### 2026-11-15
 
 
-`bbtales.py --env code -j6 ../mods thirdparty`: 399 PASS, 60 FAIL, 7 ERROR, 93 SKIP of 559. Against the
+`bbtales.py --env code -j6 ../mods tales`: 399 PASS, 60 FAIL, 7 ERROR, 93 SKIP of 559. Against the
 earlier run of `../mods` alone that day (383 / 64 failing / 82, a launch error): fix_reforged's smoke no longer stops at
 the campaign start (Reforged's backgrounds' `create()` throwing under `new`, now logged and gone on past as in the
 game): "is loaded" PASS, the launch ERROR with the same 8 errors as the engine's, the battle SKIP (`t.days`; the
 engine's FAILs on the days' backgrounds); stress_c `vs VampiresAndSkeletons` passes as on the engine (the
 navigator's `NumPathWaypoints`, `clipPathToDistance`, `popLastWaypoint`, `clearPath` on its path, and
 `storeSpriteColors`/`restoreSpriteColors`/`isStoringColor` as a flag, which darkflight's AI waits on); the 25 tests
-of `thirdparty/` (new to the count; 14 PASS, 10 SKIP, smoke_ssu's battle ERROR and launch ERROR as in the game)
+of `tales/` (new to the count; 14 PASS, 10 SKIP, smoke_ssu's battle ERROR and launch ERROR as in the game)
 have no divergences from the engine. Squirrel 3.0.5's compiler loses a
 compile error's message (`sq30/compiler_error.patch` keeps it, as the game's 3.0.4), and binds `in` and
 `instanceof` tighter: `sq30/in_precedence.patch` puts them back at `&&`'s level, as 3.0.4's (an import of 3.0.4's
