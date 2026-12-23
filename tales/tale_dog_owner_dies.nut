@@ -6,7 +6,7 @@
 // The game's own bug. Ending a turn runs the bro's onTurnEnd(), then drops the first in the turn
 // bar, taken for him. If he bleeds out in there, his dog is let out and put first, so the dog is
 // dropped, the dead bro stays first and the bar is locked for good. Legends since 20.0.5 has
-// its own insertEntity() against such freezes, but it goes by isTurnStarted(), false by onTurnEnd().
+// its own insertEntity() against such freezes, but goes by isTurnStarted(), false by onTurnEnd().
 local function driver(seen) {
     return function () {
         if (!::Tales.inBattle() || ::Tactical.State.isBattleEnded()) return;
