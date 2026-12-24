@@ -150,7 +150,8 @@ saves/loads (`lib/tp_smoke.nut`), all on the newest versions (`mods/VERSIONS.md`
 | Legends + NgGH 3.0.0-beta.90 | fails: `the index 'LegendFavouredEnemyGhoul' does not exist`, then `Simp` (same) | — |
 
 No missing natives showed up in these runs. The two failures are mod incompatibilities a player gets too, so
-`tale_smoke_ssu.nut` and `tale_smoke_nggh.nut` fail by design until those mods are updated.
+the tales run releases that fit: `tale_smoke_nggh.nut` a fork's beta.90 on Legends 19.4 and 3.1.0 on Legends 20,
+`tale_smoke_ssu.nut` the newest SSU.
 
 ## The engine's own tests on this machine
 

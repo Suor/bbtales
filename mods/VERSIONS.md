@@ -30,7 +30,8 @@ Fetched 2026-11-12 (newest releases on that day), unchanged except where noted. 
 | `mod_legends-assets-20.0.9.zip` | Legends assets 20.0.9, required by Legends 20.0.10 | 2026-12-18 | same repo, release 20.0.9 (downloaded) |
 | `mod_stronghold-2.18.1.zip` | Stronghold 2.18.1 (old `::mods_*` API) | 2026-05-03 | GitHub TaroEld/mod_stronghold, gh_assets/411267216 (asset named `mod_stronghold.zip`) |
 | `mod_sellswords_updated_8.5.2.zip` | Sellswords Updated (SSU) 8.5.2 — the last for Legends 19, does NOT boot on Legends 19.4 (see below); 9.0.x needs Legends 20 | 2025-11-15 | GitHub EmoUsedHM01/Sellswords-Updated, gh_assets/316771847 |
-| `mod_nggh_magic_concept_3.0.0-beta.90a-unstable.zip` | NgGH Magic Origins 3.0.0-beta.90 — newest, does NOT boot on Legends 19.4 | 2026-02-25 | GitHub NgGH707/NgGH-Magic-Origins-Mod, gh_assets/362531932 |
+| `mod_nggh_magic_concept-3.1.0.zip` | NgGH Magic Concept 3.1.0 (needs Legends ≥ 20.0.0, MSU ≥ 1.9.0) | 2026-12-06 | Discord Legends, `discord/1579192089043017958-mod_nggh_magic_concept-3.1.0.zip` |
+| `mod_nggh_magic_concept_3.0.0-beta.90a-unstable.zip` | NgGH Magic Origins 3.0.0-beta.90, does NOT boot on Legends 19.4 | 2026-02-25 | GitHub NgGH707/NgGH-Magic-Origins-Mod, gh_assets/362531932 |
 | `mod_guts_dragonslayer-1.0.4.zip` | Guts' Dragonslayer 1.0.4 (Legends submod, no preload: id by `match`; the last with its own DS_* skills) | 2025-06-24 | Discord Legends, `discord/1387107433159065740-mod_guts_dragonslayer_v1.0.4.zip`, renamed for the version |
 | `mod_nggh_magic_concept_3.0.0-beta.90-mnshdw-f7d4079d.zip` | NgGH beta.90 ported to Legends 19.3/19.4 by mnshdw (a Legends contributor), variant `[mnshdw]`; registers 3.0.0-beta.90, needs `mod_legends >= 19.3.0-alpha1` | 2026-08-08 (commit) | GitHub mnshdw/NgGH-Magic-Origins-Mod, branch `fork` at f7d4079d, no release: zipped as the upstream release (`!info brushes gfx mod_nggh scripts ui`) |
 | `mod_Davkul_Rising_Rf_Hd_compat-0.4.zip` | Davkul Rising RF/HD compat 0.4 (Black Pyramid's page) | 2026-11-09 | Nexus 986, `service/sources/nexus/` |
@@ -44,7 +45,7 @@ Not fetched:
 
 - **PTR** (LordMidas' Legends Perk Tree Rework): last release 2021 (v1.0.0, no assets), for Legends 15/16; PTR for
   vanilla became Reforged. Nothing current exists.
-- **SSU / NgGH for current Legends**: no upstream release. Legends 19.3+ is for vanilla 1.5.2
+- **SSU / NgGH for Legends 19.3+**: no upstream release, the next ones need Legends 20. Legends 19.3+ is for vanilla 1.5.2
   (`vanilla(>=1.5.2-3)`); the Legends versions SSU 8.5.2 and NgGH beta.90 were made for (19.2.27 of 2025-11-15,
   19.2.47 of 2026-02-23, per beta.90's release notes) require `vanilla(<1.5.2)`, so they don't run on the installed
   game. Legends' Discord thread title says "Sellswords Updated (SSU) (incompat since 19.3)". On 19.4.23 SSU fails at
