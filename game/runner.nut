@@ -309,7 +309,10 @@ if (::__Tales.Runner.Show) {
         ::__autoplay();
         r.Inside = null;
     }
+    // A raising step of the launch's start would raise again every frame till the time limit
+    if (r.Phase != "tests") r.Inside = "start's " + r.Phase;
     r.step();
+    r.Inside = null;
 }
 
 ::Time.scheduleEvent(::TimeUnit.Real, 1, ::__Tales.Runner.frame, null);
