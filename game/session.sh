@@ -20,7 +20,7 @@ fi
 export STEAM_COMPAT_DATA_PATH="$BBGAME_PFX"
 export STEAM_COMPAT_CLIENT_INSTALL_PATH="$HOME/.local/share/Steam"
 export SteamAppId=365360 SteamGameId=365360
-# Frames uncapped: runner.nut keeps the virtual clock at 60 fps worth a frame. BBGAME_REALTIME=1: at the display's pace.
+# Frames uncapped: runner.nut keeps the virtual clock at 16 ms a frame. BBGAME_REALTIME=1: at the display's pace.
 [ -z "$BBGAME_REALTIME" ] && export vblank_mode=0
 [ -z "$BBGAME_SOUND" ] && export WINEDLLOVERRIDES="winepulse.drv=d;winealsa.drv=d;wineoss.drv=d"
 # No gamepad accessibility helper: nothing reads this display.

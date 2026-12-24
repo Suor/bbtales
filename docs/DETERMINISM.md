@@ -31,7 +31,9 @@ battle.
 - Idle sounds (a unit picked on gaps of virtual time): never.
 - The camera's place and zoom as a battle starts: the map's corner, at 1. The AI waits for the camera to come, and it
   starts from where the battle before left it.
-- The real time of a frame the world is made or loaded in: 13 s, as the original's. Any other frame's is a 60th of a second, however
+- A frame's length: 16 ms. An event's delay counts from whole milliseconds, so with a 60th of a second it came a frame
+  sooner or later by how many frames the launch had run before.
+- The real time of a frame the world is made or loaded in: 13 s, as the original's. Any other frame's is 16 ms, however
   long the machine takes over it.
 - The AI's evaluation budget (5 ms of `Time.getExactTime`, then it yields to the next frame): unlimited.
 - The turn bar learns of the battle's end at once, not on a 50 ms real-time event (another round, a draw, or not).
@@ -48,8 +50,8 @@ battle.
 - A test's start in the world: the next faction to update is the first. A new campaign's start takes the env's own
   frames.
 
-In the original the runner also sets the virtual clock every frame of the tests to what the engine's reads: a 60th of
-a second times the speed since the scripts last set it. The native speed factor comes from the frame under way.
+In the original the runner also sets the virtual clock every frame of the tests to what the engine's reads: 16 ms
+times the speed since the scripts last set it. The native speed factor comes from the frame under way.
 
 ## The same gameplay settings
 

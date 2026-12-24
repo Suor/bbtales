@@ -3,7 +3,7 @@
 //! ```text
 //! bbtales --data DIR --out events.log [--logs DIR] [--saves DIR] [--mod a.zip]...
 //!        [--script file.nut | --tale NAME tale.nut]... [--mode menu|campaign] [--seed S] [--origin scenario.x]
-//!        [--timeout SECS] [--fps 60] [--max-frames N] [--load SAVE | --snapshot SAVE]
+//!        [--timeout SECS] [--fps 62.5] [--max-frames N] [--load SAVE | --snapshot SAVE]
 //! ```
 //!
 //! Mounts only the `data_*.dat` of `--data` plus the given mod zips, boots the main menu,
@@ -67,7 +67,8 @@ fn options() -> Result<Options, String> {
 		seed: "bbtest".into(),
 		origin: "scenario.early_access".into(),
 		timeout: 300.0,
-		fps: 60.0,
+		// 16 ms: an event's delay counts from whole ms, a fraction of one would put it a frame off by the frames before.
+		fps: 62.5,
 		max_frames: 2_000_000,
 		load: None,
 		snapshot: None,

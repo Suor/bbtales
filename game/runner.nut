@@ -215,10 +215,10 @@ if (::__Tales.Runner.Show) {
     }
 }
 
-// Frames run uncapped (vblank off in session.sh), so the virtual clock is sped up by the frame rate over 60: a frame
-// advances it as much as at 60 fps, as in the engine, and battles and world days take as many frames as there.
+// Frames run uncapped (vblank off in session.sh), so the virtual clock is sped up by the frame rate over 62.5: a frame
+// advances it by 16 ms, as in the engine, and battles and world days take as many frames as there.
 // Speeds the scripts set and read stay theirs; the natives get them times the factor, re-applied every frame.
-// During the tests the virtual clock is also set every frame to what the engine's reads: 1/60 s times the speed a
+// During the tests the virtual clock is also set every frame to what the engine's reads: 16 ms times the speed a
 // frame, from where the scripts last set it (the jitter of the frames' real time would decide faction and AI delays).
 ::__Tales.Runner.Clock <- {k = 1.0, last = null, dt = null, speed = ::Time.getVirtualSpeed(), world = ::World.getSpeedMult(), viaWorld = null,
     exact = false, v0 = null, n = 0, baseSpeed = 0.0};
@@ -236,19 +236,19 @@ if (::__Tales.Runner.Show) {
         // A frame's time is known only once it's over: the factor is from recent frames' average, so jitter evens out.
         if (c.last != null && now > c.last) {
             c.dt = c.dt == null ? now - c.last : c.dt * 0.9 + (now - c.last) * 0.1;
-            c.k = ::Math.minf(16.0, ::Math.maxf(1.0, 1.0 / (60.0 * c.dt)));
+            c.k = ::Math.minf(16.0, ::Math.maxf(1.0, 0.016 / c.dt));
             // The frame under way already has its real time: its own factor, should the natives move by it.
-            if (c.exact) c.k = ::Math.minf(32.0, ::Math.maxf(0.1, 1.0 / (60.0 * (now - c.last))));
+            if (c.exact) c.k = ::Math.minf(32.0, ::Math.maxf(0.1, 0.016 / (now - c.last)));
         }
         c.last = now;
         if (c.exact) {
             if (c.v0 == null || c.speed != c.baseSpeed) {
-                c.v0 = c.v0 == null ? ::Time.getVirtualTimeF() : c.v0 + c.n * c.baseSpeed / 60.0;
+                c.v0 = c.v0 == null ? ::Time.getVirtualTimeF() : c.v0 + c.n * c.baseSpeed * 0.016;
                 c.n = 0;
                 c.baseSpeed = c.speed;
             }
             c.n++;
-            setT.call(::Time, c.v0 + c.n * c.baseSpeed / 60.0);
+            setT.call(::Time, c.v0 + c.n * c.baseSpeed * 0.016);
         }
         if (c.viaWorld == true) setW.call(::World, c.world * c.k);
         else if (c.viaWorld == false) setV.call(::Time, c.speed * c.k);

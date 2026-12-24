@@ -33,9 +33,9 @@ WINEPREFIX=$PWD/pfx wineboot -u  # installs Wine Mono into the prefix
 - It loads the scripts at the main menu, starts the campaign through the menu, calls `::__Tales.tick()` every frame,
   and quits when the tests finish: a battle left running, the world state finished, then the main menu's own Quit. A
   game that doesn't quit within 20 s of the runner's `EXIT` row is killed (its log has every row by then).
-- Frames run uncapped (`vblank_mode=0`, a few hundred a second). The runner keeps the game's virtual clock at a 60th of
-  a second a frame (times the speed the scripts set), as the engine's. For that, the speeds `World.setSpeedMult` and
-  `Time.setVirtualSpeed` get are multiplied by the frame rate over 60 (1–16), and the getters return the scripts' own.
+- Frames run uncapped (`vblank_mode=0`, a few hundred a second). The runner keeps the game's virtual clock at 16 ms
+  a frame (times the speed the scripts set), as the engine's. For that, the speeds `World.setSpeedMult` and
+  `Time.setVirtualSpeed` get are multiplied by the frame rate over 62.5 (1–16), and the getters return the scripts' own.
   During the tests the virtual clock is also set every frame to what the engine's reads (`DETERMINISM.md`).
 - So world days and battles take about the frames they take at 60 Hz, in a fraction of the time. Real-time things
   take fewer frames: `TimeUnit.Real` events, UI fades, the 4 s guard on loads (which the runner resets). A wait's frame
@@ -88,7 +88,7 @@ WINEPREFIX=$PWD/pfx wineboot -u  # installs Wine Mono into the prefix
 
 ## Timing
 
-Frames are uncapped and the virtual clock is held to a 60th of a second a frame (above). So `t.frames(n)` is n frames
+Frames are uncapped and the virtual clock is held to 16 ms a frame (above). So `t.frames(n)` is n frames
 of game time, and battles run a few times faster than real time.
 A turn still waits for the turn bar's slides on the page's real-time clock: `--speed` divides their durations
 (through Modern Hooks' late JS), and a battle keeps ~4 s on real time (its end's `TimeUnit.Real` event, screens).

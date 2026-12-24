@@ -30,7 +30,7 @@ and the portraits misleads.
 Code runs a launch as the engine does. It boots the root state and the main menu, starts one campaign from it (or stays
 in the menu), runs the tests in order with the `fresh` reloads from an in-memory save. `t.battle` runs on the flat map
 with the scripted player's autoplay: the AI plays the company with `fight`, `player` is called every frame.
-`t.save`/`t.load` happen at once. `t.frames`/`t.until` count frames: a frame is 1/60 s of the clock and scheduled
+`t.save`/`t.load` happen at once. `t.frames`/`t.until` count frames: a frame is 16 ms of the clock and scheduled
 events, or a battle frame. Log rows and script errors are reported the same.
 
 Two or more envs end with a matrix: per mod pass/fail/skip in each env, then the divergences. A divergence is a stub's
@@ -38,8 +38,8 @@ inaccuracy (code), a map- or timing-dependent outcome, or a bug that shows only 
 every test's status per env, `skips.json` the reasons of its skips, `notrun.json` of its tests' not running.
 
 Watching: launches run one at a time; after the tests the game stays open, and bbtales goes on once you close its
-window. Frames are as fast as the window lets them: VSync off, no frame cap, the virtual clock held to a 60th of a
-second a frame, times `--speed`. `--realtime` gives the display's pace (VSync) and the game's own clock. `--config`
+window. Frames are as fast as the window lets them: VSync off, no frame cap, the virtual clock held to 16 ms
+a frame, times `--speed`. `--realtime` gives the display's pace (VSync) and the game's own clock. `--config`
 puts the engine's settings over bbtales' own (1600×900, UI scale 1.0); the original takes `video.width` and
 `video.height` as its display (default 1280×720), and `t.shot` is that size. The window takes input and focus: it's
 for looking, not for runs. Headless launches never open a window: `ui`'s Chromium has no display connection, `game`
@@ -55,7 +55,7 @@ runs on a KWin and Xwayland of its own.
    float math. A compile error is reported with file:line, and the other files still run.
 3. Campaign mode: runs the `beforeCampaign` functions, presses New Campaign → Start with the seed and origin, answers
    the origin's intro event, pauses the world. MSU's new-campaign settings screen, if shown, is saved as is.
-4. Runs the tests one after another, one scheduler step per frame (1/60 s of game time).
+4. Runs the tests one after another, one scheduler step per frame (16 ms of game time).
 
 The run dir is `work/runs/<stamp>/<n>/`; `saves/` (6.5 MB a save) is deleted once the launch is reported, unless it
 failed or `--keep-saves` is given. The last 20 invocations are kept, and any touched in the last hour, so parallel runs

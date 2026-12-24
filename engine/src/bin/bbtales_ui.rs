@@ -67,7 +67,8 @@ fn options() -> Result<Options, String> {
 		seed: "bbtest".into(),
 		origin: "scenario.early_access".into(),
 		timeout: 300.0,
-		fps: 60.0,
+		// 16 ms: an event's delay counts from whole ms, a fraction of one would put it a frame off by the frames before.
+		fps: 62.5,
 		max_frames: 2_000_000,
 		load: None,
 		snapshot: None,

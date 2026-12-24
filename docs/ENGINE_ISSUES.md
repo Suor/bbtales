@@ -91,7 +91,7 @@ short list is first; `upstream/probes/` holds probes of several.
   the original game does. Assert on `t.result.survivors` instead.
 - `harness::run_past_intro` never settles with MSU/stdlib loaded: they keep real-time events scheduled. bbtales waits
   for the intro event screen instead.
-- Frames are fixed 1/60 s of game time each, not wall time. Real-time throttles (e.g. the world ignoring a load within
+- Frames are fixed 16 ms of game time each, not wall time. Real-time throttles (e.g. the world ignoring a load within
   4 s of the last one) count in frames.
 - The engine's known missing natives are listed in the checkout's `parity/missing_natives.txt`, accepted differences
   in `parity/divergences.txt`. A mod calling a missing native gets a script error.
