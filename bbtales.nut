@@ -56,6 +56,9 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                   AlwaysHideTrees = true, DontAutoEndTurns = true, AutoPauseAfterCity = false, RestoreEquipment = true})
     ::Settings.getGameplaySettings()[k] = v;
 
+// Whether a screenshot has the whole frame: the map and portraits, not only the page.
+::__Tales.drawsAll <- @() ::__Tales.Env == "app" || ::__Tales.Env == "game";
+
 // What this env can't do: `throw ::__Tales.Unsupported("t.days")` ends the test as SKIP, not as a failure.
 ::__Tales.Unsupported <- function (_what) {
     ::__Tales.Skip = _what;
@@ -537,10 +540,12 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         return this.until(@(t) t.js(_code), _maxFrames, "JS " + _code);
     }
 
-    // A PNG of the page as last painted, <run dir>/logs/<_name>.png; its path.
+    // A PNG of the frame as last painted, <run dir>/logs/<_name>.png; its path.
     function shot(_name) {
-        if ("shot" in ::__Tales) return ::__Tales.shot(_name);
-        throw ::__Tales.Unsupported("t.shot: no UI page (--env ui or game)");
+        if (::__Tales.drawsAll()) return ::__Tales.shot(_name);
+        // Not Unsupported: --env auto would skip the test silently
+        throw "t.shot: --env " + ::__Tales.Env
+            + " draws no map nor portraits, run with --env app or game";
     }
 
     // A wait: quits the campaign to the main menu and starts a new one through it, as a launch starts its
@@ -1024,8 +1029,9 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                 local why = "status" in w ? " (" + w.status() + ")" : "";
                 if ("done" in w) w.done();
                 // With the UI page: what it showed then.
-                if ("shot" in ::__Tales) {
-                    why += ", page: " + ::__Tales.shot("timeout_" + ::__Tales.Index) + ", shown: " + ::Tales.repr(::__Tales.js(
+                if (::__Tales.drawsAll()) why += ", page: " + ::__Tales.shot("timeout_" + ::__Tales.Index);
+                if ("js" in ::__Tales) {
+                    why += ", shown: " + ::Tales.repr(::__Tales.js(
                         "Array.prototype.filter.call(document.querySelectorAll('body > div > div'), function (e) { return e.offsetParent !== null; })"
                         + ".map(function (e) { return e.className.split(' ')[0]; })").v);
                 }

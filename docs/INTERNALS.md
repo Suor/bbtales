@@ -17,14 +17,15 @@ line with its env, `statuses.json` has each test under the env it ran in.
 
 | Env | What | Can't do (SKIP) |
 | --- | --- | --- |
-| `code` | codetest (`code/`, its `scenario.nut` drives the tests frame by frame): the game's compiled scripts, the mods (`.nut` and `.cnut`) and `bbtales.nut` in the original's own Squirrel 3.0 VM (3.0.4, `code/sqbb`), over stubbed natives. The real root, main menu, world and tactical states; no world map. `--sq32`: the engine's 3.2 fork, embedded the same way | `t.days` (no world simulation), settlements and other world-map parts, battles off `tactical.plains`, main-menu scenario battles, multi-tile entities, `t.js`/`t.untilJs`/`t.shot` |
-| `engine` | modern-bb-engine headless | `t.js`/`t.untilJs`/`t.shot` |
+| `code` | codetest (`code/`, its `scenario.nut` drives the tests frame by frame): the game's compiled scripts, the mods (`.nut` and `.cnut`) and `bbtales.nut` in the original's own Squirrel 3.0 VM (3.0.4, `code/sqbb`), over stubbed natives. The real root, main menu, world and tactical states; no world map. `--sq32`: the engine's 3.2 fork, embedded the same way | `t.days` (no world simulation), settlements and other world-map parts, battles off `tactical.plains`, main-menu scenario battles, multi-tile entities, `t.js`/`t.untilJs` |
+| `engine` | modern-bb-engine headless | `t.js`/`t.untilJs` |
 | `ui` | the engine with the real page in headless Chromium (The real UI page) | — |
 | `app` | the engine's windowed game (`bb`, built from the engine checkout with `--features ui`) with the real page, drawn on the GPU in a KWin of its own on a virtual output, as `game`. The same runner mod as the original's (`game/runner.nut`) and the page natives of `ui`; `t.shot` is the whole frame, the map under the page | — |
 | `game` | the original game under Proton, headless, no Steam client needed (`ORIGINAL_GAME.md`) | — |
 
 What an env can't do raises `::__Tales.Unsupported("<what>")`: the test ends as SKIP with that reason, unless an assert
-failed before.
+failed before. `t.shot` out of `app` and `game` is an ERROR, not a SKIP: a picture without the map
+and the portraits misleads.
 
 Code runs a launch as the engine does. It boots the root state and the main menu, starts one campaign from it (or stays
 in the menu), runs the tests in order with the `fresh` reloads from an in-memory save. `t.battle` runs on the flat map

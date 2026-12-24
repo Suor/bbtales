@@ -10,7 +10,6 @@ test("mods, the world",
     if ("Hooks" in getroottable()) foreach (id, mod in ::Hooks.getMods()) mods.push(id + " " + mod.getVersionString());
     mods.sort();
     t.probe("mods", mods);
-    t.shot("world");
 });
 
 test("battle, days, save/load", ::Tales.smokeLoop());

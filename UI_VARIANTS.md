@@ -225,10 +225,10 @@ frames (3083/3086 over 3 runs; 1661–3794 before).
 ### Test hooks and errors
 
 `t.js(code)` evaluates JS in the page through the bridge and returns the value as Squirrel (calls the page makes into
-the scripts meanwhile run inline); `t.untilJs(code)` waits for it; `t.shot(name)` saves a PNG of the page (the
-memory frame; real pixels, see `work/runs/*/logs/*.png`). Page errors reach the log as `[Error UI] ConsoleAPI ...` /
+the scripts meanwhile run inline); `t.untilJs(code)` waits for it; `t.shot(name)` is an error here, the
+memory frame has only the page. Page errors reach the log as `[Error UI] ConsoleAPI ...` /
 `[Error UI] JS <url>:<line>: Uncaught ...` and fail the test they happen in (outside tests: the launch). A wait
-that times out saves `timeout_<n>.png` and lists the shown screens.
+that times out lists the shown screens.
 
 ### Results
 
