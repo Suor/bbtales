@@ -67,7 +67,13 @@ def built(crate, out, *args):
         print(f"Cloning the engine into {ENGINE} ...", flush=True)
         if subprocess.run(["git", "clone", "-b", "bbtales", "--recurse-submodules", FORK, ENGINE]).returncode:
             sys.exit("bbtales: cloning the engine failed")
-    if path.exists() and path.stat().st_mtime >= _sources_mtime():
+    # Any other cargo build puts its own variant here: `cargo test` one without the features asked for
+    ours = path.with_name(out + ".bbtales")
+    def variant():
+        st = path.stat()
+        return f"{st.st_ino} {st.st_mtime_ns} {' '.join(args)}"
+    if path.exists() and path.stat().st_mtime >= _sources_mtime() \
+            and ours.exists() and ours.read_text() == variant():
         return path
     print(f"Rebuilding {out} ...", end=" ", flush=True)
     t0 = time.monotonic()
@@ -83,5 +89,6 @@ def built(crate, out, *args):
     if p.returncode:
         sys.exit(f"FAILED\n{p.stderr}")
     path.touch()  # cargo leaves a binary its sources' edits don't change as it was
+    ours.write_text(variant())
     print(f"OK, {time.monotonic() - t0:.0f}s", flush=True)
     return path
