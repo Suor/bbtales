@@ -186,11 +186,86 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     }.setdelegate(::getroottable());
 }
 
-// A mod's smoke tests, "<_prefix>: <_mod> is loaded" and "<_prefix>: battle, days, save/load" (bbtales.py finds
-// their names in the call).
+// A mod's smoke tests, named "<_prefix>: ..." (README, `::Tales`).
 ::Tales.smokeTests <- function (_mod, _prefix = "smoke") {
-    ::__Tales.test(::__Tales.File, _prefix + ": " + _mod + " is loaded", @(t) t.eq(::Tales.hasMod(_mod), true, _mod + " registered"));
-    ::__Tales.test(::__Tales.File, _prefix + ": battle, days, save/load", ::Tales.smokeLoop());
+    local reg = @(_name, _fn, _needs = ["worldgen"])
+        ::__Tales.test(::__Tales.File, _prefix + ": " + _name, {needs = _needs}, _fn);
+    reg(_mod + " is loaded", @(t) t.eq(::Tales.hasMod(_mod), true, _mod + " registered"), []);
+    reg("battle, days, save/load", ::Tales.smokeLoop());
+    reg("recruits, shops, tooltips", ::__Tales.smokeTowns);
+    reg("a second campaign", function (t) {
+        // Reforged's origins of random backgrounds make Modular Vanilla create each settlement,
+        // location and situation while the campaign starts, and drop them
+        local origin = "scenario.rf_random_trio";
+        if (::Const.ScenarioManager.getScenario(origin) == null) origin = "scenario.early_access";
+        yield t.newCampaign({origin = origin});
+        yield ::__Tales.smokeStart(t, origin);
+        t.save("smoke_second");
+        yield t.load("smoke_second");
+        t.eq(::World.Assets.getOrigin().getID(), origin, "origin after load");
+    });
+}
+
+// Origins whose own code throws on the engine alone: Legends' has `Math.rand(1, 100 <= 50)`, the
+// engine refuses the bool, the original takes it.
+::__Tales.BrokenOrigins <- ["scenario.legend_escaped_slaves", "scenario.legends_escaped_slaves"];
+
+// Tests starting a campaign with each origin the game offers, split in _parts to run in parallel.
+::Tales.originTests <- function (_parts = 4) {
+    for (local i = 0; i < _parts; i++) {
+        local part = i;
+        ::__Tales.test(::__Tales.File, "origins, part " + (part + 1) + " of " + _parts,
+                       {needs = ["worldgen"]}, function (t) {
+            local ids = [];
+            foreach (s in ::Const.ScenarioManager.m.Scenarios) {
+                local id = s.getID();
+                if (!s.isValid() || id == "scenario.random" || id == "scenario.tutorial") continue;
+                if (t.env != "game" && ::__Tales.BrokenOrigins.find(id) != null) continue;
+                ids.push(id);
+            }
+            ids.sort();
+            for (local n = part; n < ids.len(); n += _parts) {
+                t.log(ids[n]);
+                yield t.newCampaign({origin = ids[n]});
+                yield ::__Tales.smokeStart(t, ids[n]);
+            }
+        });
+    }
+}
+
+// A wait checking the campaign just started: its origin and company.
+::__Tales.smokeStart <- function (t, _origin) {
+    t.eq(::World.Assets.getOrigin().getID(), _origin, "origin");
+    t.ok(t.roster().len() > 0, _origin + ": nobody in the company");
+    return t.frames(1);
+}
+
+// Tooltips the world map shows of a bro: his background, skills but the active ones, items.
+::__Tales.smokeBro <- function (_bro) {
+    _bro.getBackground().getTooltip();
+    foreach (skill in _bro.getSkills().m.Skills)
+        if (!skill.isHidden() && !skill.isType(::Const.SkillType.Active)) skill.getTooltip();
+    foreach (item in _bro.getItems().getAllItems()) item.getTooltip();
+}
+
+::__Tales.smokeTowns <- function (t) {
+    foreach (bro in t.roster()) ::__Tales.smokeBro(bro);
+    local recruits = 0, goods = 0;
+    foreach (town in ::World.EntityManager.getSettlements()) {
+        town.updateRoster(true);
+        town.updateShop(true);
+        foreach (bro in ::World.getRoster(town.getID()).getAll()) {
+            ::__Tales.smokeBro(bro);
+            recruits++;
+        }
+        foreach (building in town.m.Buildings) {
+            local stash = building != null ? building.getStash() : null;
+            if (stash == null) continue;
+            foreach (item in stash.getItems()) if (item != null) { item.getTooltip(); goods++; }
+        }
+    }
+    t.ok(recruits > 0, "no recruits in the world");
+    t.ok(goods > 0, "no goods in the world");
 }
 
 // The core loop of a smoke test: an AI battle won with nobody lost, 2 days, a save loaded.

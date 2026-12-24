@@ -268,9 +268,26 @@ Brothers who fall die as a player's brothers do: off the roster, items released.
 - `::Tales.inBattle()`, `::Tales.inWorld()`, `::Tales.survivors()`, `::Tales.repr(v)`,
   `::Tales.equal(a, b)`.
 - `::Tales.ctx()` — the current test's `t`, for code that isn't given it.
-- `::Tales.smokeTests(mod, prefix = "smoke")` — a mod's smoke tests: `<prefix>: <mod> is loaded` and `<prefix>:
-  battle, days, save/load` (the company toughened wins an AI battle with nobody lost, 2 days pass, a save loads). A
-  smoke tale is its header and this call.
+- `::Tales.smokeTests(mod, prefix = "smoke")` — a mod's smoke tests: `<mod> is loaded`; `battle, days, save/load`
+  (the company toughened wins an AI battle with nobody lost, 2 days pass, a save loads); `recruits, shops, tooltips`
+  (every town's are rolled anew, their tooltips built); `a second campaign` (another start in the session, by an
+  origin of random backgrounds where there is one, saved and loaded).
+- `::Tales.originTests(parts = 4)` — a campaign started with every origin the game offers: for mods adding origins or
+  changing how a company, bros or settlements are made.
+
+A smoke tale is its header and these calls, its matrix every overhaul the mod supports, at their newest versions:
+
+```squirrel
+// mode: campaign seed=bbtest-battle fresh=1
+// matrix: vanilla, reforged, hardened, legends-19, legends-20
+// mods: mod_x@dev stdlib@dev
+//       reforged: mod_reforged
+//       hardened: mod_hardened
+//       19: mod_legends~=19.4
+//       20: mod_legends
+
+::Tales.smokeTests("mod_x");
+```
 
 ### Helpers: `::Tales`
 

@@ -30,8 +30,13 @@ class ::Stub {
     Stage = null
     factor = @(_name) ::Tales.Factors.find(_name) != null
     smokeTests = function (_mod, _prefix = "smoke") {
-        ::__Tales.test(_prefix + ": " + _mod + " is loaded", null);
-        ::__Tales.test(_prefix + ": battle, days, save/load", null);
+        foreach (name in [_mod + " is loaded", "battle, days, save/load",
+                          "recruits, shops, tooltips", "a second campaign"])
+            ::__Tales.test(_prefix + ": " + name, null);
+    }
+    originTests = function (_parts = 4) {
+        for (local i = 1; i <= _parts; i++)
+            ::__Tales.test("origins, part " + i + " of " + _parts, null);
     }
 }.setdelegate(::__lenient);
 // "@f1,f2": the next tale's factors; "~ru": its language; "^a,b": its stages, the last factor its own; "=i": the next
