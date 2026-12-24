@@ -1923,7 +1923,8 @@ def main():
         matrix(cols, results)
     (runs / stamp).mkdir(parents=True, exist_ok=True)
     (runs / stamp / "mods.lock").write_text(json.dumps(
-        [{"col": l.col, "env": l.env, "files": [label(f) for f in l.files], "mods": [e.lock() for e in l.entries]}
+        [{"col": l.col, "env": l.env, "files": [label(f) for f in l.files],
+          "snapshot": l.snapshot, "mods": [e.lock() for e in l.entries]}
          for l in launches], indent=1))
     (runs / stamp / "statuses.json").write_text(json.dumps(results, indent=0, sort_keys=True))
     (runs / stamp / "skips.json").write_text(json.dumps(skips, indent=0, sort_keys=True))

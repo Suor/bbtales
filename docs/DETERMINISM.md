@@ -106,8 +106,8 @@ goes.
   game key's). Then 2 days matched ~600 draws (the paused faction updates). After that a party's `roam_order`
   re-targeted on arriving in the original first. Its position comes from the frame's native movement, by the frame's
   real time times the speed, which the runner can only aim at. Without the shared snapshot each env's campaign start
-  differs (the timers a save doesn't keep, the intro's real-time second): they part at draw 11 or 12 (2 runs,
-  2026-11-13). `--parity` asserts 10
+  differs (the timers a save doesn't keep, the intro's real-time second): they part at draw 4 to 12. `--parity`
+  shares it and asserts the 22 draws of the factions before the first party's order
   ([Enduriel/modern-bb-engine#6](https://github.com/Enduriel/modern-bb-engine/issues/6)).
 - **Code an env calls on its own timing** still draws there: a mod's real-time events, UI callbacks. `--draws` shows
   them.

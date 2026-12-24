@@ -208,7 +208,8 @@ or CPU, and without layout, paint and the mouse a test could fail there that pas
   what `::Tales.recruit` relies on in each (`ENGINE_ISSUES.md`);
 - a battle's RNG rows (draw count and hash) differ between the two. It prints the first draw where they part, with
   both call sites (`rngdiff.py`);
-- `vanilla_days.nut` parts before draw 10 (`DETERMINISM.md`, "Not pinned");
+- `vanilla_days.nut`, both envs loading the engine's campaign, parts in its first 22 draws (`DETERMINISM.md`,
+  "Not pinned");
 - `settings.nut` fails in any of code, engine, ui, game;
 - 4 engine launches of `start_state.nut` differ in a `STATE` or `RNG` row (Isolation).
 

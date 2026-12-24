@@ -1,4 +1,4 @@
-// mode: campaign seed=determinism
+// mode: campaign seed=determinism fresh=0
 // mods: mod_msu stdlib@dev
 
 // Dumps the world at the campaign start and days later, and logs every reseed and Math.rand() with the draw

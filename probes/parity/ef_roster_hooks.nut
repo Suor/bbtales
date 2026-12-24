@@ -4,7 +4,7 @@
 // master's 4th talent) in create() of the rosters World.getRoster/getPlayerRoster return, not World.createRoster's;
 // getRoster of a missing id raises in the original.
 beforeCampaign(function () {
-    ::getModSetting("mod_elite_few", "selectMode").set("all");
+    ::getModSetting("mod_elite_few", "multiplier").set("all");
 });
 test("paths", function (t) {
     local talents = function (b) { local n = 0; foreach (x in b.m.Talents) if (x > 0) n++; return n; };

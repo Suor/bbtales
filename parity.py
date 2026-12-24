@@ -7,8 +7,11 @@ import rngdiff
 from config import HERE, WORK
 
 PARITY = HERE / "probes/parity"
-# A days test: the draws the envs must match through.
-DAYS = {"vanilla_days::two days": 10}
+SNAPSHOTS = WORK / "snapshots"
+DAYS = PARITY / "vanilla_days.nut"
+# The factions' draws, all there are till the first party on the map gets an order: it moves by the original's real
+# time of a frame.
+DAYS_DRAWS = 22
 REPEAT = 4
 
 
@@ -40,6 +43,14 @@ def by_test(dirs):
     return tests
 
 
+def share_start(run):
+    """Gives the original the engine's snapshot of a run's campaign: a campaign each made itself differs in the
+    factions' timers. The tale's seed is its own, so no other launch loads it."""
+    keys = {l["env"]: l["snapshot"] for l in json.loads((run / "mods.lock").read_text())}
+    for ext in (".nut", ".sav"):
+        shutil.copy(SNAPSHOTS / (keys["engine"] + ext), SNAPSHOTS / (keys["game"] + ext))
+
+
 def main():
     extra = sys.argv[1:]
     failed = []
@@ -47,7 +58,7 @@ def main():
     # The original's vanilla launch (two battles and days, every draw logged) took 200 s on a busy machine.
     # Both from the same kind of start: the game's default snapshot differs from a fresh campaign.
     ok, run = bbtales(["--env", "engine,game", "--draws", "--timeout", "900", "--snapshot", *extra],
-                      sorted(f for f in PARITY.glob("*.nut") if f.stem not in ("settings", "start_state")))
+                      sorted(f for f in PARITY.glob("*.nut") if f.stem not in ("settings", "start_state", DAYS.stem)))
     if not ok:
         failed.append("engine,game: a test failed")
     if run:
@@ -58,11 +69,24 @@ def main():
             failed.append(f"engine,game: tests logged {sorted(eng)} and {sorted(game)}, ran {sorted(ran)}")
         for name in [n for n in sorted(ran & set(eng) & set(game)) if eng[n]["rng"] or game[n]["rng"]]:
             same, part = rngdiff.compare(name, eng[name], game[name])
-            if name in DAYS:
-                if not same and part is not None and part < DAYS[name]:
-                    failed.append(f"{name}: parts at draw {part}, matched through {DAYS[name]} before")
-            elif not same:
+            if not same:
                 failed.append(f"{name}: the engine's and the game's draws differ")
+
+    print("\n== parity: world days from the same campaign")
+    days = lambda: bbtales(["--env", "engine,game", "--draws", "--snapshot", *extra], [DAYS])
+    ok, run = days()
+    if ok:
+        share_start(run)
+        ok, run = days()
+    if not ok:
+        failed.append("vanilla_days: a test failed")
+    else:
+        envs = launches(run)
+        eng, game = by_test(envs["engine"]), by_test(envs["game"])
+        for name in eng:
+            same, part = rngdiff.compare(name, eng[name], game[name])
+            if not same and (part is None or part <= DAYS_DRAWS):
+                failed.append(f"{name}: parts at draw {part}, the first {DAYS_DRAWS} are to match")
 
     print("\n== parity: settings in every env")
     if not bbtales(["--env", "code,engine,ui,game", *extra], [PARITY / "settings.nut"])[0]:
