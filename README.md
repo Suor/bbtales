@@ -412,7 +412,7 @@ Another language's files go over en's.
 
 `--lang ru` runs everything in it: each mod as its `[russian]` build where the store has one that fits the
 requirements, else its default one. `--lang en,ru` runs everything once per language, a column each; `--lang all` in
-`en` and every configured one. A file with `// langs: ru` runs only in those, a SKIP if the run has none of them;
+`en` and every configured one. A file with `// langs: ru` runs only in those, in its first if the run has none of them;
 `--lang all` stops if the config lacks one. The variant is known to every run, so `mod_msu[russian]` in a header works
 without `--lang` too. Each language's launches get a data dir of their own, `work/gamedata-<code>`: symlinks to its
 files, printed at the start of a run.

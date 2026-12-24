@@ -122,6 +122,15 @@ def test_many_tales(tmp_path, monkeypatch):
     assert [bbtales.test_names(f) for f in files] == [[f"t{i}"] for i in range(300)]
 
 
+def test_run_langs(tmp_path):
+    any_, ru = tmp_path / "tale_any.nut", tmp_path / "tale_ru.nut"
+    any_.write_text("// mode: menu\n")
+    ru.write_text("// mode: menu\n// langs: ru de\n")
+    runs = [["en"], ["ru"], ["en", "de"], ["en", "fr"]]
+    assert [bbtales.langs_in(any_, r) for r in runs] == runs
+    assert [bbtales.langs_in(ru, r) for r in runs] == [["ru"], ["ru"], ["de"], ["ru"]]
+
+
 def test_names_by_lang(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(bbtales.CODETEST))
     f = Tale(tale(tmp_path, """\

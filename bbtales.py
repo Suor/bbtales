@@ -448,6 +448,12 @@ def langs(path: Path):
     return [n for value in head(path, "langs") for n in value.split()]
 
 
+def langs_in(path: Path, run_langs):
+    """Those of the run's languages the file runs in, or its own first one: no file is left out."""
+    own = langs(path)
+    return [l for l in run_langs if not own or l in own] or own[:1]
+
+
 def allowed_errors(path: Path):
     """Regexes from `// allow-errors: REGEX` header lines: expected errors outside tests."""
     return head(path, "allow-errors")
@@ -1304,7 +1310,7 @@ def main():
     ap.add_argument("--lang", default="en",
                     help="the game's languages, comma-separated, each a [lang.<code>] of the config (README, "
                          "\"Languages\"), en the game's own; all = en and every configured one: a run of everything per "
-                         "language, but files whose `// langs:` lacks it")
+                         "language; a file whose `// langs:` has none of them runs in its first")
     ap.add_argument("--lock", type=Path, help="mount exactly the mods of a previous run's mods.lock (or its run dir)")
     ap.add_argument("--isolate", action="store_true", help="one launch per test (slower, no shared state)")
     ap.add_argument("--snapshot", action=argparse.BooleanOptionalAction,
@@ -1373,11 +1379,14 @@ def main():
     run_langs = [l for l in known if l != "installed"] if args.lang == "all" else args.lang.split(",")
     if bad := [l for l in run_langs if l not in known]:
         sys.exit(f"bbtales: --lang {bad[0]}: no [lang.{bad[0]}] in the config (README, \"Languages\")")
-    if args.lang == "all" and (bad := [(f, l) for f in args.files for l in langs(f) if l not in known]):
+    # The run's languages, then those only some files are in.
+    all_langs = list(dict.fromkeys(run_langs + [l for f in args.files for l in langs_in(f, run_langs)]))
+    if bad := [(f, l) for f in args.files
+               for l in (langs(f) if args.lang == "all" else langs_in(f, run_langs)) if l not in known]:
         sys.exit(f"bbtales: {label(bad[0][0])} runs in {bad[0][1]}: no [lang.{bad[0][1]}] in the config")
-    lang_cfg = {l: store.LANGS.get(l, {}) for l in run_langs}
+    lang_cfg = {l: store.LANGS.get(l, {}) for l in all_langs}
     lang_data = {}
-    for l in run_langs:
+    for l in all_langs:
         ns = lang_files(l)
         lang_data[l] = (ns, shadow_data(ns, f"gamedata-{l}"))
         if args.verbose:
@@ -1388,7 +1397,7 @@ def main():
     codetest.interpreter()  # a rebuild says so on its own line
     where = Path(args.files[0] if len(args.files) == 1 else ".").resolve().name
     print(f"Collecting tales in {where} ...", end=" ", flush=True)
-    collect_names([f.in_lang(l) for l in run_langs for f in args.files])
+    collect_names([f.in_lang(l) for f in args.files for l in langs_in(f, run_langs)])
 
     def picked_by_only(f):
         return [n for n in test_names(f) if args.only in f"{stem(f)}::{n}"]
@@ -1402,10 +1411,8 @@ def main():
             return test_names(f)
         return picked_by_only(f)
 
-    ntests = len({(label(f), n) for f in args.files for l in run_langs for n in names(f.in_lang(l))})
-    # A test runs once per language it's in, a SKIP once if in none of them.
-    nruns = sum(len(names(f.in_lang(l))) for f in args.files
-                for l in [l for l in run_langs if not langs(f) or l in langs(f)] or run_langs[:1])
+    ntests = len({(label(f), n) for f in args.files for l in langs_in(f, run_langs) for n in names(f.in_lang(l))})
+    nruns = sum(len(names(f.in_lang(l))) for f in args.files for l in langs_in(f, run_langs))
     print(f"{len(args.files)} tales, {ntests} tests" + (f" in {', '.join(run_langs)}: {nruns}" if len(run_langs) > 1 else ""),
           flush=True)
     if args.watch:
@@ -1498,21 +1505,14 @@ def main():
 
     picked = {}  # auto: (env, file): the names of the file's tests that start in env
     cols = []
-    for lang, combo in itertools.product(run_langs, combos):
+    for lang, combo in itertools.product(all_langs, combos):
         tag = " ".join([lang] * (len(run_langs) > 1) + [o.text for o in combo if len(by_id[o.id]) > 1])
         for f in args.files:
+            if lang not in langs_in(f, run_langs):
+                continue
             f = f.in_lang(lang)
             mode, seed, origin, fresh, mods, launch, free, fspeed = header(f)
             mods = apply_overrides(with_lang_mods(mods, lang), combo, factor_mod_ids(f))
-            if (fl := langs(f)) and lang not in fl:
-                # In none of the run's languages: a SKIP once, not a file left out silently.
-                if lang == run_langs[0] and not set(fl) & set(run_langs):
-                    for env in [e for e in envs if e in f.envs][:1 if auto else None]:
-                        col = f"{env} {tag}".strip()
-                        if col not in cols:
-                            cols.append(col)
-                        skipped.setdefault(col, []).append((f, [f"--lang {','.join(fl)}"]))
-                continue
             for env in envs:
                 if env not in f.envs:
                     continue
