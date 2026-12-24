@@ -1,7 +1,9 @@
 // mode: campaign seed=bbtest-battle fresh=1
-// mods: mod_msu@../../3rdparty/msu
+// mods: mod_msu
 
-test("a blueprint's description has no item type prefix, the item's keeps it", function (t) {
+// Fixed by https://github.com/MSUTeam/MSU/pull/520
+test("a blueprint's description has no item type prefix, the item's keeps it", {xfail = "till MSU#520 is released"},
+     function (t) {
     ::MSU.Mod.ModSettings.getSetting("ExpandedItemTooltips").set(true);
     local blueprint = ::new("scripts/crafting/blueprints/smoke_bomb_blueprint");
     local item = ::new("scripts/items/tools/smoke_bomb_item");

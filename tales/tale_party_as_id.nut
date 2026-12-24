@@ -1,4 +1,5 @@
 // mode: campaign seed=bbtest-battle fresh=1
+// needs: worldgen
 
 // Vanilla's warlord contract keeps the party itself where its ID belongs
 // (UnitsSpawned.push(party)), as a few more contracts do. A save and the contract's update
