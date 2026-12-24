@@ -227,12 +227,12 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			std::process::exit(124);
 		});
 	}
-	let real_time = real_time::RealTime::new(1000.0 / o.fps);
+	let real_time = real_time::RealTime::new(1000.0 / o.fps, engine.vm_mut());
 	let step = || -> Result<(), (u8, String)> {
 		if timed_out.load(Ordering::Relaxed) {
 			return Err((124, "timed out".into()));
 		}
-		real_time.frame(|ms| harness::run_frame(&engine, ms)).map_err(|e| (3, e))
+		harness::run_frame(&engine, real_time.next_frame()).map_err(|e| (3, e))
 	};
 	let eval = |expr: &str| tactical_player::eval_i64(&engine, &format!("({expr}) ? 1 : 0")).ok().flatten() == Some(1);
 	let script = |src: &str, name: &str| engine.run_script(src, name).map_err(|e| (3u8, format!("{name}: {e}")));
@@ -242,6 +242,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	engine.modules().set_script_errors(squirrel_bb::ScriptErrors::GoOn);
 	harness::boot_menu(&engine).map_err(boot)?;
 	harness::install_autoplay(&engine).map_err(boot)?;
+	script(real_time::WATCH_WORLD, "real time")?;
 	// Booted: a script error in the states' hooks is logged and the game goes on, as the original's.
 	engine.set_script_errors(squirrel_bb::ScriptErrors::GoOn);
 	for _ in 0..30 {

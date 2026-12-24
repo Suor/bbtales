@@ -286,6 +286,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		tales.set("shot", shot);
 		root.set("__Tales", tales);
 	}
+	let real_time = real_time::RealTime::new(1000.0 / o.fps, engine.vm_mut());
 	let session = &*session;
 	let engine = session.engine();
 	{
@@ -303,7 +304,6 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			std::process::exit(124);
 		});
 	}
-	let real_time = real_time::RealTime::new(1000.0 / o.fps);
 	let page_frame = Duration::from_secs_f64(1.0 / std::env::var("BBTALES_UI_FPS").ok().and_then(|v| v.parse().ok()).unwrap_or(30.0));
 	// The game's time (ms), and when the page's next timer is due on it; none before the
 	// page goes on the game's clock.
@@ -317,7 +317,8 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		if timed_out.load(Ordering::Relaxed) {
 			return Err((124, "timed out".into()));
 		}
-		let frame_ms = real_time.frame(|ms| session.step_unparked(ms).map(|_| ms)).map_err(|e| (3, e))?;
+		let frame_ms = real_time.next_frame();
+		session.step_unparked(frame_ms).map_err(|e| (3, e))?;
 		let (now, due) = clock.get();
 		let now = now + frame_ms;
 		let mut due = due;
@@ -353,6 +354,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	engine.modules().set_script_errors(squirrel_bb::ScriptErrors::GoOn);
 	session.boot_menu().map_err(boot)?;
 	harness::install_autoplay(engine).map_err(boot)?;
+	script(real_time::WATCH_WORLD, "real time")?;
 	// Booted: a script error in the states' hooks is logged and the game goes on, as the original's.
 	engine.set_script_errors(squirrel_bb::ScriptErrors::GoOn);
 	// From here the page runs on the game's clock.

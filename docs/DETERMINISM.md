@@ -29,6 +29,8 @@ battle.
 - A new campaign's faction updates while paused (`IsRunningUpdatesWhilePaused`): off for the battle, whose start
   takes the UI's frames.
 - Idle sounds (a unit picked on gaps of virtual time): never.
+- The real time of a frame the world is made or loaded in: 13 s, as the original's. Any other frame's is a 60th of a second, however
+  long the machine takes over it.
 - The AI's evaluation budget (5 ms of `Time.getExactTime`, then it yields to the next frame): unlimited.
 - The turn bar learns of the battle's end at once, not on a 50 ms real-time event (another round, a draw, or not).
 - Draws that answer without drawing (`a` of `rand(a, b)`):
