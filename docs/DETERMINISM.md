@@ -29,6 +29,8 @@ battle.
 - A new campaign's faction updates while paused (`IsRunningUpdatesWhilePaused`): off for the battle, whose start
   takes the UI's frames.
 - Idle sounds (a unit picked on gaps of virtual time): never.
+- The camera's place and zoom as a battle starts: the map's corner, at 1. The AI waits for the camera to come, and it
+  starts from where the battle before left it.
 - The real time of a frame the world is made or loaded in: 13 s, as the original's. Any other frame's is a 60th of a second, however
   long the machine takes over it.
 - The AI's evaluation budget (5 ms of `Time.getExactTime`, then it yields to the next frame): unlimited.

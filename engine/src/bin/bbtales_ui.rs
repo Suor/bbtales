@@ -219,6 +219,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		cef_log: o.logs.as_ref().map(|l| l.join("cef.log")),
 		// Moves paced over virtual time, as the original's.
 		battle_motion: squirrel_bb::BattleMotion::Timed,
+		battle_camera: squirrel_bb::BattleCamera::Glides,
 		..HostConfig::default()
 	};
 	// Boxed: the natives below hold its address.

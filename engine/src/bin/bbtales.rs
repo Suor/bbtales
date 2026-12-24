@@ -173,7 +173,12 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		})));
 	}
 	// Moves paced over virtual time, as the original's (`travel` answers true a frame at a time until it lands).
-	let mut engine = harness::open_mounted(&o.data, archives, |c| c.battle_motion = squirrel_bb::BattleMotion::Timed).map_err(io)?;
+	// The camera glides too, and the AI waits for it.
+	let mut engine = harness::open_mounted(&o.data, archives, |c| {
+		c.battle_motion = squirrel_bb::BattleMotion::Timed;
+		c.battle_camera = squirrel_bb::BattleCamera::Glides;
+	})
+	.map_err(io)?;
 	if let Some(saves) = &o.saves {
 		std::fs::create_dir_all(saves).map_err(io)?;
 		engine.saves().set_directory(saves.clone());

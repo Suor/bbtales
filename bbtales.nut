@@ -815,6 +815,10 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     ai.AllottedTimePerEvaluationRun = 1.0e9;
     // A new campaign's factions update every paused frame, and the frames to the battle's start are the UI's.
     ws.m.IsRunningUpdatesWhilePaused = false;
+    // The AI waits for the camera, which starts from where the battle before left it: from the corner instead.
+    local camera = ::Tactical.getCamera();
+    camera.Zoom = 1.0;
+    camera.setPos(::createVec(0, 0));
     // The map draws from the stream as it was when the tactical state began: from the test's seed instead, reseeded at
     // the battle's template (its patches get theirs from it too).
     local seeded = {done = false};
