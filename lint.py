@@ -546,6 +546,14 @@ def analyze(dumps, natives=None):
     return facts
 
 
+def argument(fn, pc, reg):
+    """The function literal in the register at the call at `pc`, or None."""
+    for x in reversed(fn["ins"][:pc]):
+        if reg in writes(x):
+            return fn["funcs"][x[2]] if x[0] == CLOSURE else None
+    return None
+
+
 def lint_fn(fn, findings, facts, recv_kind):
     ins = fn["ins"]
     for pc, name, (op, a0, a1, a2, a3), recv in fn["_calls"]:
@@ -568,6 +576,10 @@ def lint_fn(fn, findings, facts, recv_kind):
             findings.append((line, "case-range", f"`{name}` takes no range in 3.0"))
         elif name in ("filter", "map") and of == "table":
             findings.append((line, "table-method", f"tables have no {name}() in 3.0"))
+        elif name in ("map", "apply") and a3 == 2 and (cb := argument(fn, pc, a2 + 1)) and \
+                cb["required"] > 2:
+            findings.append((line, "map-params", f"`{name}` passes the value only in 3.0: a function "
+                             "requiring more parameters throws"))
     if fn["generator"]:
         for pc, (op, a0, a1, a2, a3) in enumerate(ins):
             if op != CLOSURE:

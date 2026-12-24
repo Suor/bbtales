@@ -47,6 +47,10 @@ static void dump(std::string &out, SQFunctionProto *f)
 	out += "{\"name\":";
 	json_obj_str(out, f->_name);
 	out += f->_bgenerator ? ",\"generator\":true" : ",\"generator\":false";
+	// Parameters a call must give, `this` among them; variadic ones take any number more
+	snprintf(b, sizeof(b), ",\"required\":%d,\"varargs\":%s",
+		(int)(f->_nparameters - f->_ndefaultparams), f->_varparams ? "true" : "false");
+	out += b;
 	out += ",\"lits\":[";
 	for (SQInteger i = 0; i < f->_nliterals; i++) { if (i) out += ','; json_obj_str(out, f->_literals[i]); }
 	out += "],\"locals\":[";

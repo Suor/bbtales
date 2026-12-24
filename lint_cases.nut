@@ -20,6 +20,14 @@ local n = "ff".tointeger(16);                           // expect: tointeger-bas
 local up = "ab".toupper();
 local up1 = "ab".toupper(0, 1);                         // expect: case-range
 local evens = a.filter(@(_, v) v % 2 == 0);
+local doubled = a.map(@(v) v * 2);
+local indexed = a.map(@(v, i) v + i);                   // expect: map-params
+local optional = a.map(@(v, i = 0) v + i);
+local rest = a.map(function (...) { return vargv.len(); });
+local unknown = function (_list) { return _list.map(@(v, i) i); };  // expect: map-params
+local ownMap = {map = @(_f) _f(1, 2)};
+ownMap.map(@(v, i) v + i);
+a.apply(@(v, i) v + i);                                 // expect: map-params
 local small = {x = 1, y = 2}.filter(@(_, v) v < 2);     // expect: table-method
 local lit = {x = 1};
 local mapped = lit.map(@(v) v);                         // expect: table-method
