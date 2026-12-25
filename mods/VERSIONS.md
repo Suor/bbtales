@@ -40,6 +40,7 @@ Fetched 2026-11-12 (newest releases on that day), unchanged except where noted. 
 | `mod_sato_balance-2.3.1.zip` | Sato's Balance Mod 2.3.1 (for hackflows_perks HP-KB2) | — | GitHub release asset, `service/sources/gh_assets/489788522-sato_balance_2.3.1.zip` |
 | `BackgroundBonuses-1.16.1.zip` | Background Bonuses 1.16.1 (for Fixes' free perks) | 2026-08-24 | Nexus 830, the game's data dir |
 | `mod_nonhuman_recruits-1.4.1.zip` | Non-Human Recruits 1.4.1 (for Autopilot KB39) | 2026-12-18 | Nexus 1326 file 9005 |
+| `mod_nonhuman_recruits-1.6.0-ru.zip` | Non-Human Recruits 1.6.0, Russian build (for Nicknames) | 2026-12-23 | Nexus 1326 |
 
 Not fetched:
 
