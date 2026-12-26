@@ -1695,7 +1695,7 @@ def main():
     queue = sorted((k for k in pending if names(k[1])), key=order_key)
     got = {k: ([], []) for k in pending}
     running = {}  # (col, file): its launches still running
-    streamed = {}  # (col, file): [Live, rows printed]
+    streamed = {}  # (col, file): (Live, names printed)
 
     def track(l):
         for tf in l.files:
@@ -1712,7 +1712,7 @@ def main():
 
     for l in launches:
         track(l)
-    shown = []  # [Live, rows printed] of the file at the queue's head
+    shown = []  # Live, names printed of the file at the queue's head
 
     def next_env(f, env):
         return first_env(f, AUTO.index(env) + 1) if auto else None
@@ -1733,14 +1733,19 @@ def main():
         failures.extend((heads.get(test, f"{fname(*k)}::{test}"), lines)
                         for _, test, st, _, lines, _ in rows if st not in ("PASS", "SKIP", "XFAIL"))
 
+    def add_new(live, printed, rows):
+        """Launches of a file in parallel finish in any order: by names, not by count."""
+        new = [r for r in rows if r[1] not in printed]
+        printed.update(r[1] for r in new)
+        live.add(new)
+
     def stream(stop=False):
         """-v: each test's line as it finishes, whatever file it's in (in order with -j1: launches run in it)."""
         for k in list(queue):
             rows = rows_of(k)
             if k not in streamed:
-                streamed[k] = [Live(fname(*k), 1, progress), 0]
-            streamed[k][0].add(rows[streamed[k][1]:])
-            streamed[k][1] = len(rows)
+                streamed[k] = Live(fname(*k), 1, progress), set()
+            add_new(*streamed[k], rows)
             if not pending[k] or stop:
                 streamed[k][0].end(got[k][1])
                 close(k, rows)
@@ -1785,9 +1790,8 @@ def main():
                 queue.pop(0)
                 continue
             if not shown:
-                shown[:] = [Live(fname(*k), min(args.verbose, 1), progress), 0]
-            shown[0].add(rows[shown[1]:])
-            shown[1] = len(rows)
+                shown[:] = [Live(fname(*k), min(args.verbose, 1), progress), set()]
+            add_new(*shown, rows)
             if pending[k] and not stop:
                 return
             shown[0].end(got[k][1])
