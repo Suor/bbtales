@@ -58,8 +58,8 @@ runs on a KWin and Xwayland of its own.
 4. Runs the tests one after another, one scheduler step per frame (16 ms of game time).
 
 The run dir is `work/runs/<stamp>/<n>/`; `saves/` (6.5 MB a save) is deleted once the launch is reported, unless it
-failed or `--keep-saves` is given. The last 20 invocations are kept, and any touched in the last hour, so parallel runs
-don't delete each other's.
+failed or `--keep-saves` is given. The last 100 invocations are kept, any
+touched in the last hour and those still running, so parallel runs don't delete each other's.
 
 The GPU: every launch runs under `intel_gpu.sh`: in `bwrap`, the NVIDIA device nodes are `/dev/null` and `/dev/dri`
 holds only Intel's. Opening an NVIDIA node wakes the dGPU from runtime suspend (RTD3), and on this laptop that has hung

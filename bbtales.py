@@ -1292,9 +1292,9 @@ def matrix(envs, results):
     return div
 
 
-def prune_runs(runs):
-    # Keep the last 20 invocations' run dirs, any touched in the last hour, and those still running
-    for old in sorted(runs.iterdir())[:-20]:
+def prune_runs(runs, keep=100):
+    # Keep the last invocations' run dirs, any touched in the last hour, and those still running
+    for old in sorted(runs.iterdir())[:-keep]:
         alive = Path("/proc", old.name.rsplit("-", 1)[-1]).exists()
         if not alive and time.time() - old.stat().st_mtime > 3600:
             shutil.rmtree(old, ignore_errors=True)

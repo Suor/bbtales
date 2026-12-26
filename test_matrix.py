@@ -155,5 +155,5 @@ def test_prune_runs_spares_running(tmp_path):
     for name in names:
         (tmp_path / name).mkdir()
         os.utime(tmp_path / name, (0, 0))
-    bbtales.prune_runs(tmp_path)
+    bbtales.prune_runs(tmp_path, 20)
     assert sorted(p.name for p in tmp_path.iterdir()) == [names[0]] + names[2:]
