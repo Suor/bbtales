@@ -457,10 +457,8 @@ Tests of one launch share the game: the world, the roster, globals, hooks they i
 ## Speed
 
 - `--speed instant` (the default; in `engine` only, the other envs run it at 1): `t.battle` goes as at 1, draw for
-  draw, but the frames it only waits in (for the AI's delays, moves, the camera) run no scripts. With a
-  `player` every frame runs, unless `t.battle` is given `idles = true`: for one acting only on a unit's turn, as
-  Autopilot's. In `t.until` and `t.frames` every frame always runs. `speed=1` on the mode line is for a mod counting a
-  battle's frames itself.
+  draw, but the frames it only waits in (for the AI's delays, moves, the camera) run no scripts, a `player`
+  neither. `t.until` and `t.frames` run every frame. `speed=1` on the mode line is for counting a battle's frames.
 - `--speed N` (or `combat=N,world=M`, or `speed=` in the mode line) speeds battles and `t.days` up as Swifter does.
   It may make another battle: at 4 and up a unit still in flight lands after the next one has moved. A mod doing the
   same (Swifter itself) ends the test with that reason: put `speed=1` on such a tale's mode line.
