@@ -1,5 +1,5 @@
 """Where the runner finds things: defaults that work anywhere, each overridable in bbtales.toml (README, "Setup")."""
-import functools, glob, os, re, subprocess, sys, time, tomllib
+import functools, glob, hashlib, os, re, shutil, subprocess, sys, time, tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -54,6 +54,32 @@ def _sources_mtime():
     return newest
 
 
+def built_by_profile(cmd, env, path):
+    """The headless binary by clang with the VM's profile (engine/pgo/pgo.py), for less CPU.
+    False where it can't be built so: no clang or lld, or older ones."""
+    if not (shutil.which("clang") and shutil.which("ld.lld")):
+        return False
+    # Of its own: other flags would have the engine's builds and these redo each other's.
+    target = ENGINE / "target/pgo"
+    # Named by its content: cargo rebuilds the VM when the flags change, not the file they name.
+    data = (HERE / "engine/vm.profdata").read_bytes()
+    profile = target / f"vm-{hashlib.sha256(data).hexdigest()[:12]}.profdata"
+    target.mkdir(parents=True, exist_ok=True)
+    profile.write_bytes(data)
+    c = f"-fprofile-use={profile} -flto=thin -Wno-profile-instr-out-of-date"
+    env = dict(env, CC="clang", CXX="clang++", CFLAGS=c, CXXFLAGS=c, CARGO_TARGET_DIR=str(target),
+               RUSTFLAGS="-Clinker-plugin-lto -Clinker=clang -Clink-arg=-fuse-ld=lld")
+    if subprocess.run(cmd, cwd=ENGINE, env=env, capture_output=True).returncode:
+        print("not by its profile, plain ...", end=" ", flush=True)
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Replaced, not written over: a run may be on the old one.
+    new = path.with_name(path.name + ".new")
+    shutil.copy2(target / "release" / path.name, new)
+    new.replace(path)
+    return True
+
+
 def built(crate, out, *args):
     """BIN_DIR/out, rebuilt by `cargo build --release` of a crate under engine/ when older than the sources."""
     path = BIN_DIR / out
@@ -84,10 +110,11 @@ def built(crate, out, *args):
     # Run from the engine checkout for its .cargo/config.toml (CEF_PATH, cmake's policy) and toolchain;
     # its target dir shares the engine's dependencies and CEF download.
     env = dict(os.environ, RUSTC_BOOTSTRAP="1", CARGO_TARGET_DIR=str(ENGINE / "target"))
-    p = subprocess.run(["cargo", "build", "--release", "--manifest-path", crate / "Cargo.toml", *args],
-                       cwd=ENGINE, env=env, capture_output=True, text=True)
-    if p.returncode:
-        sys.exit(f"FAILED\n{p.stderr}")
+    cmd = ["cargo", "build", "--release", "--manifest-path", crate / "Cargo.toml", *args]
+    if out != "bbtales" or not built_by_profile(cmd, env, path):
+        p = subprocess.run(cmd, cwd=ENGINE, env=env, capture_output=True, text=True)
+        if p.returncode:
+            sys.exit(f"FAILED\n{p.stderr}")
     path.touch()  # cargo leaves a binary its sources' edits don't change as it was
     ours.write_text(variant())
     print(f"OK, {time.monotonic() - t0:.0f}s", flush=True)
