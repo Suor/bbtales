@@ -1292,6 +1292,14 @@ def matrix(envs, results):
     return div
 
 
+def prune_runs(runs):
+    # Keep the last 20 invocations' run dirs, any touched in the last hour, and those still running
+    for old in sorted(runs.iterdir())[:-20]:
+        alive = Path("/proc", old.name.rsplit("-", 1)[-1]).exists()
+        if not alive and time.time() - old.stat().st_mtime > 3600:
+            shutil.rmtree(old, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*", type=Path,
@@ -1958,10 +1966,7 @@ def main():
         if time.time() - old.stat().st_mtime > 2 * 86400:
             old.unlink(missing_ok=True)
             old.with_suffix(".nut").unlink(missing_ok=True)
-    # Keep the last 20 invocations' run dirs, and any touched in the last hour (parallel invocations).
-    for old in sorted(runs.iterdir())[:-20]:
-        if time.time() - old.stat().st_mtime > 3600:
-            shutil.rmtree(old, ignore_errors=True)
+    prune_runs(runs)
     sys.exit(130 if STOP.is_set() else 1 if failed else 0)
 
 

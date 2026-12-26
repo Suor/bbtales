@@ -1,5 +1,6 @@
 """Tale headers: `// matrix:` expanded as tox's, continuation lines, lines of factors.
 Run: python3 -m pytest test_matrix.py"""
+import os
 import textwrap
 
 import pytest
@@ -146,3 +147,13 @@ def test_bad_stages(tmp_path, line):
     f = tale(tmp_path, f"// stages: {line}\n")
     with pytest.raises(SystemExit, match="stages: one line"):
         tale_columns(f)
+
+
+def test_prune_runs_spares_running(tmp_path):
+    names = [f"20260101-0000{i:02}-{pid}" for i, pid in
+             enumerate([os.getpid(), 99999999] + [99999999] * 20)]
+    for name in names:
+        (tmp_path / name).mkdir()
+        os.utime(tmp_path / name, (0, 0))
+    bbtales.prune_runs(tmp_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == [names[0]] + names[2:]
