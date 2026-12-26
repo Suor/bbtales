@@ -286,7 +286,7 @@ identical in 3 runs (Reforged's battles included).
 | --- | --- | --- | --- |
 | Longest launch first (walls of earlier runs, `work/walls.json`; new launches first) | nicknames 21.4 → 20.1 s, fun_facts 11.7 → 11.2, autopilot 26.7 → 25.1, other26 71.4 → 69.8, `tales/` 13.5 → 12.8; about the run-to-run spread, the longest launch stays the bound | identical (3 runs) | yes, default |
 | `-j` default 4 → 3/4 of the CPUs (15 here) | other26 at `-j` 6/8/12/16/20: 105.0 / 86.7 / 69.8 / 62.8 / 61.6 s; CPU 620 / 674 / 810 / 960 / 1120 s (E-cores and shared P-core threads do less per second); PSS 1.7 / 2.1 / 2.7 / 3.2 / 3.7 GB. autopilot (bound by a 24 s launch): 27.7 / 25.3 / 25.1 / 24.2 / 24.7 | independent of `-j` | yes |
-| `--snapshot`: the campaign saved at a launch's start, loaded through the main menu by later launches with the same seed, origin, mods (built zips by content) and engine, instead of worldgen; files with `beforeCampaign` excluded | campaign phase 2–5 s → 0.4 s. Packed, `-j 12`, snapshots there (2 runs, both given): nicknames 21.4 → 14.8 / 14.4 s (CPU 81 → 31 / 29 s), fun_facts 11.7 → 8.9 / 9.9, autopilot 26.7 → 21.1 / 21.3, other26 71.4 → 52.4 / 52.1 (CPU 812 → 569 / 597 s), `tales/` 13.5 → 10.5 / 12.1. Making them costs nothing measurable (a run after an engine rebuild, which changes every key: 21.6, 11.6, 25.1, 71.2, 14.4 s). `--isolate` nicknames `-j 16`: 31.2 → 8.7 s (CPU 441 → 69 s) | not identical: packed, 3 tests change (autopilot `behaviors::unbag shield…`, `stress_a::vs Zombies.`, immortal_warriors `core::an immortal killed in battle…`) and nicknames' `reforged_bp` launch (Reforged 0.8.18 + Black Pyramid) can't load the save (`item_container.onDeserialize`: `parameter 1 has an invalid type 'null'`), losing its 3 tests; `--isolate`: only that launch | opt-in `--snapshot`; since then it implies `--stable-rng` and restores the unsaved faction-update state: statuses equal `--stable-rng`'s in all five suites but for that launch (`docs/internals.md`, Speed) |
+| `--snapshot`: the campaign saved at a launch's start, loaded through the main menu by later launches with the same seed, origin, mods (built zips by content) and engine, instead of worldgen; files with `beforeCampaign` excluded | campaign phase 2–5 s → 0.4 s. Packed, `-j 12`, snapshots there (2 runs, both given): nicknames 21.4 → 14.8 / 14.4 s (CPU 81 → 31 / 29 s), fun_facts 11.7 → 8.9 / 9.9, autopilot 26.7 → 21.1 / 21.3, other26 71.4 → 52.4 / 52.1 (CPU 812 → 569 / 597 s), `tales/` 13.5 → 10.5 / 12.1. Making them costs nothing measurable (a run after an engine rebuild, which changes every key: 21.6, 11.6, 25.1, 71.2, 14.4 s). `--isolate` nicknames `-j 16`: 31.2 → 8.7 s (CPU 441 → 69 s) | not identical: packed, 3 tests change (autopilot `behaviors::unbag shield…`, `stress_a::vs Zombies.`, immortal_warriors `core::an immortal killed in battle…`) and nicknames' `reforged_bp` launch (Reforged 0.8.18 + Black Pyramid) can't load the save (`item_container.onDeserialize`: `parameter 1 has an invalid type 'null'`), losing its 3 tests; `--isolate`: only that launch | opt-in `--snapshot`, the default since 2026-12-27; since then it implies `--stable-rng` and restores the unsaved faction-update state: statuses equal `--stable-rng`'s in all five suites but for that launch (`docs/internals.md`, Speed) |
 | Skipping the 260 frames before a load at a fresh process | world_state ignores a load within 4 s of real time after its start too; `--snapshot` waits them (~0.15 s) | — | no (needed) |
 | Caching the built mod zips | the whole driver side is 0.33 s for 26 mods | — | no (nothing to gain) |
 | The one-line scripts run every frame compiled once | they were 4 % of a launch of long battles in `perf`; 184 → 177 G instructions | same | yes |
@@ -315,7 +315,7 @@ Squirrel VM ~79 %, Rust natives ~14 %, libc 3 %. By what the battle is at, 3 bat
 | --- | --- | --- | --- |
 | `bench/mod_fast_battle`: hot vanilla functions rewritten to the same results for less, and the runner's scripts compiled once | 3 battles 16.2 → 10.7 s | same: 220 vanilla, 15 Reforged | yes, by a tale's `// mods:` |
 | `--speed instant`: no scripts in the frames a battle only waits in, 74 % of them | 10.7 → 8.9 s | same, draw for draw, at the same virtual time: 220 vanilla, 15 Reforged | yes, the default |
-| The VM built by clang with a profile (PGO, trained on other battles), ThinLTO across C++ and Rust | 8.9 → 8.3 s | same | for mass runs, by the config's `bin` |
+| The VM built by clang with a profile (PGO, trained on other battles), ThinLTO across C++ and Rust | 8.9 → 8.3 s | same | yes, the default build (below) |
 | All of them | 16.2 → 8.3 s; 140 vanilla battles at `-j 14` 1131 → 557 s CPU, 108 → 67 s wall; 28 Reforged 343 → 183 s CPU | same | |
 | PGO by gcc | 3 % fewer instructions, the same time | same | no |
 | `--speed` 4 / 16 | 55 → 47 / 42 s for 4 battles | 1 / 2 of 4 went another way | no |
@@ -326,6 +326,47 @@ Squirrel VM ~79 %, Rust natives ~14 %, libc 3 %. By what the battle is at, 3 bat
 
 A speed-up changes battles by the order of things, not by the rng: an unhold's victim still in the
 air rolls its morale on landing, and the AI, its delays shorter, has rolled before that.
+
+### Runs of every tale
+
+Our mods', xbe's and bbtales' own tales in one run, `--env engine -j 16`, 2026-12-27 on suor-p1.
+Statuses were compared test by test, logs and rng hashes on six launches (battles, a new campaign,
+shops; vanilla, Reforged, Hardened, Legends).
+
+| | Wall, s | CPU, s | Launches cut by the 300 s limit |
+| --- | --- | --- | --- |
+| Before | 830 | 13201 | 9, with 29 tale files |
+| A fork a test, a shorter rng trace, PGO | 680 | 10743 | 4 |
+| One world for the origins of a part | 533 | 8427 | 2 |
+| Snapshots loaded, origins in 2 parts, not 4 | 426 | 6742 | 2 |
+| Launches split to fit the limit | 441 | 6919 | none |
+
+The first run after a change of a mod or of the engine makes the snapshots anew, for ~90 s more.
+
+Half of the tests' time was the smoke tests' origins, 4602 of 9567 s: a new campaign costs 3–5.5 s,
+~80 % of it the world's making.
+
+| Optimization | Gain | Same | Adopted |
+| --- | --- | --- | --- |
+| A fork for each `fresh` test, the campaign loaded once | time between tests 1536 → 34 s | yes; nothing leaks from test to test | yes |
+| One world for the origins of a part, forked where the start first reads the origin | CPU of three launches −55 %, Legends' −69 % | the companies, and the saves but for object ids | yes |
+| `Math.rand` traced past Sqrat's dispatcher | −6.3 % cycles of worldgen, −2.4 % of the six launches | yes | yes |
+| clang, PGO and ThinLTO in the default build | −14 % of worldgen, −8…−9 % of the six | yes | yes |
+| `--snapshot` by default in engine, gzipped | 525 → 439 s of wall; 6.8 → 0.7 MB each | but for NgGH on Legends 20, whose saves don't load from the main menu (`snapshot=0`) | yes |
+| `find_path` reading a tile only when met | none | yes | no |
+| An object's own slots looked up inline in the VM (GETK, PREPCALLK) | −5 % instructions, +1 % cycles | yes | no |
+| `-fno-stack-protector -fno-semantic-interposition` | −3 % instructions, the same cycles | yes | no |
+| BOLT over PGO | 0–2 % | yes | no |
+| malloc: jemalloc, tcmalloc, hugetlb, mimalloc | −2.8, −2.5, −0.7, −0.5 % | yes | no, a dependency for little |
+| No line ops (`_OP_LINE`) in the bytecode, 16–17 % of the ops run | 2–3 %, an estimate | not tried: traces would lose their lines | no |
+
+- The VM has no one hot spot left: ~27 cycles and ~67 instructions an op, 40 % of the slots retire,
+  26 % wait for the frontend, 26 % for the backend, 8 % go to bad speculation.
+- Object-keyed tables go in the order of the objects' serials, so anything making one object more or
+  less (a vararg call, a file left in the saves dir) changes the order: Hardened's contracts and
+  Legends' ids differ then. In the original the order is by address, so by chance.
+- A mass run's battles are the same as before, 140 vanilla and 27 Reforged: 858 → 557 and
+  338 → 225 s CPU at `-j 14`.
 
 ### codetest: the game's bytecode instead of decompiled text
 

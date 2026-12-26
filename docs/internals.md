@@ -132,7 +132,8 @@ load order is the game's.
 - The per-test seed makes a test's rolls not depend on how many draws the tests before it made. The world state the
   earlier tests left still changes what happens: e.g. with `fresh=0`, `tale_battle.nut`'s scripted-player battle takes
   2871 frames after the other two battles (each toughened the same brothers again) and 2031 frames alone.
-- The `fresh` reload comes before the first test too, because a campaign as started and the same reloaded differ: the
+- The `fresh` reload comes once, before the first test: each test then runs in a fork of the launch.
+  It's there for the first too, because a campaign as started and the same reloaded differ: the
   same AI battle went otherwise on the started one, and a brother's FunFacts `Version` was 1 before any load and 3
   after. It costs ~0.15 s a launch (rough estimate: all suites in the engine, 149 launches, took 1836 s of launch walls
   against 1813.8 s with the first test unreloaded and `fresh` opt-in; 2026-11-13). A launch from a snapshot skips that
