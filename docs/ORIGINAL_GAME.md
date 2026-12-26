@@ -45,6 +45,8 @@ WINEPREFIX=$PWD/pfx wineboot -u  # installs Wine Mono into the prefix
 - Campaign launches use `--snapshot` by default. The first campaign launch with a key saves the campaign at its start,
   in the game's own format, keyed by the game's exe. Later ones load it from the main menu instead of generating the
   world, and run the first test on it without the `fresh` reload.
+- The runner moves the page's request count past 57 at the main menu: the game sends that request empty replies,
+  and a battle right after a snapshot's load hung on it (the engine's `docs/VANILLA_WEIRDNESS.md`, W5).
 - One launch at a time on the machine (a lock file in `work/game/`), so parallel bbtales runs queue.
 - `game/launch.sh` starts a KWin of its own on a virtual output. `game/session.sh` starts an
   Xwayland in it and the game through Proton (`proton waitforexitandrun`). The game renders on the Intel GPU.

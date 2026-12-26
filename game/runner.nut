@@ -144,6 +144,9 @@ if (::__Tales.Runner.Show) {
         case "menu":
             if (r.Frames < 30) return;
             r.mark("menu");
+            // The game sends extra empty replies to the page's request 57, whatever it is: a battle
+            // hangs if that's its first turn's.
+            ::__Tales.js("engine._RequestId = Math.max(engine._RequestId, 100)");
             r.loadScripts();
             r.Loaded = true;
             if (r.Mode != "campaign") return r.startTests();
