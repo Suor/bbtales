@@ -45,6 +45,25 @@ def test_same_battle(tmp_path):
     assert (idle, idle2 > int(frames[0]) // 2) == (0, True)
 
 
+def test_frames_in_battle_are_exact(tmp_path):
+    (tmp_path / "tale_x.nut").write_text(textwrap.dedent("""\
+        // mode: campaign seed=bbtest-battle
+        test("every frame runs", function (t) {
+            local battle = t.battle({spawn = "Unhold", resources = 290, faction = "Beasts"});
+            yield t.until(@() ::Tales.inBattle());
+            for (local i = 0; i < 60; i++) {
+                local at = ::Time.getFrame();
+                yield t.frames(10);
+                t.eq(::Time.getFrame() - at, 10);
+            }
+            yield battle;
+        });
+        """))
+    p = subprocess.run([sys.executable, HERE / "bbtales.py", "--env", "engine", "tale_x.nut"],
+                       cwd=tmp_path, capture_output=True, text=True)
+    assert (p.returncode, p.stdout[-2000:] if p.returncode else "") == (0, "")
+
+
 @pytest.mark.parametrize("spec, k", [("4", (4, 4)), ("combat=2", (2, 1)),
                                      ("instant", bbtales.INSTANT)])
 def test_speed(spec, k):

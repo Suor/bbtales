@@ -314,7 +314,7 @@ Squirrel VM ~79 %, Rust natives ~14 %, libc 3 %. By what the battle is at, 3 bat
 | Optimization | Before → after | Battles | Adopted |
 | --- | --- | --- | --- |
 | `bench/mod_fast_battle`: hot vanilla functions rewritten to the same results for less, and the runner's scripts compiled once | 3 battles 16.2 → 10.7 s | same: 220 vanilla, 15 Reforged | yes, by a tale's `// mods:` |
-| `--speed instant`: no scripts in the frames a battle only waits in, 74 % of them | 10.7 → 8.9 s | same, draw for draw, at the same virtual time: 220 vanilla, 15 Reforged | yes |
+| `--speed instant`: no scripts in the frames a battle only waits in, 74 % of them | 10.7 → 8.9 s | same, draw for draw, at the same virtual time: 220 vanilla, 15 Reforged | yes, the default |
 | The VM built by clang with a profile (PGO, trained on other battles), ThinLTO across C++ and Rust | 8.9 → 8.3 s | same | for mass runs, by the config's `bin` |
 | All of them | 16.2 → 8.3 s; 140 vanilla battles at `-j 14` 1131 → 557 s CPU, 108 → 67 s wall; 28 Reforged 343 → 183 s CPU | same | |
 | PGO by gcc | 3 % fewer instructions, the same time | same | no |

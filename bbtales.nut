@@ -494,6 +494,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     //     "chase": with "Run them down!"
     //   player = function (t) {} called every battle frame to play the company instead (`t` optional)
     //   setup = function (_properties) {} to tweak the combat properties
+    //   idles = true: `player` isn't called in the frames the battle only waits in (--speed instant)
     //   seed = N: the battle's draws, its map's too, start from N instead of the test's stream
     //   location = a world location to storm instead: the company moves onto it and enters it, as a click does, and
     //     fights its defenders on its map; the world then runs the aftermath (destroyed, looted, its flags). Spawn,
@@ -504,8 +505,9 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     function battle(_opts = null) {
         local opts = {spawn = "BanditRaiders", resources = 100, entities = null, faction = "Bandits",
             terrain = "tactical.plains", fight = true, retreat = false, enemyRetreat = "end", player = null, setup = null,
-            location = null, maxFrames = 36000, seed = null};
+            location = null, maxFrames = 36000, seed = null, idles = null};
         if (_opts != null) foreach (k, v in _opts) opts[k] <- v;
+        if (opts.idles == null) opts.idles = opts.player == null;
         if (opts.seed != null) {
             ::__Tales.Seed = opts.seed;
             ::__Tales.Reseeds = 1;
@@ -548,6 +550,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         local ctx = this;
         return {
             desc = "the battle to end", max = opts.maxFrames,
+            idles = opts.idles
             check = function (w) {
                 if (unpin != null && ::Tales.inBattle()) ::__Tales.pinBar();
                 if (!opts.retreat && ::Tales.inBattle()) ::__Tales.noRetreat();
@@ -873,6 +876,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 ::__Tales.MOVING <- 1000000000;
 ::__Tales.WALKING <- 1000000001;
 ::__Tales.idleUntil <- function () {
+    local c = ::__Tales.Current;
+    if (c == null || c.wait == null || !("idles" in c.wait) || !c.wait.idles) return 0;
     if (!("State" in ::Tactical) || ::Tactical.State == null || ::LoadingScreen.isVisible()) return 0;
     local st = ::Tactical.State.m, bar = ::Tactical.TurnSequenceBar, all = ::Tactical.Entities;
     if (st.IsBattleEnded || st.IsGamePaused || st.IsAIPaused || st.IsAutoRetreat || all.m.IsDirty
@@ -914,9 +919,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 // _n idle frames passed: they count as the test's.
 ::__Tales.idled <- function (_n) {
     local c = ::__Tales.Current;
-    if (c == null) return;
     c.frames += _n;
-    if (c.wait != null) c.wait.frames += _n;
+    c.wait.frames += _n;
 }
 
 ::__Tales.finish <- function () {

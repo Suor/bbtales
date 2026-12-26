@@ -543,7 +543,7 @@ class Launch:
         self.stable_rng = True
         self.draws = False
         self.auto = False  # --env auto
-        self.speed = (1.0, 1.0)  # (combat, world), see speed()
+        self.speed = INSTANT  # (combat, world), see speed()
         self.show = self.sound = self.realtime = False  # --show, --sound, --realtime
         self.config = {}  # --config: the engine's settings over bbtales' own
         self.names = {}  # game, app: a script's name in the runner zip: its source
@@ -555,7 +555,7 @@ class Launch:
     def title(self):
         names = " ".join(stem(f) for f in self.files)
         s = f"{self.mode}" + (f" seed={self.seed} origin={self.origin}" if self.mode == "campaign" else "") \
-            + (" fresh" if self.fresh else "") + (" speed=%g,%g" % self.speed if self.speed != (1.0, 1.0) else "")
+            + (" fresh" if self.fresh else "") + (" speed=%g,%g" % self.speed if self.speed != INSTANT else "")
         mods = self.code_mods if self.env == "code" else ' '.join(m.name for m in self.mods)
         return f"[{self.idx}] {self.env} {names} ({s}{'; lang ' + self.lang if self.lang != 'en' else ''}; mods: {mods or '-'})" + \
             (f" only={self.only}" if self.only else "") + (" snapshot" if self.loaded else "")
@@ -1349,7 +1349,7 @@ def main():
     ap.add_argument("--draws", action="store_true",
                     help="log every draw of the tests with its call site (BBTALES_DRAWS rows; rngdiff.py compares two runs)")
     ap.add_argument("--speed", type=speed, metavar="N|combat=N,world=M|instant",
-                    help="battles' and t.days' speed times this, as Swifter (default 1); instant: "
+                    help="battles' and t.days' speed times this, as Swifter; instant (default): "
                          "battles' waits skipped, the results of 1 (engine only, 1 elsewhere); "
                          "a header's speed= wins")
     ap.add_argument("--show", action="store_true",
@@ -1547,7 +1547,7 @@ def main():
                     continue
                 # The tales of a launch share its factors.
                 groups.setdefault((col, env, mode, seed, origin, fresh, mods, (f.parent, f.factors), launch, free,
-                                  fspeed or args.speed or (1.0, 1.0), lang), []).append(f)
+                                  fspeed or args.speed or INSTANT, lang), []).append(f)
 
     if args.linter != "skip":
         import lint
