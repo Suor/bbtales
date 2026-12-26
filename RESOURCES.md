@@ -294,6 +294,27 @@ identical in 3 runs (Reforged's battles included).
 | Fewer frames per game time (`--fps` < 60) | changes timing-driven results (battles' frames, waits' budgets) | — | not tried |
 | Splitting the longest launches (`launch=`) | the bound of nicknames (19 s of 21 s) and autopilot (24 s) suites; a suite edit, not the runner's | — | left to the suites |
 
+### Mass battle runs
+
+The same battles over and over under Autopilot, 12 a side and up, 2026-12-26 on suor-p1, other jobs
+running beside. Results were compared per battle and field by field (all but the frame count).
+
+Where a battle's time goes, by a sampler of the Squirrel stack (11 vanilla groups, one battle each):
+the AI's evaluation 41 %, the check every frame whether the battle is over 18 %, `WeakTableRef._get`
+14 % (some of it in that check), the rest spread thin. In `perf` it's the VM: table lookups and
+`SQVM::Execute`, no native over 2 %. Battles don't slow down along a launch (the same one 8 times).
+
+| Optimization | Before → after | Battles | Adopted |
+| --- | --- | --- | --- |
+| `bench/mod_fast_battle`: hot vanilla functions rewritten to the same results for less | with the runner's scripts compiled once: 3 vanilla battles in a launch 41.8 → 26.2 s CPU, start included; one battle 11 → 7.6 s; Reforged 0.9.3, 15 battles in 4 launches 208 → 166 s | same: 220 vanilla, 15 Reforged | yes, by a tale's `// mods:` |
+| `--speed` 4 / 16 | 55 → 47 / 42 s CPU for 4 battles | 1 / 2 of 4 went another way | no |
+| The VM built with a profile (gcc PGO, trained on other battles) | 3 % fewer instructions, the same time | same | no |
+| The same with clang | not measured, no `llvm-profdata` here | — | no |
+| `glibc.malloc.hugetlb=1` | a third of the dTLB misses, 24.5 → 24.2 s CPU | same | no |
+| Stopping an arm early, in 5 looks (O'Brien-Fleming), replayed on two finished batches | 62 % and 78 % of the battles | the full batch's verdicts | up to the harness |
+
+Reforged gains less: a third of its battle is `skill_container.update`, spread over all skills.
+
 ### codetest: the game's bytecode instead of decompiled text
 
 `codetest.py` (default) vs `--nut`, alternated run by run (`code/work/cmp/bench.py`), on 2026-11-12 with load
