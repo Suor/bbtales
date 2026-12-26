@@ -74,9 +74,9 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 ::__rng <- {n = 0, h = 0, marks = [], log = false, buf = [], pinned = null, rolls = []};
 {
     local rand = ::Math.rand, seed = ::Math.seedRandom;
-    ::Math.rand = function (...) {
-        if (vargv.len() == 0) return rand();
-        local a = vargv[0], b = vargv[1], t = ::__rng;
+    local t = ::__rng, math = ::Math, leaf = "__sqrat_ol_ rand_2" in ::Math;
+    ::Math.rand = function (a = null, b = null) {
+        if (a == null && b == null) return rand();
         // Draws of these callers (::__Tales.pinBattle) answer without drawing.
         if (t.pinned != null) {
             local c = ::getstackinfos(2);
@@ -90,11 +90,15 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             if (t.log && ::__Tales.Current != null) ::__Tales.logDraw(a + "," + b + "=" + v + " rolls");
             return v;
         }
-        local r = rand(a, b);
-        t.n++;
-        t.h = (t.h * 33 + (r.tointeger() % 65521) + (a.tointeger() % 65521) * 3 + (b.tointeger() % 65521) * 5) % 1000003;
-        if (t.h < 0) t.h += 1000003;
-        if (t.n % 2000 == 0) t.marks.push(t.n + ":" + t.h);
+        // Past the overload dispatcher where there is one: a world takes a million draws.
+        local r = leaf ? math["__sqrat_ol_ rand_2"](a, b) : rand(a, b), n = ++t.n;
+        local h = (t.h * 33 + r % 65521 + (a % 65521) * 3 + (b % 65521) * 5) % 1000003;
+        // A float among them.
+        if (typeof h != "integer")
+            h = (t.h * 33 + r.tointeger() % 65521 + (a.tointeger() % 65521) * 3
+                + (b.tointeger() % 65521) * 5) % 1000003;
+        t.h = h < 0 ? h + 1000003 : h;
+        if (n % 2000 == 0) t.marks.push(n + ":" + t.h);
         if (t.log && ::__Tales.Current != null) ::__Tales.logDraw(a + "," + b + "=" + r);
         return r;
     };
