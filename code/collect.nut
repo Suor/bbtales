@@ -34,7 +34,7 @@ class ::Stub {
                           "recruits, shops, tooltips", "a second campaign"])
             ::__Tales.test(_prefix + ": " + name, null);
     }
-    originTests = function (_parts = 4) {
+    originTests = function (_parts = 2) {
         for (local i = 1; i <= _parts; i++)
             ::__Tales.test("origins, part " + i + " of " + _parts, null);
     }

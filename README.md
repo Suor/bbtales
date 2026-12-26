@@ -305,7 +305,7 @@ Brothers who fall die as a player's brothers do: off the roster, items released.
   (the company toughened wins an AI battle with nobody lost, 2 days pass, a save loads); `recruits, shops, tooltips`
   (every town's are rolled anew, their tooltips built); `a second campaign` (another start in the session, by an
   origin of random backgrounds where there is one, saved and loaded).
-- `::Tales.originTests(parts = 4)` — a campaign started with every origin the game offers: for mods adding origins or
+- `::Tales.originTests(parts = 2)` — a campaign started with every origin the game offers: for mods adding origins or
   changing how a company, bros or settlements are made.
 
 A smoke tale is its header and these calls, its matrix every overhaul the mod supports, at their newest versions:

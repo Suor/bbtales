@@ -218,7 +218,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 ::__Tales.BrokenOrigins <- ["scenario.legend_escaped_slaves", "scenario.legends_escaped_slaves"];
 
 // Tests starting a campaign with each origin the game offers, split in _parts to run in parallel.
-::Tales.originTests <- function (_parts = 4) {
+::Tales.originTests <- function (_parts = 2) {
     for (local i = 0; i < _parts; i++) {
         local part = i;
         ::__Tales.test(::__Tales.File, "origins, part " + (part + 1) + " of " + _parts,
