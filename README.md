@@ -477,9 +477,12 @@ Tests of one launch share the game: the world, the roster, globals, hooks they i
 
 - Every test starts with `::Math.seedRandom(hash(test name))`, and its battles follow that seed too, the same in every
   env (`docs/determinism.md`).
-- **Fresh** (the default in campaign mode): the campaign is saved right after it starts and loaded again before each
-  test. So a test goes the same alone (`-k`, `--isolate`) as in its file, at any place in it. Roster, world and time
-  are reset; root-table globals, hooks and `::Tales` state are not. It also exercises the mods' save/load code.
+- **Fresh** (the default in campaign mode): the campaign is saved right after it starts and each
+  test plays it as loaded from there. So a test goes the same alone (`-k`, `--isolate`) as in its
+  file, at any place in it. It also exercises the mods' save/load code.
+  In `engine` the campaign is loaded once and each test runs in a fork of the launch, so nothing it
+  does reaches the next one. In the other envs the campaign is loaded again before each: roster,
+  world and time are reset; root-table globals, hooks and `::Tales` state are not.
 - `fresh=0` opts out: the file's tests share one campaign, for tests that read what earlier ones left.
 - `rng=free` (or `--no-stable-rng` for a whole run) lets battles draw on real time and the C runtime, as the game
   does: for tests of the real-time races the pins close.

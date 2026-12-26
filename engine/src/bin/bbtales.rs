@@ -34,6 +34,9 @@ use squirrel_bb::html_log;
 mod real_time;
 #[path = "../stamp.rs"]
 mod stamp;
+#[cfg(unix)]
+#[path = "../fork.rs"]
+mod fork;
 
 const IN_WORLD: &str = "(\"State\" in ::World) && ::World.State != null && ::World.State.getPlayer() != null && !::LoadingScreen.isVisible()";
 const MSU_SETTINGS: &str = "(\"MSU\" in ::getroottable()) && ::MSU.SettingsScreen.isVisible()";
@@ -157,6 +160,7 @@ fn main() -> std::process::ExitCode {
 
 fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, String)> {
 	let started = Instant::now();
+	stamp::start();
 	let boot = |e: String| (2u8, e);
 	let io = |e: std::io::Error| (2u8, e.to_string());
 	let mut archives = harness::data_archives(&o.data).map_err(io)?;
@@ -221,12 +225,12 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		});
 	}
 	// Watchdog: interrupt the scripts at their next native call, then give up.
-	{
+	let limit = Duration::from_secs_f64(o.timeout);
+	let watch = {
 		let (out, timed_out) = (out.clone(), timed_out.clone());
 		let interrupter = engine.vm().interrupter();
-		let limit = Duration::from_secs_f64(o.timeout);
-		std::thread::spawn(move || {
-			std::thread::sleep(limit);
+		move || {
+			std::thread::sleep(limit.saturating_sub(started.elapsed()));
 			say(&out, &format!("RUNNER TIMEOUT after {limit:.0?}"));
 			timed_out.store(true, Ordering::Relaxed);
 			interrupter.request();
@@ -234,7 +238,16 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 			say(&out, "RUNNER TIMEOUT scripts didn't stop within 10 s, exiting");
 			say(&out, "RUNNER EXIT 124");
 			std::process::exit(124);
-		});
+		}
+	};
+	std::thread::spawn(watch.clone());
+	#[cfg(unix)]
+	{
+		let make = engine.vm_mut().make_closure(move || fork::run_in_child(watch.clone()));
+		let done = engine.vm_mut().make_closure(|| -> () { fork::exit(0) });
+		let mut root = SqTable::root(engine.vm());
+		root.set("__fork", make);
+		root.set("__forkDone", done);
 	}
 	let real_time = real_time::RealTime::new(1000.0 / o.fps, engine.vm_mut());
 	let step = || -> Result<(), (u8, String)> {
@@ -386,6 +399,11 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		if let Err(e) = tick.call(engine.vm(), ()) {
 			script(&format!("::__Tales.tickFailed({:?});", one_line(&e)), "tick failed")?;
 		}
+	}
+	#[cfg(unix)]
+	if fork::is_child() {
+		say(out, &format!("RUNNER FRAMES {frames}, {idle} idle"));
+		fork::end_test();
 	}
 	mark("done");
 	say(out, &format!("RUNNER FRAMES {frames}, {idle} idle"));

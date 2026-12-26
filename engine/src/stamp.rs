@@ -4,6 +4,12 @@ use std::time::Instant;
 
 static START: LazyLock<Instant> = LazyLock::new(Instant::now);
 
+/// The time counts from here; before any fork, for theirs to go on from it.
+#[allow(dead_code)] // the windowed runner forks nothing
+pub fn start() {
+	LazyLock::force(&START);
+}
+
 pub fn row(text: String) -> String {
 	if !text.starts_with("BBTALES_BEGIN ") && !text.starts_with("BBTALES_END ") {
 		return text;

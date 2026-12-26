@@ -35,6 +35,7 @@ foreach (k, v in {
     Fresh = false        // reload the campaign as it started before every test
     Reload = null
     Reloaded = -1         // the Index of the test the campaign was last reloaded for
+    Forked = false        // this process is a fork of the launch's, made to run one test
     Unsaved = null       // set after loading a snapshot: unsaved world state as it was at the campaign start
     StableRng = false    // --stable-rng, see stableRng()
     Seed = 0             // the current test's seed
@@ -1160,8 +1161,15 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     local c = ::__Tales.Current;
     if (c == null) {
         if (::__Tales.Index >= ::__Tales.Tests.len()) return ::__Tales.finish();
+        if (::__Tales.Forked) return ::__Tales.finish();
         if (::__Tales.reloading()) return;
-        return ::__Tales.begin(::__Tales.Tests[::__Tales.Index++]);
+        local test = ::__Tales.Tests[::__Tales.Index++];
+        if (::__Tales.Fresh && "__fork" in ::getroottable()) {
+            ::__Tales.Forked = ::__fork();
+            // The test was a fork's: the campaign here is as it was loaded.
+            if (!::__Tales.Forked) return ::__Tales.Reloaded = ::__Tales.Index;
+        }
+        return ::__Tales.begin(test);
     }
     c.frames++;
     if (::__Tales.SpeedClash == null && ::__Tales.OurAgent != null)
