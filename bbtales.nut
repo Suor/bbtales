@@ -231,13 +231,53 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                 ids.push(id);
             }
             ids.sort();
-            for (local n = part; n < ids.len(); n += _parts) {
-                t.log(ids[n]);
-                yield t.newCampaign({origin = ids[n]});
-                yield ::__Tales.smokeStart(t, ids[n]);
+            ids = ids.filter(@(n, _) n % _parts == part);
+            if (ids.len() > 1 && "__fork" in ::getroottable()) {
+                local own = ::__Tales.forkOrigins(t, ids);
+                yield t.newCampaign({origin = ids.top()});
+                yield ::__Tales.smokeStart(t, own.origin);
+                if (own.forked && t.fails == 0) ::__forkDone();
+                return;
+            }
+            foreach (id in ids) {
+                t.log(id);
+                yield t.newCampaign({origin = id});
+                yield ::__Tales.smokeStart(t, id);
             }
         });
     }
+}
+
+// The next campaign is started with each of _ids, its world made once: where the start first reads
+// the origin, a fork goes on with each but the last, this process's. Returns whose each one is.
+::__Tales.forkOrigins <- function (t, _ids) {
+    local own = {origin = _ids.top(), forked = false}, seed = ::Math.seedRandomString;
+    local pick = function () {
+        foreach (i, id in _ids) {
+            local last = i == _ids.len() - 1;
+            own.forked = !last && ::__fork();
+            if (!own.forked && !last) continue;
+            own.origin = id;
+            t.log(id);
+            return ::Const.ScenarioManager.getScenario(id);
+        }
+    };
+    // What a start does first.
+    ::Math.seedRandomString = function (_s) {
+        local s = "State" in ::World && ::World.State != null ? ::World.State.m.CampaignSettings : null;
+        if (s != null) {
+            ::Math.seedRandomString = seed;
+            delete s.StartingScenario;
+            s.setdelegate({_get = function (_key) {
+                if (_key != "StartingScenario") throw null;
+                s.setdelegate(null);
+                s.StartingScenario <- pick();
+                return s.StartingScenario;
+            }});
+        }
+        return seed(_s);
+    };
+    return own;
 }
 
 // A wait checking the campaign just started: its origin and company.
