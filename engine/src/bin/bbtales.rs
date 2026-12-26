@@ -334,10 +334,20 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	}
 	script("::__Tales.start();", "start")?;
 	let mut frames = 0u64;
+	// Run every frame, so compiled once.
+	let compile = |src: &str, name: &str| {
+		engine.vm().compile(src, name).map_err(|e| (3u8, format!("{name}: {e}")))
+	};
+	let test_index =
+		compile("return ::__Tales.Finished ? -1 : ::__Tales.Index;", "test index")?;
+	let tick = compile("::__Tales.tick();", "tick")?;
 	// A hang is a test's: a launch of many long tests runs past the cap legitimately.
 	let (mut test, mut test_frames) = (None, 0u64);
-	while !eval("::__Tales.Finished") {
-		let index = tactical_player::eval_i64(&engine, "::__Tales.Index").ok().flatten();
+	loop {
+		let index = test_index.call_ret::<i64, _>(engine.vm(), ()).map_err(|e| (3, e))?;
+		if index == Some(-1) {
+			break;
+		}
 		if index != test {
 			(test, test_frames) = (index, 0);
 		}
@@ -348,7 +358,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		frames += 1;
 		test_frames += 1;
 		// Outside any try, so a test's error reaches the error handler with its stack.
-		if let Err(e) = engine.run_script("::__Tales.tick();", "tick") {
+		if let Err(e) = tick.call(engine.vm(), ()) {
 			script(&format!("::__Tales.tickFailed({:?});", one_line(&e)), "tick failed")?;
 		}
 	}
