@@ -1664,7 +1664,9 @@ def main():
 
     all_tests = {k: wanted_tests(k[1], fs) for k, fs in groups.items()}
     total_work = sum(overhead(k[1]) + cost(k[1], ts) for k, ts in all_tests.items())
-    target = max([total_work / max(1, args.jobs)] + [overhead(k[1]) + cost(k[1], [t]) for k, ts in all_tests.items() for t in ts])
+    # Within half the time limit: a launch may run twice slower than before on a loaded machine.
+    target = max([min(total_work / max(1, args.jobs), args.timeout / 2)]
+                 + [overhead(k[1]) + cost(k[1], [t]) for k, ts in all_tests.items() for t in ts])
 
     def chunks(env, fresh, tests):
         """The tests as the launches to run them: longest first into the least loaded of as many as fit the target.
