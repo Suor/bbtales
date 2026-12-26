@@ -47,7 +47,7 @@ def share_start(run):
     """Gives the original the engine's snapshot of a run's campaign: a campaign each made itself differs in the
     factions' timers. The tale's seed is its own, so no other launch loads it."""
     keys = {l["env"]: l["snapshot"] for l in json.loads((run / "mods.lock").read_text())}
-    for ext in (".nut", ".sav"):
+    for ext in (".nut", ".gz"):
         shutil.copy(SNAPSHOTS / (keys["engine"] + ext), SNAPSHOTS / (keys["game"] + ext))
 
 

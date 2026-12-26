@@ -500,8 +500,9 @@ Tests of one launch share the game: the world, the roster, globals, hooks they i
 - `--speed N` (or `combat=N,world=M`, or `speed=` in the mode line) speeds battles and `t.days` up as Swifter does.
   It may make another battle: at 4 and up a unit still in flight lands after the next one has moved. A mod doing the
   same (Swifter itself) ends the test with that reason: put `speed=1` on such a tale's mode line.
-- `--snapshot` (the default in `game`): a campaign launch loads the campaign start an earlier launch with the same
-  seed, origin and mods saved, ~0.4 s instead of 2–5 s. Files with `beforeCampaign` or `snapshot=0` never do.
+- `--snapshot` (the default in `engine` and `game`): a campaign launch loads the campaign start an
+  earlier launch with the same seed, origin and mods saved, ~0.4 s instead of 2–5 s. Files with
+  `beforeCampaign` or `snapshot=0` never do.
 - `-j N` launches run in parallel, all CPUs but 2 by default; `game` takes one at a time. The tests of the files
   sharing a header are split between them evenly, by their walls in earlier runs (`work/test_walls.json`), each launch
   paying its boot and campaign start on top.

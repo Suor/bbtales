@@ -10,7 +10,7 @@ Each tale file starts with header comments:
     // matrix: vanilla, legends (optional: a run per column, as tox's envs; README, "Tales")
 Files with the same header share one game launch. See README.md.
 """
-import argparse, concurrent.futures, contextlib, fnmatch, functools, hashlib, html, itertools, json, os, re, shlex, shutil, signal, struct, subprocess, sys, threading, time, urllib.request, zipfile
+import argparse, concurrent.futures, contextlib, fnmatch, functools, gzip, hashlib, html, itertools, json, os, re, shlex, shutil, signal, struct, subprocess, sys, threading, time, urllib.request, zipfile
 from pathlib import Path
 import store
 from config import HERE, CONFIG, DEV_DIRS, ENGINE, GAME_DATA, WORK, BIN_DIR, built, engine_bin
@@ -520,6 +520,12 @@ def test_names(path: Path):
 SNAPSHOTS = WORK / "snapshots"
 
 
+def unpack_snapshot(snap, saves):
+    for p in (snap, snap.with_suffix(".nut")):
+        os.utime(p)  # in use: see the pruning in main()
+    (saves / "bbtales_snapshot.sav").write_bytes(gzip.decompress(snap.read_bytes()))
+
+
 @functools.cache
 def content_hash(path, mtime_ns):
     return hashlib.sha1(path.read_bytes()).hexdigest()
@@ -592,7 +598,7 @@ class Launch:
         # The engine's input-driven scripted player: t.battle({player = ::__botTick}).
         scripts = [HERE / "bbtales.nut", ENGINE / "bb-engine/tests/testdata/scripted_player.nut"]
         head = self.dir / "_head.nut"
-        snap = SNAPSHOTS / f"{self.snapshot}.sav" if self.snapshot else None
+        snap = SNAPSHOTS / f"{self.snapshot}.gz" if self.snapshot else None
         unsaved = snap.with_suffix(".nut") if snap else None
         self.loaded = bool(snap and snap.exists() and unsaved.exists())
         head.write_text(f"::__Tales.Env = {quote(self.env)};\n"
@@ -635,9 +641,8 @@ class Launch:
         for s in scripts:
             cmd += ["--tale", s[1], str(s[0])] if isinstance(s, tuple) else ["--script", str(s)]
         if self.loaded:
-            os.utime(snap)  # in use: see the pruning in main()
             (self.dir / "saves").mkdir(exist_ok=True)
-            shutil.copy(snap, self.dir / "saves" / "bbtales_snapshot.sav")
+            unpack_snapshot(snap, self.dir / "saves")
             cmd += ["--load", "bbtales_snapshot"]
         elif snap:
             cmd += ["--snapshot", "bbtales_snapshot"]
@@ -665,7 +670,7 @@ class Launch:
             tmp = snap.with_suffix(f".{os.getpid()}.{self.idx}")
             tmp.write_text(m[1])
             tmp.replace(unsaved)
-            shutil.copy(made, tmp)
+            tmp.write_bytes(gzip.compress(made.read_bytes(), 1))
             tmp.replace(snap)
 
     def run_game(self, scripts, timeout, snap):
@@ -721,9 +726,8 @@ class Launch:
         shutil.rmtree(docs / "savegames", ignore_errors=True)
         self.take_saves(docs / "savegames")
         if self.loaded:
-            os.utime(snap)  # in use: see the pruning in main()
             (docs / "savegames").mkdir(parents=True, exist_ok=True)
-            shutil.copy(snap, docs / "savegames/bbtales_snapshot.sav")
+            unpack_snapshot(snap, docs / "savegames")
         if app:
             docs.mkdir(parents=True, exist_ok=True)
             settings = {"video.fullscreen": "false", "video.width": "1600", "video.height": "900",
@@ -1344,7 +1348,7 @@ def main():
     ap.add_argument("--snapshot", action=argparse.BooleanOptionalAction,
                     help="campaign launches load the campaign a launch with the same seed, origin and mods saved at "
                          "its start (work/snapshots/) instead of starting one; files with beforeCampaign never do. "
-                         "Default: on in game unless --no-stable-rng")
+                         "Default: on in engine and game unless --no-stable-rng")
     # Half the CPUs: room for the desktop and other jobs.
     ap.add_argument("-j", "--jobs", type=int,
                     help="launches run in parallel (default all CPUs but 2; --env game: 1, the only one it takes)")
@@ -1398,7 +1402,8 @@ def main():
         args.env = "app" if args.show or args.watch else "auto"
     auto = args.env == "auto"
     envs = list(ALL) if args.env == "all" else list(AUTO) if auto else args.env.split(",")
-    snapshots = lambda env: args.snapshot if args.snapshot is not None else env == "game" and not args.no_stable_rng
+    snapshots = lambda env: args.snapshot if args.snapshot is not None \
+        else env in ("engine", "game") and not args.no_stable_rng
     if bad := [e for e in envs if e not in ENVS]:
         sys.exit(f"bbtales: unknown env {bad[0]!r}, want {', '.join(ENVS)}, all or auto")
     if envs == ["game"] and (args.jobs or 1) > 1:
@@ -2003,11 +2008,11 @@ def main():
     bar = f" {', '.join(x for x in summary if x)} in {time.monotonic() - t0:.0f}s ".center(WIDTH, "=")
     print("\n" + color(bar, 31 if failed else 33 if counts.count("SKIP") else 32))
     print(f"runs in {runs / stamp}")
-    # Snapshots of mod builds since changed are never loaded again: drop those unused for 2 days (~6 MB each).
-    for old in SNAPSHOTS.glob("*.sav") if any(map(snapshots, envs)) else []:
+    # Snapshots of mod builds since changed are never loaded again: drop those unused for 2 days
+    # (~0.7 MB each).
+    for old in SNAPSHOTS.glob("*") if any(map(snapshots, envs)) else []:
         if time.time() - old.stat().st_mtime > 2 * 86400:
             old.unlink(missing_ok=True)
-            old.with_suffix(".nut").unlink(missing_ok=True)
     prune_runs(runs)
     sys.exit(130 if STOP.is_set() else 1 if failed else 0)
 
