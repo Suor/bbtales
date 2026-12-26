@@ -296,24 +296,36 @@ identical in 3 runs (Reforged's battles included).
 
 ### Mass battle runs
 
-The same battles over and over under Autopilot, 12 a side and up, 2026-12-26 on suor-p1, other jobs
-running beside. Results were compared per battle and field by field (all but the frame count).
+The same battles over and over under Autopilot, 12 a side and up, 2026-12-26 on suor-p1. Results
+were compared per battle and field by field. The times are CPU, one launch alone on the P-cores:
+beside other jobs a battle takes up to twice as long.
 
-Where a battle's time goes, by a sampler of the Squirrel stack (11 vanilla groups, one battle each):
-the AI's evaluation 41 %, the check every frame whether the battle is over 18 %, `WeakTableRef._get`
-14 % (some of it in that check), the rest spread thin. In `perf` it's the VM: table lookups and
-`SQVM::Execute`, no native over 2 %. Battles don't slow down along a launch (the same one 8 times).
+Where it goes, vanilla, with `mod_fast_battle`, `--env engine` (no page, no JS, nothing drawn): the
+Squirrel VM ~79 %, Rust natives ~14 %, libc 3 %. By what the battle is at, 3 battles, 13.1 s:
+
+| | Frames | Time |
+| --- | --- | --- |
+| The AI thinks | 4968 | 6.0 s |
+| Waits: the AI's delays, moves, the camera | 61695 | 3.8 s |
+| Acts | 3366 | 1.3 s |
+| Between battles: the campaign loaded again, companies made | 55 | 1.2 s |
+| The rest | 2650 | 0.8 s |
 
 | Optimization | Before → after | Battles | Adopted |
 | --- | --- | --- | --- |
-| `bench/mod_fast_battle`: hot vanilla functions rewritten to the same results for less | with the runner's scripts compiled once: 3 vanilla battles in a launch 41.8 → 26.2 s CPU, start included; one battle 11 → 7.6 s; Reforged 0.9.3, 15 battles in 4 launches 208 → 166 s | same: 220 vanilla, 15 Reforged | yes, by a tale's `// mods:` |
-| `--speed` 4 / 16 | 55 → 47 / 42 s CPU for 4 battles | 1 / 2 of 4 went another way | no |
-| The VM built with a profile (gcc PGO, trained on other battles) | 3 % fewer instructions, the same time | same | no |
-| The same with clang | not measured, no `llvm-profdata` here | — | no |
-| `glibc.malloc.hugetlb=1` | a third of the dTLB misses, 24.5 → 24.2 s CPU | same | no |
+| `bench/mod_fast_battle`: hot vanilla functions rewritten to the same results for less, and the runner's scripts compiled once | 3 battles 16.2 → 10.7 s | same: 220 vanilla, 15 Reforged | yes, by a tale's `// mods:` |
+| `--speed instant`: no scripts in the frames a battle only waits in, 74 % of them | 10.7 → 8.9 s | same, draw for draw, at the same virtual time: 220 vanilla, 15 Reforged | yes |
+| The VM built by clang with a profile (PGO, trained on other battles), ThinLTO across C++ and Rust | 8.9 → 8.3 s | same | for mass runs, by the config's `bin` |
+| All of them | 16.2 → 8.3 s; 140 vanilla battles at `-j 14` 1131 → 557 s CPU, 108 → 67 s wall; 28 Reforged 343 → 183 s CPU | same | |
+| PGO by gcc | 3 % fewer instructions, the same time | same | no |
+| `--speed` 4 / 16 | 55 → 47 / 42 s for 4 battles | 1 / 2 of 4 went another way | no |
+| A path search of the AI remembered within a step of its evaluation (`queryActorTurnsNearTarget`) | 4–5 % | same | no, too little for its code |
+| Several seeds a test, not a campaign load before each | ~0.1 s a battle | same | up to the harness; too many a test leave launches waiting for the longest |
+| `glibc.malloc.hugetlb=1` | a third of the dTLB misses, 24.5 → 24.2 s | same | no |
 | Stopping an arm early, in 5 looks (O'Brien-Fleming), replayed on two finished batches | 62 % and 78 % of the battles | the full batch's verdicts | up to the harness |
 
-Reforged gains less: a third of its battle is `skill_container.update`, spread over all skills.
+A speed-up changes battles by the order of things, not by the rng: an unhold's victim still in the
+air rolls its morale on landing, and the AI, its delays shorter, has rolled before that.
 
 ### codetest: the game's bytecode instead of decompiled text
 

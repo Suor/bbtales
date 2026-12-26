@@ -111,7 +111,7 @@ The header is the comments before the tale's code, all optional:
 //     fresh=0                         the tests share one campaign, not each its own fresh copy (Isolation)
 //     rng=free                        battles roll as the game does, unpinned (Isolation)
 //     snapshot=0                      generate the world each time, never load a saved start (Speed)
-//     speed=4, speed=combat=4,world=2 as --speed, and wins over it (Speed)
+//     speed=4, speed=combat=4,world=2, speed=instant as --speed, and wins over it (Speed)
 //     launch=slow                     only to isolate: shares games with no file but those of this launch=
 // mods: mod_x@dev mod_msu             the mods loaded (Mods), what they require comes by itself
 // include: lib/helpers.nut            shared helpers, relative to the tale, loaded once before it
@@ -459,6 +459,10 @@ Tests of one launch share the game: the world, the roster, globals, hooks they i
 - `--speed N` (or `combat=N,world=M`, or `speed=` in the mode line; default 1) speeds battles and `t.days` up as
   Swifter does. `--speed 4` while iterating, 1 for the final run. A mod doing the same (Swifter itself) ends the test
   with that reason: put `speed=1` on such a tale's mode line.
+- `--speed instant` (or `speed=instant`): battles go as at 1, draw for draw, but the frames they only wait in (for the
+  AI's delays, moves, the camera) run no scripts. Unlike a plain speed-up it never makes another battle: at 4
+  and up a unit still in flight lands after the next one has moved. What a test does every frame (`player`, `t.until`)
+  skips those frames too. In `engine` only, the other envs run it at 1.
 - `--snapshot` (the default in `game`): a campaign launch loads the campaign start an earlier launch with the same
   seed, origin and mods saved, ~0.4 s instead of 2–5 s. Files with `beforeCampaign` or `snapshot=0` never do.
 - `-j N` launches run in parallel, all CPUs but 2 by default; `game` takes one at a time. The tests of the files

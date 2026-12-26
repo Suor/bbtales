@@ -422,13 +422,18 @@ def config_arg(value):
     return {k.strip(): v.strip() for k, _, v in (p.partition("=") for p in pairs) if k.strip() and v.strip()}
 
 
+INSTANT = (float("inf"), 1.0)
+
+
 def speed(spec: str):
-    """(combat, world) of `N` or `combat=N,world=M` (either left out is 1)."""
+    """(combat, world) of `N` or `combat=N,world=M` (either left out is 1), INSTANT of `instant`."""
+    if spec == "instant":
+        return INSTANT
     d = dict(kv.split("=", 1) for kv in spec.split(",")) if "=" in spec else {"combat": spec, "world": spec}
     if set(d) - {"combat", "world"}:
         raise ValueError(f"speed: only combat= and world=, not {spec!r}")
     k = float(d.get("combat", 1)), float(d.get("world", 1))
-    if min(k) <= 0:
+    if not 0 < min(k) <= max(k) < float("inf"):
         raise ValueError(f"speed: not above 0: {spec!r}")
     return k
 
@@ -592,7 +597,10 @@ class Launch:
                         + ("::__Tales.StableRng = true;\n" if self.stable_rng else "")
                         + ("::__rng.log = true;\n" if self.draws else "")
                         + ("::__Tales.Speed = {combat = %r, world = %r, js = %s};\n"
-                           % (*self.speed, quote(TURN_BAR_JS % self.speed[0])) if self.speed != (1.0, 1.0) else "")
+                           % (*self.speed, quote(TURN_BAR_JS % self.speed[0]))
+                           if self.speed not in ((1.0, 1.0), INSTANT) else "")
+                        + ("::__Tales.Instant = true;\n"
+                           if self.speed == INSTANT and self.env == "engine" else "")
                         + (f"::__Tales.Unsaved = {unsaved.read_text()};\n" if self.loaded else ""))
         scripts.append(head)
         # Includes once, in the root table; a tale as (path, stem): in a table of its own, see ::__Tales.env.
@@ -1340,8 +1348,10 @@ def main():
                     help="--env code on the engine's Squirrel 3.2 fork instead of the original's 3.0 (code/README.md)")
     ap.add_argument("--draws", action="store_true",
                     help="log every draw of the tests with its call site (BBTALES_DRAWS rows; rngdiff.py compares two runs)")
-    ap.add_argument("--speed", type=speed, metavar="N|combat=N,world=M",
-                    help="battles' and t.days' speed times this, as Swifter (default 1); a header's speed= wins")
+    ap.add_argument("--speed", type=speed, metavar="N|combat=N,world=M|instant",
+                    help="battles' and t.days' speed times this, as Swifter (default 1); instant: "
+                         "battles' waits skipped, the results of 1 (engine only, 1 elsewhere); "
+                         "a header's speed= wins")
     ap.add_argument("--show", action="store_true",
                     help="app and game only: in a window on your screen, one launch at a time, each until you close "
                          "its window")

@@ -110,6 +110,9 @@ fn options() -> Result<Options, String> {
 	Ok(o)
 }
 
+/// `::__Tales.WALKING`
+const WALKING: i64 = 1_000_000_001;
+
 type Out = Arc<Mutex<std::fs::File>>;
 
 fn say(out: &Out, s: &str) {
@@ -334,6 +337,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	}
 	script("::__Tales.start();", "start")?;
 	let mut frames = 0u64;
+	let (instant, mut waited, mut idle) = (eval("::__Tales.Instant"), 0, 0u64);
 	// Run every frame, so compiled once.
 	let compile = |src: &str, name: &str| {
 		engine.vm().compile(src, name).map_err(|e| (3u8, format!("{name}: {e}")))
@@ -341,6 +345,8 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	let test_index =
 		compile("return ::__Tales.Finished ? -1 : ::__Tales.Index;", "test index")?;
 	let tick = compile("::__Tales.tick();", "tick")?;
+	let idle_until = compile("return ::__Tales.idleUntil();", "idle until")?;
+	let idled = compile("::__Tales.idled(vargv[0]);", "idled")?;
 	// A hang is a test's: a launch of many long tests runs past the cap legitimately.
 	let (mut test, mut test_frames) = (None, 0u64);
 	loop {
@@ -354,6 +360,25 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		if test_frames >= o.max_frames {
 			return Err((124, format!("a test not finished after {test_frames} frames")));
 		}
+		if instant {
+			let until = idle_until.call_ret::<i64, _>(engine.vm(), ()).map_err(|e| (3, e))?;
+			let until = until.unwrap_or(0);
+			// A full frame first, for what the last one left to do.
+			let idles = until > 0 && until == waited
+				&& (until != WALKING || engine.tactical_navigator().is_travelling());
+			waited = until;
+			let mut n = 0u64;
+			while idles && engine.idle_frame(real_time.next_frame(), until) {
+				n += 1;
+			}
+			if n > 0 {
+				waited = 0;
+				frames += n;
+				idle += n;
+				test_frames += n;
+				idled.call(engine.vm(), (n as i64,)).map_err(|e| (3, e))?;
+			}
+		}
 		step()?;
 		frames += 1;
 		test_frames += 1;
@@ -363,6 +388,6 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		}
 	}
 	mark("done");
-	say(out, &format!("RUNNER FRAMES {frames}"));
+	say(out, &format!("RUNNER FRAMES {frames}, {idle} idle"));
 	Ok(())
 }

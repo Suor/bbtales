@@ -41,6 +41,8 @@ foreach (k, v in {
     Reseeds = 0
     Rand0 = 1            // the state of Math.rand()'s stream, see stableRng()
     Speed = {combat = 1.0, world = 1.0, js = null}  // --speed, see speedUp()
+    Instant = false      // --speed instant, see idleUntil()
+    KeysFrame = null     // MSU's update of the pressed keys, see instant()
     SpeedClash = null    // why a mod's own speed-up clashes with --speed, see speedUp()
     OurAgent = null      // the AI delays --speed set
     Env = "engine"       // code | engine | ui | app | game: what runs the scenarios, see bbtales.py --env
@@ -816,6 +818,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         ::__Tales.pinMSU();
     }
     if (::__Tales.Speed.combat != 1.0) ::__Tales.speedUp(::__Tales.Speed.combat);
+    if (::__Tales.Instant) ::__Tales.instant();
     if (::__Tales.Tests.len() == 0) ::__Tales.finish();
 }
 
@@ -851,6 +854,69 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         st.world = false;
     };
     if ("js" in ::__Tales) ::__Tales.js(::__Tales.Speed.js);
+}
+
+// --speed instant: the runner gives a battle's waits frames with no scripts run (the engine's idle_frame), at the
+// same clock steps, so everything comes at its time and in its order.
+::__Tales.instant <- function () {
+    if (!("MSU" in ::getroottable())) return;
+    // An event due every frame would leave no frame idle.
+    local schedule = ::Time.scheduleEvent;
+    ::Time.scheduleEvent = function (_unit, _delay, _fn, _tag) {
+        if (_fn != ::MSU.System.Keybinds.__frameUpdate) return schedule.call(::Time, _unit, _delay, _fn, _tag);
+        ::__Tales.KeysFrame = _fn;
+    };
+}
+
+// The virtual time (ms) before which the battle only waits: for the AI's delay, the camera's, a move under way.
+// 0: it doesn't. MOVING: till the move's next phase, the engine knows when; WALKING: the same if along a path.
+::__Tales.MOVING <- 1000000000;
+::__Tales.WALKING <- 1000000001;
+::__Tales.idleUntil <- function () {
+    if (!("State" in ::Tactical) || ::Tactical.State == null || ::LoadingScreen.isVisible()) return 0;
+    local st = ::Tactical.State.m, bar = ::Tactical.TurnSequenceBar, all = ::Tactical.Entities;
+    if (st.IsBattleEnded || st.IsGamePaused || st.IsAIPaused || st.IsAutoRetreat || all.m.IsDirty
+        || bar.m.IsInitNextRound || all.isCombatFinished()) return 0;
+    local e = bar.getActiveEntity(), a = e == null || !e.isAlive() ? null : e.getAIAgent();
+    if (a == null || !a.m.IsTurnStarted || a.m.IsFinished) return 0;
+    local ID = ::Const.AI.Behavior.ID, now = ::Time.getVirtualTime(), thinks = a.m.IsEvaluating;
+    local moving = ::Tactical.getNavigator().IsTravelling;
+    local idle = a.m.ActiveBehavior != null && a.m.ActiveBehavior.getID() == ID.Idle;
+    // agent.think() doesn't wait to idle in these cases
+    if (idle && !thinks) {
+        local last = ::Const.Tactical.Common.LastAIBehaviorID;
+        if (e.getActionPoints() == e.getActionPointsMax()) return 0;
+        if (!bar.isLastEntityPlayerControlled() && !moving && (last == ID.EngageMelee || last == ID.EngageRanged))
+            return 0;
+    }
+    local until = thinks ? a.m.NextEvaluationTime : a.m.NextActionTime;
+    if (until <= now && moving) {
+        if (thinks) until = ::__Tales.MOVING;
+        else if (a.m.IsCameraReady && !idle) until = ::__Tales.WALKING;
+    }
+    local dir = ::Tactical.CameraDirector;
+    if (dir.isDelayed()) until = ::Math.max(until, (dir.m.DelayUntil * 1000).tointeger());
+    if (!dir.isIdle()) {
+        local next = dir.m.Events[0];
+        if (next.State == ::Const.Tactical.CameraEventState.Focus || dir.m.IsPaused) return 0;
+        until = ::Math.min(until, next.Time.tointeger());
+    }
+    if (e.isPlayerControlled()) {
+        // The foes' next idle sound, a draw
+        local s = ::Const.Sound, n = 0;
+        for (local f = ::Const.Faction.Player + 1; f < all.m.Instances.len(); f++) n += all.m.Instances[f].len();
+        local delay = ::Math.maxf(s.IdleSoundMinDelay, s.IdleSoundBaseDelay - s.IdleSoundReducedDelay * n);
+        until = ::Math.minf(until, 1000.0 * (all.m.LastIdleSound + delay)).tointeger();
+    }
+    return until > now ? until : 0;
+}
+
+// _n idle frames passed: they count as the test's.
+::__Tales.idled <- function (_n) {
+    local c = ::__Tales.Current;
+    if (c == null) return;
+    c.frames += _n;
+    if (c.wait != null) c.wait.frames += _n;
 }
 
 ::__Tales.finish <- function () {
@@ -1084,6 +1150,11 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 // One step of the current test per frame. Not wrapped in try: see the top.
 ::__Tales.tick <- function () {
     if (!::__Tales.Started || ::__Tales.Finished) return;
+    if (::__Tales.KeysFrame != null) {
+        local update = ::__Tales.KeysFrame;
+        ::__Tales.KeysFrame = null;
+        update(null);
+    }
     local c = ::__Tales.Current;
     if (c == null) {
         if (::__Tales.Index >= ::__Tales.Tests.len()) return ::__Tales.finish();
