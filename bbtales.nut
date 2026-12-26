@@ -975,7 +975,10 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     local parts = [];
     foreach (k in keys) {
         local x = _v[k], tx = typeof x;
-        parts.push(k + "=" + (tx == "string" || tx == "integer" || tx == "float" || tx == "bool" ? x : tx));
+        local plain = tx == "string" || tx == "integer" || tx == "float" || tx == "bool";
+        // Dynamic Spawns' picks of an upgrade differ only in the units they hold.
+        local named = !plain && _depth == 0 && (tx == "table" || tx == "instance") && ("ID" in x || "ClassName" in x);
+        parts.push(k + "=" + (plain ? x : named ? ::__Tales.canon(x, 1) : tx));
     }
     return "{" + ::Tales.join(",", parts) + "}";
 }
