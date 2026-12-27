@@ -1184,7 +1184,7 @@ def test_rows(launch, tests, known, verbose):
     for t in tests:
         # The page's known errors (vanilla UI's own) don't fail a test either.
         errors = [x for x in t.lines if x[0] == "error"
-                  and not (x[1].startswith("[Error JS]") and any(r.search(x[1]) for r in known))]
+                  and not (x[1].startswith(("[Error JS]", "[Error UI]")) and any(r.search(x[1]) for r in known))]
         # A skipped test's own error is the Unsupported it raised.
         if t.status == "SKIP":
             errors = [x for x in errors if "unsupported in env " not in x[1].partition("\n")[0]]
