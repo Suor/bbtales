@@ -271,9 +271,9 @@ if (::__Tales.Runner.Show) {
 }
 
 // A wait's frame budget assumes 60 frames a second; frames are faster here, so it lasts at least that in real time too,
-// for its real-time parts (fades, loading screens, the turn bar's slides). Those take seconds: a long wait (a battle's
-// 36000 frames) holds at most MaxHold, then times out on its frames as in the engine.
-::__Tales.Runner.MaxHold <- 60.0;
+// for its real-time parts (fades, loading screens, the turn bar's slides). Those take a minute or two in a battle of
+// many turns: a long wait (a battle's 36000 frames) holds at most MaxHold, then times out on its frames.
+::__Tales.Runner.MaxHold <- 300.0;
 ::__Tales.Runner.holdTimeout <- function () {
     local c = ::__Tales.Current;
     if (c == null || c.wait == null) return;
