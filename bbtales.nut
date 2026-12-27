@@ -861,6 +861,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         return true;
     }
     ::World.State.setPause(true);
+    ::World.State.m.CombatProperties = null;  // of a battle not begun yet: with it no location is entered
     ::__Tales.Reload = null;
     ::__Tales.Reloaded = ::__Tales.Index;
     return false;

@@ -47,4 +47,5 @@ test("ends mid-battle", function (t) {
 
 test("the last test's battle is gone", function (t) {
     t.ok(!::Tales.inBattle() && ::World.State.isVisible(), "on the world map");
+    t.eq(::World.State.m.CombatProperties, null, "a battle about to start");
 });
