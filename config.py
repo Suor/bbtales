@@ -1,6 +1,12 @@
 """Where the runner finds things: defaults that work anywhere, each overridable in bbtales.toml (README, "Setup")."""
-import functools, glob, hashlib, os, re, shutil, subprocess, sys, time, tomllib
+import functools, glob, hashlib, os, re, shutil, signal, subprocess, sys, time, tomllib, urllib.request
 from pathlib import Path
+
+WINDOWS = os.name == "nt"
+EXE = ".exe" * WINDOWS
+if WINDOWS and not sys.flags.utf8_mode:  # Python before 3.15 reads and writes files in the system's code page
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    sys.exit(subprocess.run([sys.executable, *sys.orig_argv[1:]], env=dict(os.environ, PYTHONUTF8="1")).returncode)
 
 HERE = Path(__file__).resolve().parent
 WORK = HERE / "work"
@@ -16,11 +22,25 @@ def _path(key, default):
     return Path(v).expanduser() if v else default
 
 
+def _steam():
+    if not WINDOWS:
+        return Path("~/.local/share/Steam").expanduser()
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
+            return Path(winreg.QueryValueEx(k, "SteamPath")[0])
+    except OSError:
+        return Path(r"C:\Program Files (x86)\Steam")
+
+
+STEAM = _steam()
+
+
 def steam_app(appid):
     """The install dir of a Steam app, from the libraries Steam knows of."""
-    vdf = Path("~/.local/share/Steam/steamapps/libraryfolders.vdf").expanduser()
+    vdf = STEAM / "steamapps/libraryfolders.vdf"
     for lib in re.findall(r'"path"\s+"([^"]+)"', vdf.read_text() if vdf.exists() else ""):
-        acf = Path(lib) / f"steamapps/appmanifest_{appid}.acf"
+        acf = Path(lib.replace("\\\\", "\\")) / f"steamapps/appmanifest_{appid}.acf"
         if acf.exists():
             return acf.parent / "common" / re.search(r'"installdir"\s+"([^"]+)"', acf.read_text())[1]
     return None
@@ -35,8 +55,80 @@ ENGINE = _path("engine", HERE / "engine/modern-bb-engine")
 FORK = "https://github.com/Suor/modern-bb-engine"
 # The engine's binaries: rebuilt from ENGINE when stale, unless `bin` points elsewhere.
 BIN_DIR = _path("bin", ENGINE / "target/release")
-GAME_DATA = _path("game_data", (steam_app(365360) or Path("~/.local/share/Steam/steamapps/common/Battle Brothers")
-                                .expanduser()) / "data")
+GAME_DATA = _path("game_data", (steam_app(365360) or STEAM / "steamapps/common/Battle Brothers") / "data")
+
+
+def linked(dst, src):
+    """Whether link() made dst of src, and src is still the file it was."""
+    if not WINDOWS:
+        return dst.is_symlink() and os.readlink(dst) == str(src)
+    if not dst.exists():
+        return False
+    a, b = dst.stat(), src.stat()
+    return os.path.samestat(a, b) or not src.is_dir() and (a.st_size, a.st_mtime_ns) == (b.st_size, b.st_mtime_ns)
+
+
+def link(dst, src):
+    """A symlink to src, replacing what was there. Windows lets only admins make those: there a junction for a dir, a
+    hard link for a file, a copy if it's on another drive."""
+    dst.unlink(missing_ok=True)
+    if not WINDOWS:
+        dst.symlink_to(src)
+    elif src.is_dir():
+        import _winapi
+        _winapi.CreateJunction(str(src.resolve()), str(dst))
+    else:
+        try:
+            dst.hardlink_to(src)
+        except OSError:
+            shutil.copy2(src, dst)
+
+
+# gcc for 32-bit code, the shell and the tools the code env's build.sh take, for Windows, which has none of them.
+W64DEVKIT = ("https://github.com/skeeto/w64devkit/releases/download/v2.12.1/w64devkit-x86-2.12.1.7z.exe",
+             "58deaaa79fea67fea6ee87e3af4bd10bf82d185980acb9ec2477d3bb3a81df9e")
+
+
+def sh(script, *args):
+    """The command running a build script, and its environment."""
+    if not WINDOWS:
+        return [script, *args], None
+    url, sha = W64DEVKIT
+    d = WORK / "tools" / url.rsplit("/", 1)[1].removesuffix(".7z.exe")
+    if not d.exists():
+        print("Downloading w64devkit, a C++ compiler ...", end=" ", flush=True)
+        d.parent.mkdir(parents=True, exist_ok=True)
+        tmp = d.with_name(f"{d.name}.{os.getpid()}")
+        arc = tmp.with_name(tmp.name + ".exe")
+        urllib.request.urlretrieve(url, arc)
+        if hashlib.sha256(arc.read_bytes()).hexdigest() != sha:
+            sys.exit(f"FAILED\nbbtales: {url} isn't the release expected (sha256 {sha})")
+        subprocess.run([arc, "-y", f"-o{tmp}"], check=True, capture_output=True)
+        (tmp / "w64devkit").rename(d)
+        tmp.rmdir()
+        arc.unlink()
+        print("OK", flush=True)
+    d = _short(d)
+    return [f"{d}/bin/sh.exe", _short(script), *[_short(a) if isinstance(a, Path) else a for a in args]], \
+        dict(os.environ, PATH=f"{d}/bin;{os.environ['PATH']}", PYTHON=sys.executable)
+
+
+def _short(path):
+    """path by its 8.3 names, where the drive keeps them: gcc's linker opens none with letters beyond ASCII."""
+    import ctypes
+    if path.suffix != ".sh":
+        path.mkdir(parents=True, exist_ok=True)  # only what exists has them
+    buf = ctypes.create_unicode_buffer(32768)
+    return buf.value if ctypes.windll.kernel32.GetShortPathNameW(str(path), buf, len(buf)) else str(path)
+
+
+def engine_env():
+    """os.environ for the engine's binaries. On Windows they find CEF's DLLs, which the build downloaded, by PATH."""
+    if not WINDOWS:
+        return os.environ
+    lock = (HERE / "engine/Cargo.lock").read_text()
+    cef = re.search(r'name = "cef-dll-sys"\nversion = "[^+"]*\+([^"]+)"', lock)[1]
+    return dict(os.environ, PATH=f"{ENGINE / 'target/cef' / cef / 'cef_windows_x86_64'};{os.environ['PATH']}")
 
 
 def engine_bin(name, *features):
@@ -82,7 +174,7 @@ def built_by_profile(cmd, env, path):
 
 def built(crate, out, *args):
     """BIN_DIR/out, rebuilt by `cargo build --release` of a crate under engine/ when older than the sources."""
-    path = BIN_DIR / out
+    path = BIN_DIR / (out + EXE)
     if BIN_DIR != ENGINE / "target/release":
         if not path.exists():
             sys.exit(f"bbtales: no {path} in the config's bin")
@@ -103,10 +195,9 @@ def built(crate, out, *args):
         return path
     print(f"Rebuilding {out} ...", end=" ", flush=True)
     t0 = time.monotonic()
-    link = HERE / "engine/modern-bb-engine"
-    if link != ENGINE and (not link.is_symlink() or os.readlink(link) != str(ENGINE)):
-        link.unlink(missing_ok=True)
-        link.symlink_to(ENGINE)
+    checkout = HERE / "engine/modern-bb-engine"
+    if checkout != ENGINE and not linked(checkout, ENGINE):
+        link(checkout, ENGINE)
     # Run from the engine checkout for its .cargo/config.toml (CEF_PATH, cmake's policy) and toolchain;
     # its target dir shares the engine's dependencies and CEF download.
     env = dict(os.environ, RUSTC_BOOTSTRAP="1", CARGO_TARGET_DIR=str(ENGINE / "target"))

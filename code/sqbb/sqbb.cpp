@@ -20,6 +20,18 @@
 #include <set>
 #include <algorithm>
 #include "miniz.h"
+#ifdef _WIN32
+#include <windows.h>
+#define timegm _mkgmtime
+#define localtime_r(t, tm) localtime_s(tm, t)
+static bool is_link(const char *path) { return GetFileAttributesA(path) & FILE_ATTRIBUTE_REPARSE_POINT; }
+#else
+static bool is_link(const char *path)
+{
+	struct stat st;
+	return lstat(path, &st) != 0 || S_ISLNK(st.st_mode);
+}
+#endif
 #if SQUIRREL_VERSION_NUMBER >= 320
 extern "C" int sqbb_transcode(const unsigned char *src, size_t len, unsigned char **out, size_t *out_len);
 extern "C" void sqbb_free(unsigned char *p, size_t len);
@@ -78,11 +90,11 @@ static void mount_dir(std::map<std::string, Entry> &files, const std::string &ro
 		std::string name = de->d_name;
 		if (name == "." || name == "..") continue;
 		std::string r = rel.empty() ? name : rel + "/" + name, p = dir + "/" + name;
-		struct stat st, lst;
+		struct stat st;
 		if (stat(p.c_str(), &st) != 0) continue;
 		if (S_ISDIR(st.st_mode)) {
 			// As pathlib's rglob: symlinked dirs aren't walked.
-			if (lstat(p.c_str(), &lst) == 0 && !S_ISLNK(lst.st_mode)) mount_dir(files, root, r);
+			if (!is_link(p.c_str())) mount_dir(files, root, r);
 		} else if (S_ISREG(st.st_mode)) {
 			// The local time read as UTC, as codetest.file_time and a zip's DOS time.
 			time_t t = st.st_mtime;
@@ -324,7 +336,11 @@ static SQInteger stack_frames(HSQUIRRELVM v)
 static void sqbb_mount(HSQUIRRELVM v)
 {
 	// stdout is the launch's events.log: a killed launch keeps the rows up to its last line.
+#ifdef _WIN32
+	setvbuf(stdout, NULL, _IONBF, 0);  // a line's buffering is a full one there
+#else
 	setvbuf(stdout, NULL, _IOLBF, 0);
+#endif
 	sq_setcompilererrorhandler(v, compile_error);
 	// The game compiles a .nut with debug info: its _OP_LINEs shift where a caller frame's line is found.
 	sq_enabledebuginfo(v, SQTrue);

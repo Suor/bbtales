@@ -2,7 +2,7 @@
 """bbtales's code env: the vanilla scripts and the mods in the plain `squirrel` interpreter. See README.md."""
 import functools, hashlib, os, re, subprocess, sys, time
 from pathlib import Path
-from config import ENGINE, built
+from config import ENGINE, WINDOWS, built, sh
 from store import make_includes, own_sources
 
 HERE = Path(__file__).resolve().parent
@@ -18,6 +18,8 @@ def interpreter():
     if "CODETEST_SQ" in os.environ:
         return os.environ["CODETEST_SQ"]
     if SQ32:
+        if WINDOWS:
+            sys.exit("bbtales: no --sq32 on Windows: the engine's VM is 64-bit, the compiler here is for 32")
         out = WORK / "sqbb32"
         lib = built(HERE.parent / "engine/sqbb_transcode", "libsqbb_transcode.a")
         args = ["32", ENGINE / "squirrel-sys/squirrel", lib]
@@ -25,7 +27,9 @@ def interpreter():
         out = WORK / "sqbb"
         args = ["30", WORK / "sq30"]
     t0 = time.monotonic()
-    p = subprocess.Popen([HERE / "sqbb/build.sh", out, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    cmd, env = sh(HERE / "sqbb/build.sh", out, *args)
+    p = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         errors="replace")
     building = bool(p.stdout.readline())  # build.sh prints a line when it compiles
     if building:
         print(f"Rebuilding {out.name} ...", end=" ", flush=True)
@@ -39,7 +43,8 @@ def interpreter():
 
 def sqdump():
     """sq30's sqdump (lint.py): built with the 3.0 interpreter."""
-    p = subprocess.run([HERE / "sq30/build.sh", WORK / "sq30"], capture_output=True, text=True)
+    cmd, env = sh(HERE / "sq30/build.sh", WORK / "sq30")
+    p = subprocess.run(cmd, env=env, capture_output=True, text=True, errors="replace")
     if p.returncode:
         sys.exit(f"bbtales: building sq30 failed\n{p.stderr}")
     return str(WORK / "sq30/bin/sqdump")
