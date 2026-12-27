@@ -125,6 +125,19 @@ test("callbacks", function (t) {
     t.eq(t.roster().filter(@(_, b) b == bro).len(), 1, "after the last yield");
 });
 
+test("copied sums", function (t) {
+    local k = @(n) n, o = {x = 5}, w = 20;
+    local a = 3 * k(w), b = a;                          // expect: copied-sum
+    local c = 1, d = (w + k([1, 2].len())), e = d;      // expect: copied-sum
+    local f = o.x << 1,                                 // expect: copied-sum
+          g = f;
+    local h = 3 * w; local i = h;
+    local j = 3 * w, l = j + 1, m = j;
+    local n = k(w * 3), p = n, q = "a - b", r = q, s = -w, u = s;
+    local v = w && k, x = v, y = o.x, z = y;
+    t.log([a, b, c, d, e, f, g, h, i, j, l, m, n, p, q, r, s, u, v, x, y, z]);
+});
+
 test("compile", function (t) {
     if (t) { t.log("x"); } return;                      // expect: compile
 });

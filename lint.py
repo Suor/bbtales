@@ -602,6 +602,27 @@ def natives():
     return json.loads(p.read_text()) if p.exists() else None
 
 
+def copied_sums(text):
+    """Lines of `local a = x * y, b = a`: 3.0 leaves x in a. Its bytecode is that of `a = x, b = a * y`,
+    so it's looked for in the source."""
+    fill = lambda c: lambda m: re.sub(r"[^\n]", c, m[0])
+    text = re.sub(r'//[^\n]*|/\*.*?\*/|(@"(?:[^"]|"")*"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\])+\')',
+                  lambda m: fill("_" if m[1] else " ")(m), text, flags=re.S)
+    # A call's or an index's brackets are a part of the operand, other parentheses only group
+    flat = None
+    while flat != text:
+        flat = text
+        text = re.sub(r"(?<=\w)\([^()\[\]{}]*\)|\[[^()\[\]{}]*\]", fill("_"), text)
+        text = re.sub(r"(?<!\w)\(([^()\[\]{}]*)\)", r" \1 ", text)
+    out = []
+    for m in re.finditer(r"\blocal\s[^;{}]*", text):
+        for v in re.finditer(r"\b(\w+)\s*=(?!=)([^,=?@<>!]*(?:<<|>>)?[^,=?@<>!]*),\s*\w+\s*=\s*\1\s*(?=[,;\n]|$)",
+                             m[0]):
+            if re.search(r"\w\s*(?:[-+*/%^]|(?<!&)&(?!&)|(?<!\|)\|(?!\|)|<<|>>)\s*[\w.:-]", v[2]):
+                out.append(text.count("\n", 0, m.start() + v.start()) + 1)
+    return out
+
+
 def lint(files):
     """(file, line, rule, message) per finding."""
     out = []
@@ -615,7 +636,10 @@ def lint(files):
             continue
         findings = []
         visit(d, facts, None, lambda fn, recv_kind: lint_fn(fn, findings, facts, recv_kind))
-        lines = Path(f).read_text(errors="replace").splitlines()
+        text = Path(f).read_text(errors="replace")
+        lines = text.splitlines()
+        findings += [(line, "copied-sum", "3.0 leaves only the left operand in the first variable here:"
+                      " declare its copy on its own") for line in copied_sums(text)]
         for line, rule, msg in sorted(set(findings), key=lambda x: (x[0] or 0, x[1], x[2])):
             if line and line <= len(lines) and re.search(r"//\s*lint:\s*ok\b", lines[line - 1]):
                 continue

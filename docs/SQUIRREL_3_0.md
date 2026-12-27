@@ -34,6 +34,9 @@ From the two versions' `sqbaselib.cpp`, and met in the full `--env game` run (20
   `getroot`/`setroot`.
 - No `in` on a class, nor other 3.1+ syntax. A statement after an if-block on the same line
   (`if (c) { ... } return;`) doesn't compile.
+- `local a = 3 * f(), b = a` leaves 3 in `a`, the product goes to `b` alone. So it is with any arithmetic or bitwise
+  operator right before a plain copy in the same `local`; a copy declared on its own, `b = a + 1` or a variable
+  between the two are fine.
 - Ints are 32-bit: `0x7fffffff + 1` is negative, `0x100000000` doesn't compile, and code relying on wider ints (a
   hash, an RNG) gives other numbers than on 3.2.
 
@@ -45,6 +48,7 @@ game (`ENGINE_ISSUES.md`).
 `lint.py` finds the above in the bytecode of the game's own compiler (`code/sq30`'s `sqdump`):
 
 - what doesn't compile in 3.0;
+- a sum and its copy in one `local`, this one in the source: the bytecode doesn't tell it from right code;
 - the calls above that reach a builtin of a table or an array. It follows what each value is over the whole
   program, to a fixed point: literals (a table's own keys too, so an object's own `filter` isn't the builtin), `vargv`,
   globals and the fields of global tables, Squirrel classes (`extends`, members, the fields their own methods set; a
