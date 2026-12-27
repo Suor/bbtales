@@ -3,6 +3,7 @@
 import functools, hashlib, os, re, subprocess, sys, time
 from pathlib import Path
 from config import ENGINE, built
+from store import make_includes, own_sources
 
 HERE = Path(__file__).resolve().parent
 WORK = HERE / "work"
@@ -52,10 +53,8 @@ def dats(gamedata=GAMEDATA):
 
 
 def mod_dir(root: Path):
-    """A mod source dir: its Makefile's SOURCES, or all of it."""
-    mk = root / "Makefile"
-    m = mk.exists() and re.search(r"^SOURCES\s*=\s*(.+)$", mk.read_text(), re.M)
-    return ["dir", root.absolute(), *(m.group(1).split() if m else ["."])]
+    """A mod source dir, all that looks like a part of the mod."""
+    return ["dir", root.absolute(), *own_sources(root)]
 
 
 def layers(token: str, base: Path):
@@ -63,8 +62,7 @@ def layers(token: str, base: Path):
     if token.endswith(".zip"):
         return [["zip", (base / p).absolute()]]
     d = base / p
-    if (d / "Makefile").exists():
-        subprocess.run(["make", "-s", "include"], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    make_includes(d)
     return [mod_dir(d)]
 
 
