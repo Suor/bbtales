@@ -97,8 +97,9 @@ A working copy is zipped as its `Makefile` would, so that has `MOD_NAME` and `SO
 the zip), and the mod registers itself in `scripts/!mods_preload/` (`::Hooks.register` or `::mods_registerMod`).
 
 The store is `mods/*.zip` plus the collected zips of `sources` (`gh_assets/`, `nexus/`, `local/`, `discord/`, with
-their `*.jsonl` indices). They are read once into `work/store_index.json`: ids, versions and requirements per zip, by
-path, size and mtime. Of the same id, variant and version the first wins: `mods/`, GitHub, Nexus, local, Discord.
+their `*.jsonl` indices). They are read once into `work/store_index.json`: ids, versions, requirements and
+conflicts per zip, by path, size, mtime and `store.FORMAT`.
+Of the same id, variant and version the first wins: `mods/`, GitHub, Nexus, local, Discord.
 Files named `*_TMP*` are local builds, not releases. Your own mods count as released only from Nexus, GitHub, `mods/`,
 or a local file named as `make zip` names a release (`mod_<MOD_NAME>_<version>.zip`), not `_MODIFIED`/`_FIX1` builds.
 
@@ -108,15 +109,16 @@ Resolving a launch:
    header's spec of that id, or adds it.
 2. What the chosen mods require is added, transitively:
    - Modern Hooks' `::Hooks.register` + `require("id op ver", ...)`;
-   - mod_hooks' `::mods_registerMod` + `::mods_queue(id, "id(op ver), ...")`: `>id`/`<id` order only, `!id`
-     conflicts, `vanilla` and DLCs ignored;
+   - mod_hooks' `::mods_registerMod` + `::mods_queue(id, "id(op ver), ...")`: `>id`/`<id` order only;
+   - conflicts, the game's version and DLCs are read too, but play no part here;
    - a mod calling `::Hooks` requires Modern Hooks, one using only `::mods_*` requires mod_hooks.
 
    A requirement already met by a chosen zip adds nothing (Legends registers mod_hooks itself). Otherwise it takes
    the newest release satisfying every requirement on that id.
 3. A requirement no release meets but the working copy does fails with a hint to name `id@dev`. Nothing falls back to
    a working copy silently.
-4. What zips don't say is in `mods/registry.toml`: extra requirements, variants, `match` (an id for zips with a
+4. What zips don't say or say wrong is in `mods/registry.toml`: requirements, variants,
+   `match` (an id for zips with a
    compiled preload), `version_file`, and `version = "declared"`. The last takes the Nexus declared version or the
    file name's, for mods registering a bogus one: Fantasy Bros registers 1, Black Pyramid 1.4.4 registers 1.3, Legacy
    2.13 registers 2.12.2.

@@ -1514,7 +1514,7 @@ def main():
         out = list(mods)
         for s in store.parse_specs(lang_cfg[lang].get("mods", [])):
             try:
-                reqs = {r[0] for r in store.pick(st, s).reqs}
+                reqs = store.pick(st, s).reqs.keys()
             except store.SpecError as e:
                 sys.exit(f"bbtales: [lang.{lang}] mods: {e}")
             if s.id not in named and not reqs & excluded:

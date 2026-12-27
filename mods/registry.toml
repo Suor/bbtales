@@ -2,20 +2,31 @@
 # Ids and versions come from each zip's preload registration, requirements from its `require`/`mods_queue`.
 
 # Per mod id:
-#   requires    = ids it needs without declaring them, "id SPEC" with a version ({version}: its own),
-#                 "... if SPEC": only those versions of it
+#   reqs, conflicts, game, dlc = what replaces the same field read from the zip:
+#       reqs.<id>      = a spec, "*" any version, false: not needed; {declared} is the mod's own
+#                        spec, {version} the mod's version
+#       conflicts.<id> = "<2.0 [why]", a list of these, false: they get along
+#       game           = a spec, the game's 1.5.2.3 written as 1.5.2-3; "*" any
+#   broken      = why not to offer it
+#   ["<spec>"]  = a section of these fields for such versions; not for a working copy or a fixed
+#                 build, which may have it fixed under the same version
 #   variants    = {name = file name regex}, default = the variant a bare id means
 #   version     = "declared": the Nexus declared version / file name's, for mods registering a bogus one
 #   match       = file name regex giving this id to zips whose preload is compiled
 #   version_file = "file:regex": where the version is when the preload's registration can't show it
+
+# File names of our fixed builds of others' releases
+fixed = 'hackflow-fix-\d+|_FIXED'
+
 [mods.mod_legends]
 # Its assets come in the same release, and a newer one lacks files it loads; it declares only ">=".
-requires = ["mod_legends_assets <={version}"]
+reqs.mod_legends_assets = "{declared},<={version}"
 
 [mods.stdlib]
 # Up to 2.6 it registers through mod_hooks when that is loaded and fails with Modern Hooks alone.
-requires = ["mod_hooks if <=2.6"]
 version_file = 'scripts/config/!stdlib.nut:local version = ([\d.]+)'
+[mods.stdlib."<=2.6"]
+reqs.mod_hooks = "*"
 
 [mods.mod_fantasybro]
 version = "declared"  # registers 1 in every release; 5.0e is mod_fantasybro-473-5-0e-1749340176.zip
@@ -24,6 +35,16 @@ variants = {legend = "_legend"}
 [mods.mod_breditor]
 version = "declared"
 variants = {legends = "(?i)legends", vanilla = "(?i)vanilla|hx_breditor-"}
+[mods.mod_breditor_reforged_patch]
+conflicts.breditor_5 = "* [works on Breditor 4.31 only]"
+
+# The launcher's id for Breditor 5, which registers nothing
+[mods.breditor_5]
+conflicts.mod_breditor = "* [both bring the same screen]"
+[mods.breditor_5_legends]
+reqs.mod_legends = "*"
+conflicts.mod_breditor = "* [both bring the same screen]"
+conflicts.breditor_5 = "* [both bring the same screen]"
 
 [mods.sato_balance_mod]
 version = "declared"  # 2.3.1 registers 2.3
@@ -38,8 +59,11 @@ version = "declared"  # 1.4.4 registers 1.3
 [mods.mod_davkul_rising]
 version = "declared"  # the RF/HD compat 0.4 registers 1.05.2
 
+[mods.morePerkTrees]
+reqs.mod_reforged = "*"  # hooks its perk trees without asking for it
+
 [mods.mod_elite_few]
-requires = ["mod_msu"]  # builds its settings with ::MSU.Class at queue time, unguarded
+reqs.mod_msu = "*"  # builds its settings with ::MSU.Class at queue time, unguarded
 
 [mods.mod_nggh_magic_concept]
 # mnshdw's fork (a Legends developer) ports beta.90 to Legends 19.3/19.4 and still registers 3.0.0-beta.90
@@ -48,3 +72,14 @@ variants = {mnshdw = "-mnshdw-"}
 [mods.mod_guts_dragonslayer]
 # Up to 1.0.4 no preload, only scripts and the weapon; 1.0.2nocraft (another author) registers 1.0.2r
 match = "guts_dragonslayer"
+
+[mods.slightly_bigger_log]
+match = "slightly_bigger_log"  # only hooks and css, registers nothing
+
+# These ask for a game of 1.5.8, which doesn't exist; Modern Hooks takes "vanilla(>=1.5.8)" for
+# a name and lets them load
+[mods.mod_PoV.">=4.1,<4.2"]
+game = "*"
+
+[mods.mod_ROTUC."<3.24.2"]
+game = "*"

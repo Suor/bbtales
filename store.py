@@ -59,8 +59,11 @@ def match(version, spec):
     `~=X.Y.Z` = >=X.Y.Z, X.Y.*. Pre-releases match only a clause naming one."""
     k = vkey(version)
     if k is None:
-        return not spec.strip() or any(c.strip() == f"=={version}" for c in spec.split(","))
+        return spec.strip() in ("", "*") or \
+            any(c.strip() == f"=={version}" for c in spec.split(","))
     for clause in filter(None, (c.strip() for c in spec.split(","))):
+        if clause == "*":
+            continue
         m = re.match(r"(==|!=|>=|<=|~=|>|<)\s*(.+)", clause)
         if not m:
             raise SpecError(f"bad version clause {clause!r}")
@@ -118,11 +121,16 @@ def strip_comments(src):
     return re.sub(r"//[^\n]*|/\*.*?\*/", "", src, flags=re.S)
 
 
+# mod_hooks take a number and Modern Hooks a string: `"Hooks" in getroottable() ? "1.4.1" : 1.41`
+CHOICE = r'(?:"\w+"\s+in\s+getroottable\(\)\s*\?\s*)?'
+
+
 def table_field(srcs, name, field):
     """`field` of the table literal assigned to `name` (`::MSU <- {Version = "1.9.0", ...}`) in any of srcs."""
     for src in srcs:
         for m in re.finditer(rf"(?:::|\b){re.escape(name)}\s*(?:<-|=)\s*\{{", src):
-            f = re.search(rf'\b{field}\s*=\s*("[^"]*"|\d+(?:\.\d+)*)', src[m.end():m.end() + 3000])
+            f = re.search(rf'\b{field}\s*=\s*{CHOICE}("[^"]*"|\d+(?:\.\d+)*)',
+                          src[m.end():m.end() + 3000])
             if f:
                 return f[1]
         m = re.search(rf"(?:::|\b){re.escape(name)}\.{field}\s*<-\s*(\"[^\"]*\"|\d+(?:\.\d+)*)", src)
@@ -146,7 +154,8 @@ def resolve_expr(expr, srcs, extra=()):
         if lit is None:
             name = parts[-1]
             for src in srcs:
-                m = re.search(rf'\b{re.escape(name)}\s*(?:=|<-)\s*("[^"]*"|\d+(?:\.\d+)*)', src)
+                m = re.search(rf'\b{re.escape(name)}\s*(?:=|<-)\s*{CHOICE}'
+                              r'("[^"]*"|\d+(?:\.\d+)*)', src)
                 if m:
                     lit = m[1]
                     break
@@ -178,6 +187,7 @@ def balanced(src, start):
 
 def req_strings(arg, src):
     """String literals of a require/queue argument; a bare name is a local array of them (`requiredMods`)."""
+    arg = re.sub(r'"\s*\+\s*"', "", arg)
     out = re.findall(r'"([^"]*)"', arg)
     for name in re.findall(r"(?<![\w.:\"])([A-Za-z_]\w*)(?![\w\"(])", re.sub(r'"[^"]*"', "", arg)):
         m = re.search(rf"\b{name}\s*(?:=|<-)\s*\[", src)
@@ -186,27 +196,52 @@ def req_strings(arg, src):
     return out
 
 
-def parse_req(s):
-    """`mod_x >= 1.0`, `mod_x(>=1.0)`, `mod_x`: (id, spec); None for load order (`>x`, `<x`),
-    conflicts (`!x`), vanilla and DLCs."""
-    s = s.strip()
-    if not s or s[0] in "<>!":
+DEP = re.compile(r"""([<>!]?)\s*([A-Za-z_]\w*)\s*
+    (?:\(\s*([<>!=]?=?)\s*(\d[\w.+-]*)\s*\)  # version: `(>=1.0)`
+        |([<>!=]=?)\s*([^\s(\[]+))?\s*  # or `>= 1.0`
+    (?:\(.*\))?\s*(?:\[(.*)\])?$""", re.X | re.S)  # (the mod's name) [details]
+INVERSE = {"==": "!=", "!=": "==", ">=": "<", "<": ">=", "<=": ">", ">": "<="}
+
+
+def parse_dep(s):
+    """(kind, id, spec, details) of a require, conflictWith or mods_queue string, kind being its
+    `<`, `>`, `!` or "", spec `*` for any version; None for a malformed one, the hooks refuse
+    these."""
+    m = DEP.match(s.strip())
+    if not m:
         return None
-    m = re.match(r"([A-Za-z_][\w]*)\s*(?:\(([^)]*)\)|(.*))$", s)
-    if not m or m[1] == "vanilla" or m[1].startswith("dlc_"):
-        return None
-    spec = (m[2] or m[3] or "").strip()
-    spec = re.sub(r"\s+", "", spec)
-    return m[1], spec
+    op, ver = m[3] or m[5] or "=", m[4] or m[6]
+    op = {"=": "==", "!": "!="}.get(op, op)
+    kind, spec = m[1], op + ver if ver else "*"
+    if kind in ("<", ">") and ver:  # mod_hooks refuses the versions left out of a load order
+        kind, spec = "!", INVERSE[op] + ver
+    return kind, m[2], spec, m[7]
+
+
+def join_specs(specs):
+    """All of the specs in one."""
+    return ",".join(dict.fromkeys(s for s in specs if s != "*")) or "*"
+
+
+def conflict_specs(conflicts):
+    """[[id, spec, details|None]] of read_zip's conflicts."""
+    out = []
+    for id, values in conflicts.items():
+        for v in values if isinstance(values, list) else [values]:
+            spec, _, details = v.partition(" [")
+            out.append([id, spec, details[:-1] or None])
+    return out
 
 
 REGISTER = re.compile(r"(Hooks\.(?:register|__unverifiedRegister)|mods_registerMod)\s*\(")
 
 
 def read_zip(path):
-    """{ids: [[id, version|None]], reqs: [[id, spec]], compiled: bool} from the zip's preload scripts."""
-    ids, reqs, compiled = [], [], False
-    uses_hooks = uses_mods = False
+    """{ids: [[id, version|None]], reqs: {id: spec}, conflicts: {id: "spec [details]" or a list of
+    these}, game: spec, dlc: [id], compiled: bool} from the zip's preload scripts. The game's
+    1.5.1.5 is `1.5.1-5` in its specs."""
+    ids, reqs, conflicts, game, dlc, compiled = [], {}, {}, [], [], False
+    uses_hooks = uses_mods = calls_mods = False
     with zipfile.ZipFile(path) as z:
         names = [n for n in z.namelist() if not n.endswith(("/", "\\"))]
         pre = [n for n in names if "mods_preload/" in n.replace("\\", "/")]
@@ -233,9 +268,23 @@ def read_zip(path):
                             pass
             return extra
 
+        def add(dep, conflict=False):
+            if not dep or dep[0] in ("<", ">"):
+                return
+            kind, id, spec, details = dep
+            if conflict or kind == "!":
+                conflicts.setdefault(id, []).append(f"{spec} [{details}]" if details else spec)
+            elif id == "vanilla":
+                game.append(spec)
+            elif id.startswith("dlc_"):
+                dlc.append(id)
+            else:
+                reqs.setdefault(id, []).append(spec)
+
         for n, src in texts.items():
             uses_hooks |= "::Hooks." in src or "Hooks.register" in src
             uses_mods |= "mods_registerMod" in src or "mods_queue" in src
+            calls_mods |= "::mods_" in src
             for m in REGISTER.finditer(src):
                 args = re.split(r",(?![^(\[]*[)\]])", balanced(src, m.end() - 1))
                 if len(args) < 2:
@@ -256,23 +305,36 @@ def read_zip(path):
                         parts = re.split(r",(?![^(\[]*[)\]])", qargs, maxsplit=1)
                         if len(parts) > 1:
                             for s in req_strings(re.split(r",\s*function", parts[1])[0], src):
-                                reqs += [list(r) for x in s.split(",") if (r := parse_req(x))]
-            for m in re.finditer(r"\.require\s*\(", src):
+                                for x in s.split(","):
+                                    add(parse_dep(x))
+            for m in re.finditer(r"\.(require|conflictWith)\s*\(", src):
                 for s in req_strings(balanced(src, m.end() - 1), src):
-                    if r := parse_req(s):
-                        reqs.append(list(r))
+                    add(parse_dep(s), m[1] == "conflictWith")
+        # Reforged keeps its conflicts in a file of its own, included from the preload.
+        for n in names:
+            if n.endswith(".nut") and n not in texts and not n.startswith("scripts/"):
+                raw = z.read(n)
+                if b".conflictWith" in raw:
+                    src = strip_comments(raw.decode("utf-8", "replace"))
+                    for m in re.finditer(r"\.conflictWith\s*\(", src):
+                        for s in req_strings(balanced(src, m.end() - 1), src):
+                            add(parse_dep(s), True)
     # Mods registering or queueing the old way need mod_hooks, those of Modern Hooks' API need it: a mod may do both.
     own = {i for i, _ in ids}
-    if uses_mods and "mod_hooks" not in own and own:
-        reqs.append(["mod_hooks", ""])
+    # One registering nothing only hooks: any call to mod_hooks tells it needs it.
+    if (uses_mods if own else calls_mods) and "mod_hooks" not in own:
+        reqs.setdefault("mod_hooks", []).append("*")
     if uses_hooks and "mod_modern_hooks" not in own and own:
-        reqs.append(["mod_modern_hooks", ""])
+        reqs.setdefault("mod_modern_hooks", []).append("*")
     uniq = []
     for x in ids:
         if x not in uniq:
             uniq.append(x)
-    reqs = [r for i, r in enumerate(reqs) if r[0] not in own and r not in reqs[:i]]
-    return {"ids": uniq, "reqs": reqs, "compiled": compiled}
+    one = lambda values: values[0] if len(values) == 1 else values
+    return {"ids": uniq, "reqs": {i: join_specs(s) for i, s in reqs.items() if i not in own},
+            "conflicts": {i: one(list(dict.fromkeys(c))) for i, c in conflicts.items()
+                          if i not in own},
+            "game": join_specs(game), "dlc": list(dict.fromkeys(dlc)), "compiled": compiled}
 
 
 def sha256(path):
@@ -284,6 +346,7 @@ def sha256(path):
 
 
 CACHE = WORK / "store_index.json"
+FORMAT = 7  # raise when read_zip reads a zip otherwise: the cached results are of no use then
 
 
 def _read_one(item):
@@ -291,16 +354,17 @@ def _read_one(item):
     try:
         return path, stat_key, read_zip(path)
     except Exception as e:  # 7z or rar named .zip, as players post them
-        return path, stat_key, {"ids": [], "reqs": [], "compiled": False, "bad": str(e)[:200]}
+        return path, stat_key, {"ids": [], "reqs": {}, "conflicts": {}, "game": "*", "dlc": [],
+                                "compiled": False, "bad": str(e)[:200]}
 
 
 def read_all(paths):
-    """read_zip of each path, cached in work/store_index.json by path, size and mtime."""
+    """read_zip of each path, cached in work/store_index.json by path, size, mtime and FORMAT."""
     cache = json.loads(CACHE.read_text()) if CACHE.exists() else {}
     todo, out = [], {}
     for p in paths:
         st = p.stat()
-        key = f"{st.st_size} {st.st_mtime_ns}"
+        key = f"{FORMAT} {st.st_size} {st.st_mtime_ns}"
         c = cache.get(str(p))
         if c and c["key"] == key:
             out[p] = c["data"]
@@ -328,7 +392,7 @@ class Entry:
         self.id, self.version, self.variant, self.source = id, version, variant, source
         self.path, self.sha, self.dir = path, sha, dir
         self.provides = dict(provides)  # id -> version, of every mod the zip registers
-        self.reqs = list(reqs)
+        self.reqs = dict(reqs)
         self.name = name or (path.name if path else None)  # the file name it is mounted under
 
     def lock(self):
@@ -357,7 +421,7 @@ def declared_version(row, file_name):
         return row["declared"]
     if row and row.get("tag"):
         return row["tag"]
-    m = re.search(r"[-_ ](\d+(?:[.\-]\d+)*[a-z]?)(?:[-_ ][\w\- ]*)?\.zip$", file_name)
+    m = re.search(r"[-_ ]v?(\d+(?:[.\-]\d+)*[a-z]?)(?:[-_ ][\w\- ]*)?\.zip$", file_name)
     if not m:
         return None
     # Nexus names put dashes for dots: mod_x-473-5-0e-1749340176.zip is 5.0e.
@@ -601,18 +665,31 @@ def pick(store, spec):
                     + (f"; variants: {', '.join(v or '(default)' for v in vs)}" if len(vs) > 1 or vs and vs[0] else ""))
 
 
-def extra_reqs(e):
-    """The registry's `requires` of an entry: "id [SPEC]", SPEC's {version} its own, or "... if SPEC" for those
-    releases only (a working copy may have fixed it under the same version)."""
-    out = []
-    for r in reg(e.id).get("requires", []):
-        req, _, when = r.partition(" if ")
-        id, _, spec = req.strip().partition(" ")
-        if "{version}" in spec and not e.version:
-            spec = ""
-        if not when or (e.source != "dev" and e.version and match(e.version, when)):
-            out.append([id, spec.replace("{version}", e.version or "")])
+def overridden(e, data):
+    """`data`, read_zip's fields of an entry, with those of mods/registry.toml put over them."""
+    out, info = dict(data), reg(e.id)
+    ours = e.source == "dev" or re.search(REGISTRY.get("fixed", "$^"), e.name or "")
+    sections = [s for k, s in info.items() if k[0] in "<>=!~" and not ours
+                and e.version and match(e.version, k)]
+    for section in [info, *sections]:
+        for field in ("reqs", "conflicts"):
+            for id, value in section.get(field, {}).items():
+                deps = out[field] = dict(out.get(field, {}))
+                if value is False:
+                    deps.pop(id, None)
+                elif field == "reqs":
+                    deps[id] = expand(value, deps.get(id, "*"), e.version)
+                else:
+                    deps[id] = value
+        out |= {f: section[f] for f in ("game", "dlc", "broken") if f in section}
     return out
+
+
+def expand(spec, declared, version):
+    """An override's spec with `{declared}` the mod's own one, `{version}` the mod's version."""
+    clauses = [c for c in spec.split(",") if version or "{version}" not in c]
+    return join_specs([c.replace("{declared}", declared).replace("{version}", version or "")
+                       for c in clauses])
 
 
 def resolve(store, specs, stubs=None, variant=None):
@@ -645,10 +722,10 @@ def resolve(store, specs, stubs=None, variant=None):
         changed = False
         provided = {i: (e, v) for e in chosen.values() for i, v in e.provides.items()}
         for e in list(chosen.values()):
-            for id, sp in e.reqs + extra_reqs(e):
+            for id, sp in overridden(e, {"reqs": e.reqs})["reqs"].items():
                 if id in excluded:
                     continue
-                if sp and not any(c == sp for c, _ in constraints.get(id, [])):
+                if sp != "*" and not any(c == sp for c, _ in constraints.get(id, [])):
                     constraints.setdefault(id, []).append((sp, e.id))
                 spec_text = ",".join(c for c, _ in constraints.get(id, []))
                 if id in provided:
