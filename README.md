@@ -1,6 +1,20 @@
-# bbtales
+# bbtales - scenario tests, repros, screenshots
 
-Runs tales (scripted rng-fixed scenarios) for Battle Brothers mods, checks that mods behave. A test can start a campaign, fight a battle, let a few world days pass, save and load, take a screenshot, basically anything. Run headless on a [chopped up fork](https://github.com/Suor/modern-bb-engine/tree/bbtales) of Enduriel's [modern-bb-engine](https://github.com/Enduriel/modern-bb-engine), squirrel cli or the actual game. 
+Runs Battle Brothers with any mods, any settings and even your savegame, and plays a script inside, a tale: starts a campaign, fights a battle, lives a few days, saves and loads, takes a screenshot, basically anything. Point your Claude or Codex at it and just say:
+
+- repro this
+- check how it works with a tale
+- show me a screenshot of how it looks
+
+Good for:
+
+- reproducing a bug by a vague description, checking it against vanilla, Reforged and several versions of Legends, then seeing the fix work and nothing else break
+- fixing a corrupted savegame: find where it breaks, load the fixed one to verify
+- making updated screenshots for a mod's page
+- balancing by hordes of simulated battles
+- developing smaller mods without starting the game once
+
+Rng is fixed, so a tale goes the same way each time. Run headless on a [chopped up fork](https://github.com/Suor/modern-bb-engine/tree/bbtales) of Enduriel's [modern-bb-engine](https://github.com/Enduriel/modern-bb-engine), squirrel cli or the actual game. 
 
 Uses lots of optimizations and speedups, chooses a best way to run each tale, so seconds to minutes for a suite is to be expected. Slower on an actual game, but we best effort there too, i.e. no vsync, Swifter like campaign and battle x speeds. 
 
@@ -10,7 +24,7 @@ A tale is a file of tests, can put it next to your mod, i.e. `tales/tale_basics.
 
 ```squirrel
 // mode: campaign
-// mods: mod_nicknames@dev mod_reforged
+// mods: mod_yours@dev
 
 test("wins a battle, lives a day", function (t) {
     yield t.battle({entities = ::Tales.thugs(2)});
@@ -21,7 +35,23 @@ test("wins a battle, lives a day", function (t) {
 // ... may include more tests in a file
 ```
 
-Then run:
+Then run `bbtales.py`.
+
+One loading your save and making a screenshot, `bbtales.py --env app` runs it:
+
+```squirrel
+// mode: campaign
+// mods: mod_yours@dev
+// saves: my_company.sav
+
+test("my company loads", function (t) {
+    yield t.load("my_company");
+    t.eq(t.roster().len(), 12);
+    t.shot("company");
+});
+```
+
+More ways to run:
 
 ```bash
 bbtales.py                                    # every tale_*.nut under the current dir
@@ -115,6 +145,7 @@ The header is the comments before the tale's code, all optional:
 //     launch=slow                     only to isolate: shares games with no file but those of this launch=
 // mods: mod_x@dev mod_msu             the mods loaded (Mods), what they require comes by itself
 // include: lib/helpers.nut            shared helpers, relative to the tale, loaded once before it
+// saves: my_company.sav               your saves to t.load(), relative to the tale, no spaces in names
 // needs: worldgen map                 envs lacking one skip the file's tests, see below
 // langs: ru                           runs only in these languages (Languages); none: in any
 // allow-errors: REGEX                 errors at setup matching it are fine, e.g. a missing dependency's
@@ -129,7 +160,7 @@ The needs, for a file or one test (`test(name, {needs = ["map"]}, fn)`: the opti
   zone of control stops); code's battles are on a flat 32×32 one, its moves take the shortest
   path at once.
 - `ui` (ui, app, game): the UI page: `t.js`, `t.untilJs`, `t.hover`.
-- `saves` (engine, ui, app, game): saves on disk, what `// stages:` needs.
+- `saves` (engine, ui, app, game): saves on disk, what `// stages:` and `// saves:` need.
 
 `test(name, {xfail = "why"}, fn)`: a test failing by design, e.g. a control showing a bug's cause without the mod. Its
 failure or error is XFAIL (`x`), not a failure; its pass is XPASS (`X`), a failure: the marker is stale.
@@ -209,7 +240,7 @@ Waits, each `yield`ed:
 | `t.frames(n)` | `n` frames, 16 ms of game time each |
 | `t.until(fn, maxFrames = 600, desc = "a condition")` | until `fn()` (or `fn(t)`) is true; a test error after `maxFrames` |
 | `t.days(n, opts = null)` | run the world map for `n` days (fractions fine), then pause it again. `opts`: `quiet = true` (the company can't be attacked meanwhile), `events = false` (random events fire meanwhile; special ones, as ambitions, always do), `speed = 4.0`. Events are answered (`::Tales.Autoplay`). A day is ~1600 frames ≈ 0.5 s at speed 4 |
-| `t.load(name)` | load a save made by `t.save(name)`, in this launch or a stage before; back on the world map, paused. Root-table globals survive, as in the game |
+| `t.load(name)` | load a save made by `t.save(name)`, in this launch or a stage before, or one of `// saves:`; back on the world map, paused. Root-table globals survive, as in the game |
 | `t.battle(opts = null)` | a scripted battle next to the company, back on the world map when it yields (below) |
 | `t.newCampaign(opts = null)` | quit to the main menu and start a new campaign through it, past the origin's intro, paused. `opts`: `origin = "scenario.early_access"`, `seed = "bbtest-new"`. Saves made before stay. Later tests still reload the launch's first campaign (`fresh`) |
 
