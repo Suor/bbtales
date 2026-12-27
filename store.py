@@ -4,6 +4,7 @@ A spec is `id[variant]` followed by a version spec (`==0.9.3`, `~=0.9`, `>=1.8,<
 (`@dev`, `@<path>` of a working copy or a zip, `@latest`, `@nexus:<mod>/<file>`, `@sha:<prefix>`), or nothing (the newest
 release in the store).
 """
+import ast
 import concurrent.futures, copy, hashlib, json, os, re, shutil, subprocess, sys, threading, time, tomllib, zipfile
 from pathlib import Path
 from config import HERE, WORK, SOURCES, CONFIG
@@ -561,8 +562,18 @@ def zip_entry(id, path, sha=None):
     return Entry(id, provides[id], None, "zip", path, h, provides, d["reqs"])
 
 
-# The game's dirs a mod zip holds: a working copy without a Makefile's SOURCES is zipped from these.
-GAME_DIRS = ("scripts", "gfx", "ui", "sounds", "music", "brushes", "preload")
+# What a mod's dir holds besides the mod
+NOT_SOURCES = {"tales", "tests", "docs", "unpacked", "work"}
+
+
+def own_sources(d):
+    """SOURCES of a mod's tasks.py, else all its dirs that look like a part of the mod."""
+    tasks = ast.parse((d / "tasks.py").read_text(encoding="utf-8")) if (d / "tasks.py").exists() else None
+    for node in tasks.body if tasks else []:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "SOURCES":
+            return ast.literal_eval(node.value)
+    return sorted(p.name for p in d.iterdir()
+                  if p.is_dir() and p.name[0] not in "._" and p.name not in NOT_SOURCES)
 
 
 def dev_copy(d):
@@ -766,7 +777,7 @@ def resolve(store, specs, stubs=None, variant=None):
 
 def build_dev(e, out_dir):
     """Zip a working copy as `make install` would, without its checks, as `<prefix>_<version>.zip`; without a
-    Makefile, its game dirs, minus what git ignores."""
+    Makefile, its own_sources(), minus what git ignores."""
     src = e.dir
     run = lambda *cmd: subprocess.run(cmd, cwd=src, capture_output=True, text=True)
     if (src / "Makefile").exists():
@@ -776,7 +787,7 @@ def build_dev(e, out_dir):
         sources = mk.stdout.split()
         run("make", "-s", "include")  # generates i_* includes, where the mod has them
     else:
-        sources = [d for d in GAME_DIRS if (src / d).is_dir()]
+        sources = own_sources(src)
     files = set()
     git = run("git", "ls-files", "--cached", "--others", "--exclude-standard", "--", *sources)
     if git.returncode or not git.stdout:  # not in git, or ignored by one above

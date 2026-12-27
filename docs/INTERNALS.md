@@ -93,8 +93,9 @@ checkout (`squirrel-sys` and `bb-test` are submodules, `bb-engine` takes `bb-tes
 
 ## The mod store
 
-A working copy is zipped as its `Makefile` would, so that has `MOD_NAME` and `SOURCES` (the files and dirs going into
-the zip), and the mod registers itself in `scripts/!mods_preload/` (`::Hooks.register` or `::mods_registerMod`).
+A working copy is zipped with `SOURCES` (the files and dirs going into the zip) of its `Makefile` or `tasks.py`, without
+them with all its dirs but `tales/`, `tests/`, `docs/` and such. The mod registers itself in `scripts/!mods_preload/`
+(`::Hooks.register` or `::mods_registerMod`).
 
 The store is `mods/*.zip` plus the collected zips of `sources` (`gh_assets/`, `nexus/`, `local/`, `discord/`, with
 their `*.jsonl` indices). They are read once into `work/store_index.json`: ids, versions, requirements and

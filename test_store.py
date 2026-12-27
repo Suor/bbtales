@@ -221,6 +221,20 @@ def test_build_dev_by_content(tmp_path):
     assert zipfile.ZipFile(second).read("brushes/i_x.brush") == b"brush, rebuilt"
 
 
+def test_build_dev_no_makefile(tmp_path):
+    import zipfile
+    d = tmp_path / "x"
+    e = dev_mod(d, "")
+    (d / "Makefile").unlink()
+    for name in ("x/logic.nut", "tales/tale_x.nut", "_old/x.nut", ".git_/x.nut"):
+        (d / name).parent.mkdir()
+        (d / name).write_text("")
+    names = lambda: sorted(zipfile.ZipFile(store.build_dev(e, tmp_path / "built")).namelist())
+    assert names() == ["brushes/i_x.brush", "scripts/!mods_preload/mod_x.nut", "x/logic.nut"]
+    (d / "tasks.py").write_text('import base\n\nSOURCES = ["scripts", "x"]\n')
+    assert names() == ["scripts/!mods_preload/mod_x.nut", "x/logic.nut"]
+
+
 def test_build_dev_make_fails(tmp_path):
     e = dev_mod(tmp_path / "x", "include ../nowhere/Makefile.common\n")
     try:
