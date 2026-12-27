@@ -229,3 +229,24 @@ def test_build_dev_make_fails(tmp_path):
         assert str(err).startswith(f"{tmp_path / 'x'}: make can't tell its SOURCES: Makefile:1: ../nowhere/Makefile.common")
     else:
         raise AssertionError("no SpecError")
+
+
+def test_default_variant_with_its_reqs():
+    """In a language a mod is its build in it; [default] is the plain one, of what it requires too."""
+    s = store.Store.__new__(store.Store)
+    s.dev = {}
+    s.entries = [store.Entry(id, v, var, "bbtales", provides={id: v}, reqs=reqs) for id, v, var, reqs in [
+        ("mod_x", "2.0", None, {"mod_lib": ">=2"}), ("mod_x", "1.0", "russian", {"mod_lib": "*"}),
+        ("mod_lib", "2.0", None, {}), ("mod_lib", "1.0", "russian", {}),
+        ("mod_y", "1.0", None, {}), ("mod_y", "1.0", "russian", {})]]
+    def resolved(*specs):
+        return [(e.id, e.version, e.variant) for e in store.resolve(s, store.parse_specs(specs), variant="russian")]
+    assert resolved("mod_x", "mod_y") == [("mod_x", "1.0", "russian"), ("mod_y", "1.0", "russian"),
+                                          ("mod_lib", "1.0", "russian")]
+    assert resolved("mod_x[default]", "mod_y") == [("mod_x", "2.0", None), ("mod_y", "1.0", "russian"),
+                                                   ("mod_lib", "2.0", None)]
+    # One that requires the same goes first
+    s.entries += [store.Entry(id, "1.0", None, "bbtales", provides={id: "1.0"}, reqs={"mod_lib": "*"})
+                  for id in ("mod_v", "mod_w")]
+    assert resolved("mod_v", "mod_w[default]") == [("mod_v", "1.0", None), ("mod_w", "1.0", None),
+                                                   ("mod_lib", "2.0", None)]

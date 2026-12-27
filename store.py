@@ -93,6 +93,9 @@ class Spec:
         if not m:
             raise SpecError(f"bad mod spec {text!r}: want id[variant] with ==/~=/>=... or @dev/@latest/@nexus:M/F/@sha:P")
         self.text, self.id, self.variant = text, m[1].lstrip("!"), m[2]
+        self.default = self.variant == "default"  # `id[default]`: its plain build and those it requires, in any language
+        if self.default:
+            self.variant = None
         self.exclude = m[1].startswith("!")  # `!id`: never mounted, though required (a missing-dependency test)
         rest = m[3] or ""
         self.source = rest[1:] if rest.startswith("@") else None
@@ -696,7 +699,7 @@ def resolve(store, specs, stubs=None, variant=None):
     """Entries for the specs and, transitively, what they require; `stubs` = {token: dir} of test-only mod dirs
     next to the scenario; `variant`: a language's, a mod's build in it where the store has one that fits."""
     def picked(s):
-        if variant and s.variant is None and s.source in (None, "latest") and store.candidates(s.id, variant):
+        if variant and s.variant is None and not s.default and s.source in (None, "latest") and store.candidates(s.id, variant):
             v = copy.copy(s)
             v.variant = variant
             try:
@@ -717,7 +720,7 @@ def resolve(store, specs, stubs=None, variant=None):
         explicit[s.id] = s
     for s in explicit.values():
         chosen[s.id] = picked(s)
-    constraints = {}
+    constraints, plain = {}, {s.id for s in explicit.values() if s.default}
     for _ in range(20):
         changed = False
         provided = {i: (e, v) for e in chosen.values() for i, v in e.provides.items()}
@@ -728,13 +731,16 @@ def resolve(store, specs, stubs=None, variant=None):
                 if sp != "*" and not any(c == sp for c, _ in constraints.get(id, [])):
                     constraints.setdefault(id, []).append((sp, e.id))
                 spec_text = ",".join(c for c, _ in constraints.get(id, []))
+                if e.id in plain:
+                    plain.add(id)
                 if id in provided:
                     pe, pv = provided[id]
-                    if match(pv, spec_text):
+                    localized = id in plain and id not in explicit and variant and pe.variant == variant
+                    if match(pv, spec_text) and not localized:
                         continue
                     if id in explicit or pe.id != id:
                         raise SpecError(f"{e.id} requires {id} {sp}, but {pe} gives {pv}")
-                if variant and (vc := store.candidates(id, variant)):
+                if variant and id not in plain and (vc := store.candidates(id, variant)):
                     if not (ne := best(vc, spec_text)):
                         have = ", ".join(sorted({c.version for c in vc}, key=lambda v: vkey(v) or ((), 0, ())))
                         raise NoVariant(f"a [{variant}] {id}{spec_text} for {e.id} (have {have})")

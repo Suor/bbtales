@@ -380,6 +380,7 @@ A spec names a mod by the id its preload registers, as pip names a package:
 | `mod_reforged` | the newest release in the store (pre-releases, `-dev`/`-beta`, only when named) |
 | `mod_reforged==0.9.3`, `mod_reforged~=0.9`, `mod_msu>=1.8,<1.9` | a version spec; `~=0.9` = the newest 0.9.x, `~=0.9.3` = >=0.9.3 and 0.9.x |
 | `mod_breditor[legends]`, `mod_reforged[russian]==0.8.18` | a variant: builds sharing an id, told apart by file name (`mods/registry.toml`, a language's in the config: Languages) |
+| `mod_reforged[default]` | with `--lang`: not the language's build but the plain one, as of all it requires |
 | `mod_nicknames@dev`, `stdlib@../stdlib` | your working copy: of a mod the run points at or in `dev` (Setup), or at that dir, relative to the tale or `~` |
 | `mod_fixes@../fixes_1.2.zip` | that zip, as is under its own name, relative to the tale or `~` |
 | `mod_reforged@latest` | the newest of any kind, pre-releases too |
