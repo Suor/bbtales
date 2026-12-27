@@ -14,3 +14,4 @@ Mod mod_msu .* is adding a new field IsSpent to bb class scripts/skills/perks/pe
 ^\[Error UI\] ConsoleAPI coui://ui/screens/tactical/modules/tactical_screen_turnsequencebar/turnsequencebar_module\.js:\d+:\d+: ERROR: Failed to query entity data for entity
 ^\[Error UI\] ConsoleAPI coui://ui/coherent\.js:\d+:\d+: TypeError: null is not an object \(evaluating 'self\.m(Skills|StatusEffects)Container\.find'\)
 ^\[Error UI\] ConsoleAPI coui://ui/screens\.js:\d+:\d+: Undefined Script Handle! Method called: onEntityEntersFirstSlot
+^\[Error UI\] JS coui://.*velocity\.min\.js:\d+:\d+: TypeError: undefined is not an object \(evaluating 'entityImage\.data\('placeholder'\)\.css'\)
