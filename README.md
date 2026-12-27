@@ -1,6 +1,6 @@
 # bbtales - scenario tests, repros, screenshots
 
-Runs tales (scripted rng-fixed scenarios) for Battle Brothers mods, checks that mods behave. A test can start a campaign, fight a battle, let a few world days pass, save and load, take a screenshot, basically anything. Run headless on a [chopped up fork](https://github.com/Suor/modern-bb-engine/tree/bbtales) of Enduriel's [modern-bb-engine](https://github.com/Enduriel/modern-bb-engine), squirrel cli or the actual game. 
+Runs tales (scripted rng-fixed scenarios) for Battle Brothers mods, checks that mods behave. A test can start a campaign, fight a battle, let a few world days pass, save and load, take a screenshot, basically anything. Run headless on a [chopped up fork](https://github.com/Suor/modern-bb-engine) of Enduriel's [modern-bb-engine](https://github.com/Enduriel/modern-bb-engine), squirrel cli or the actual game. 
 
 Uses lots of optimizations and speedups, chooses a best way to run each tale, so seconds to minutes for a suite is to be expected. Slower on an actual game, but we do best effort there too.
 
@@ -85,7 +85,7 @@ What bbtales takes from your machine:
 
 - **The game**, Steam's install, found by itself.
 - **Rust's cargo**, for `engine`, `ui` and `app`. The first run needing the engine clones
-  [our fork](https://github.com/Suor/modern-bb-engine/tree/bbtales) of it and builds it, the CEF download included;
+  [our fork](https://github.com/Suor/modern-bb-engine) of it and builds it, the CEF download included;
   later runs rebuild it when it changes.
 - **Mod zips** your tales depend on: put them into `bbtales/mods/`, or use `sources` config option.
 - **Your mod**: run bbtales on its dir, or on a dir of mods.
@@ -97,7 +97,7 @@ latter wins. `bbtales.example.toml` has them all, commented out:
 # All optional
 dev = ["~/bb/stdlib", "~/bb/mods/*"]   # working copies `id@dev` may load besides the run's own (default: none)
 sources = "~/bb/sources"               # collected mod zips with their indices (default: work/sources)
-engine = "~/bb/modern-bb-engine"       # the engine checkout, branch bbtales (default: engine/modern-bb-engine)
+engine = "~/bb/modern-bb-engine"       # the engine checkout (default: engine/modern-bb-engine)
 bin = "~/bb/bin"                       # prebuilt engine binaries, never rebuilt (default: <engine>/target/release)
 game_data = "~/games/bb/data"          # the game's data_*.dat (default: found through Steam)
 proton = "Proton 9.0"                  # the Proton --env game runs under (default: "Proton - Experimental")

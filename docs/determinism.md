@@ -121,7 +121,7 @@ Before, with mods it didn't repeat, for two reasons, both the original game's to
 
 - Tables keyed by tables iterated in heap-address order: MSU's `WeightedContainer` over troop types, in Legends' and
   Reforged's spawns. The same roll picked another troop, and every draw after shifted, contracts included. The engine
-  (branch `bbtales`) now hashes an object by its creation serial, and `toHash` and `tostring()` of an object give it
+  now hashes an object by its creation serial, and `toHash` and `tostring()` of an object give it
   too. The strings scripts make of them, e.g. `getInstanceID()`, were address-dependent as well.
 - `buildTextFromTemplate` picks from the engine's own stream, seeded from the clock. The runner sets
   `BB_ENGINE_SEED=1` unless given.

@@ -187,7 +187,7 @@ bbtales --env ui -j 8 fun_facts/tales/tale_*.nut      # any suite with the page
 bbtales --env ui autopilot/tales/tale_ui_page*.nut    # files with `// needs: ui` run only there
 ```
 
-Engine: branch `bbtales` of `~/projects/bbm/3rdparty/modern-bb-engine` (`BBTALES_ENGINE`); `bbtales.py` builds
+Engine: `~/projects/bbm/3rdparty/modern-bb-engine` (`BBTALES_ENGINE`); `bbtales.py` builds
 `engine/`'s `bbtales_ui` with the `cef` feature (CEF's ~1.8 GB distribution in `target/`). Scenario API (`t.js`, `t.untilJs`, `t.shot`) and
 pitfalls: README, "Pitfalls".
 

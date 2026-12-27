@@ -30,7 +30,7 @@ def steam_app(appid):
 DEV_DIRS = [Path(p) for d in CONFIG.get("dev", []) for p in sorted(glob.glob(os.path.expanduser(d)))]
 # Collected third-party zips with their indices: the store, besides mods/.
 SOURCES = _path("sources", WORK / "sources")
-# modern-bb-engine on branch bbtales: the checkout engine/ (bbtales's binaries) builds against.
+# Our fork of modern-bb-engine: the checkout engine/ (bbtales's binaries) builds against.
 ENGINE = _path("engine", HERE / "engine/modern-bb-engine")
 FORK = "https://github.com/Suor/modern-bb-engine"
 # The engine's binaries: rebuilt from ENGINE when stale, unless `bin` points elsewhere.
@@ -65,7 +65,7 @@ def built(crate, out, *args):
         if "engine" in CONFIG:
             sys.exit(f"bbtales: no engine checkout at {ENGINE}, the config's `engine`")
         print(f"Cloning the engine into {ENGINE} ...", flush=True)
-        if subprocess.run(["git", "clone", "-b", "bbtales", "--recurse-submodules", FORK, ENGINE]).returncode:
+        if subprocess.run(["git", "clone", "--recurse-submodules", FORK, ENGINE]).returncode:
             sys.exit("bbtales: cloning the engine failed")
     # Any other cargo build puts its own variant here: `cargo test` one without the features asked for
     ours = path.with_name(out + ".bbtales")

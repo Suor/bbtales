@@ -69,7 +69,7 @@ can hang the dGPU and freeze the screen until a reboot.**
 
 ## The engine
 
-[Our fork](https://github.com/Suor/modern-bb-engine/tree/bbtales) of modern-bb-engine. Its branch `bbtales` adds what
+[Our fork](https://github.com/Suor/modern-bb-engine) of modern-bb-engine. It adds what
 tests need over upstream's `main`: objects hash the same run to run, so a launch repeats; the page gets a headless
 host; `UiSession::engine_mut` configures the VM before the scripts run; the page's clock follows the game's frames; and
 fixes where the engine diverged from the original.
