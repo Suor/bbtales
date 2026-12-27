@@ -47,11 +47,20 @@ local Page = class {
     p.Handle.asyncCall("executeCommand", "(function (h) { var r; try { var v = (0, eval)(" + quoted + "\"); "
         + "r = {}; } catch (e) { r = {e: String(e)}; } "
         // An unserializable value (a jQuery object, say) is null, as in the engine's page.
-        + "if (!r.e) try { r = {v: v === undefined ? null : JSON.parse(JSON.stringify(v))}; } catch (e) { r = {v: null}; } "
+        // The game cuts a number from the page to a 32-bit integer: any other goes as a string.
+        + "if (!r.e) try { r = {v: v === undefined ? null : JSON.parse(JSON.stringify(v, function (k, x) { "
+        + "if (typeof x != 'number' || !isFinite(x) || x === (x | 0)) return x; "
+        + "return {__number: x % 1 ? String(x) : x.toFixed(1)}; }))}; } "
+        + "catch (e) { r = {v: null}; } "
         + "SQ.call(h, 'result', r); })(this.mSQHandle)");
     if (p.Result == null) throw "t.js: the page didn't answer";
     if ("e" in p.Result) throw "JS: " + p.Result.e;
-    return {v = "v" in p.Result ? p.Result.v : null};
+    return {v = "v" in p.Result ? ::__Tales.Runner.numbers(p.Result.v) : null};
+}
+::__Tales.Runner.numbers <- function (_v) {
+    if (typeof _v == "table" && "__number" in _v) return _v.__number.tofloat();
+    if (typeof _v == "table" || typeof _v == "array") foreach (k, v in _v) _v[k] = numbers(v);
+    return _v;
 }
 // t.shot: session.sh puts the display's PNG in place once the log shows the marker, on Windows win32/bbtales.c does
 // when asked by openURL. The game stands still till then, or the capture gets what the test does next (a world hidden,
