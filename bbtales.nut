@@ -658,6 +658,16 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         return ::__Tales.js(_code).v;
     }
 
+    // Microseconds the JS expression _code takes in the page, `i` in it is the run's number: the
+    // best of 5 loops of _times. By the real clock, the page's own stands still within a call.
+    function perf(_code, _times = 1000) {
+        return this.js("(function (now, f, n) { var best = Infinity;"
+            + "for (var r = 0; r < 5; r++) { var start = now(); for (var i = 0; i < n; i++) f(i);"
+            + "best = Math.min(best, now() - start); } return best * 1000 / n;"
+            + "})(window.__bbRealNow || Date.now, function (i) { return (" + _code + "); }, "
+            + _times + ")");
+    }
+
     // A wait: until the JS expression _code is truthy in the page.
     function untilJs(_code, _maxFrames = 600) {
         return this.until(@(t) t.js(_code), _maxFrames, "JS " + _code);

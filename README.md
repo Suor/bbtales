@@ -252,6 +252,7 @@ In the page (`ui`, `app`, `game`):
 | --- | --- |
 | `t.js(code)` | the value of the JS expression `code` in the page (objects and arrays as tables and arrays); a JS exception raises |
 | `t.untilJs(code, maxFrames = 600)` | a wait: until `code` is truthy in the page |
+| `t.perf(code, times = 1000)` | microseconds the JS expression `code` takes, `i` in it is the run's number: the best of 5 loops of `times`. The original's clock counts whole milliseconds, so take enough `times` for a loop to last tens of them |
 | `t.hover(selector)`, `t.unhover(selector)` | the mouse onto (off) the page's first element matching the jQuery selector; a tooltip shows after its delay |
 | `t.shot(name)` | only in `app` and `game`, an error elsewhere (`ui` draws no map, no portraits): a PNG of the whole frame, `<run dir>/logs/<name>.png`; returns its path. `game` stands still while it's taken |
 
