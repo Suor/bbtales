@@ -582,7 +582,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         ::World.State.saveCampaign(_name);
     }
 
-    // Load a save made by t.save(): back on the world map, paused, when it yields. Root-table
+    // Load a save made by t.save() or named by `// saves:`: back on the world map, paused, when it yields. Root-table
     // globals survive, as in the game.
     function load(_name) {
         local st = {loading = false, at = 0};

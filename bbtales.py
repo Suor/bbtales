@@ -264,7 +264,7 @@ def stem(f: Path):
     return f.stem.removeprefix("tale_") + (f"[{'-'.join(factors)}]" if factors else "")
 
 
-HEADER_KEYS = {"mode", "mods", "needs", "langs", "include", "allow-errors", "matrix", "stages"}
+HEADER_KEYS = {"mode", "mods", "needs", "langs", "include", "saves", "allow-errors", "matrix", "stages"}
 
 
 class Tale(Path):
@@ -443,9 +443,18 @@ def includes(path: Path):
     return [(path.parent / n).resolve() for value in head(path, "include") for n in value.split()]
 
 
+def saves(path: Path):
+    """The player's saves named by `// saves: a.sav` header lines, relative to the tale file."""
+    found = [(path.parent / n).expanduser() for value in head(path, "saves") for n in value.split()]
+    if gone := [str(f) for f in found if not f.is_file()]:
+        sys.exit(f"bbtales: {path}: no save {', '.join(gone)}")
+    return found
+
+
 def needs(path: Path):
-    """`// needs: a b` header lines; a tale of stages needs saves on disk, to pass them on."""
-    return [n for value in head(path, "needs") for n in value.split()] + ["saves"] * bool(getattr(path, "stages", ()))
+    """`// needs: a b` header lines; a tale of stages needs saves on disk, to pass them on, one of saves to load them."""
+    return ([n for value in head(path, "needs") for n in value.split()]
+            + ["saves"] * bool(getattr(path, "stages", ()) or saves(path)))
 
 
 def langs(path: Path):
@@ -569,12 +578,11 @@ class Launch:
             self.done.set()
 
     def take_saves(self, dest):
-        """The saves of the launches of the stage before, but bbtales' own."""
-        for p in self.after:
-            for sav in (p.dir / "saves").glob("*.sav"):
-                if not sav.name.startswith("bbtales_"):
-                    dest.mkdir(parents=True, exist_ok=True)
-                    shutil.copy(sav, dest / sav.name)
+        """The saves the tales name and those of the launches of the stage before, but bbtales' own."""
+        made = [s for p in self.after for s in (p.dir / "saves").glob("*.sav") if not s.name.startswith("bbtales_")]
+        for sav in [s for f in self.files for s in saves(f)] + made:
+            dest.mkdir(parents=True, exist_ok=True)
+            shutil.copy(sav, dest / sav.name)
 
     def run_now(self, data, timeout):
         self.dir.mkdir(parents=True, exist_ok=True)
