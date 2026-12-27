@@ -13,7 +13,8 @@ REGISTRY = tomllib.loads((HERE / "mods/registry.toml").read_text())
 # mod: such files are picked only by `id[variant]` or a run in that language.
 LANGS = CONFIG.get("lang", {})
 # The game's data dir as it is, the player's own mods too: a set, not a translation, so never in `--lang all`.
-LANGS.setdefault("installed", {"files": ["*.dat", "*.zip"]})
+# Live Console would report a test's game to whoever watches the player's
+LANGS.setdefault("installed", {"files": ["*.dat", "*.zip", "-mod_live_console*"]})
 for _lang in LANGS.values():
     REGISTRY.setdefault("variants", {}).update(_lang.get("variant", {}))
 # Where store zips come from, most trusted first: the same id, variant and version is taken from the first.

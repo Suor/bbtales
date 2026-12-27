@@ -35,13 +35,15 @@ test("wins a battle, lives a day", function (t) {
 // ... may include more tests in a file
 ```
 
+`// mods: installed` instead takes everything in the game's data dir as is.
+
 Then run `bbtales.py`.
 
 One loading your save and making a screenshot, `bbtales.py --env app` runs it:
 
 ```squirrel
 // mode: campaign
-// mods: mod_yours@dev
+// mods: installed
 // saves: my_company.sav
 
 test("my company loads", function (t) {
@@ -416,6 +418,7 @@ A spec names a mod by the id its preload registers, as pip names a package:
 | `mod_fixes@../fixes_1.2.zip` | that zip, as is under its own name, relative to the tale or `~` |
 | `mod_reforged@latest` | the newest of any kind, pre-releases too |
 | `mod_legacy@nexus:972/8336`, `mod_msu@sha:617af64b` | that Nexus file, that zip |
+| `installed` | all the mods in the game's data dir as they are, Live Console aside; those named along with it replace the installed ones: `installed mod_x@dev` |
 | `!stdlib` | never mounted, though required: a missing-dependency test |
 | `mod_ap_probe` | a test-only mod dir next to the tale (`tales/mod_ap_probe/`), zipped as is |
 
@@ -466,9 +469,9 @@ requirements, else its default one. `--lang en,ru` runs everything once per lang
 without `--lang` too. Each language's launches get a data dir of their own, `work/gamedata-<code>`: symlinks to its
 files, printed at the start of a run.
 
-`installed`, built in, is not a translation but the game's data dir as it is: `["*.dat", "*.zip"]`, the player's mods
-too, and never in `--lang all`. A tale's own mods go over them, so it is for a tale naming none, as `smoke`: the
-bbtales' `tale_smoke.nut` (`bbtales.py smoke`), a campaign started and played with the run's mods.
+`installed`, built in, is not a translation but the game's data dir as it is, the player's mods too, and never in
+`--lang all`. `// mods: installed` runs a tale in it, `--lang installed` does the ones naming no language, e.g. `smoke`:
+the bbtales' `tale_smoke.nut` (`bbtales.py smoke`), a campaign started and played with the run's mods.
 
 ## Isolation
 

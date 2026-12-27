@@ -25,10 +25,10 @@ ALL = ("code", "engine", "ui")
 AUTO = ("code", "engine", "ui")  # cheapest first
 AUTO_ENVS = WORK / "auto_envs.json"  # --env auto: the env each test ran in last time
 # What each env provides of what a test or file may declare in `needs` (README, "Tales").
-HAS = {"code": set(), "engine": {"worldgen", "map", "saves"},
-       "ui": {"worldgen", "map", "ui", "saves"},
-       "app": {"worldgen", "map", "ui", "saves"},
-       "game": {"worldgen", "map", "ui", "saves"}}
+HAS = {"code": set(), "engine": {"worldgen", "map", "saves", "installed"},
+       "ui": {"worldgen", "map", "ui", "saves", "installed"},
+       "app": {"worldgen", "map", "ui", "saves", "installed"},
+       "game": {"worldgen", "map", "ui", "saves", "installed"}}
 # The original game under Proton (`--env game`, docs/original_game.md): its isolated install and prefix.
 GAME_INSTALL = GAME_DATA.parent
 GAME_WORK = WORK / "game"
@@ -390,7 +390,7 @@ def header(path: Path):
         if i == 0:
             mode, words = words[0], words[1:]
         opts.update(kv.split("=", 1) for kv in words)
-    mods = [s for value in head(path, "mods") for s in value.split()]
+    mods = [s for value in head(path, "mods") for s in value.split() if s != "installed"]
     return (mode, opts.get("seed", "bbtest"), opts.get("origin", "scenario.early_access"),
             opts.get("fresh", "1" if mode == "campaign" else "0") == "1", tuple(mods), opts.get("launch", ""),
             opts.get("rng", "stable") == "free", speed(opts["speed"]) if "speed" in opts else None)
@@ -454,11 +454,14 @@ def saves(path: Path):
 def needs(path: Path):
     """`// needs: a b` header lines; a tale of stages needs saves on disk, to pass them on, one of saves to load them."""
     return ([n for value in head(path, "needs") for n in value.split()]
-            + ["saves"] * bool(getattr(path, "stages", ()) or saves(path)))
+            + ["saves"] * bool(getattr(path, "stages", ()) or saves(path))
+            + ["installed"] * (langs(path) == ["installed"]))
 
 
 def langs(path: Path):
-    """`// langs: ru` header lines: the only languages the file runs in; none = any."""
+    """`// langs: ru` header lines: the only languages the file runs in; none = any. `// mods: installed` is one."""
+    if any("installed" in value.split() for value in head(path, "mods")):
+        return ["installed"]
     return [n for value in head(path, "langs") for n in value.split()]
 
 
@@ -1248,7 +1251,8 @@ class Live:
 
 # What a `needs` name stands for, in why a file's tests skip.
 NEED_TEXT = {"ui": "the game's UI page (HTML/JS)",
-             "worldgen": "world generation", "map": "the world map", "saves": "saves on disk (stages)"}
+             "worldgen": "world generation", "map": "the world map", "saves": "saves on disk (stages)",
+             "installed": "the game's data dir"}
 
 
 def skip_reason(env, lacks):
@@ -1475,6 +1479,22 @@ def main():
         lock = {(l["col"], lab): l["mods"] for l in json.loads(lf.read_text()) for lab in l["files"]}
     resolved = {}
 
+    def installed_ids():
+        """The mods in the game's data dir: zip name -> ids."""
+        zips = [GAME_DATA / n for n in lang_data["installed"][0] if n.endswith(".zip")]
+        return {p.name: {i for i, _ in d["ids"]} for p, d in store.read_all(zips).items()}
+
+    def data_for(lang, entries):
+        """The names a launch mounts of the game's data dir, and their dir: the installed zips of its own mods left out."""
+        own = {i for e in entries for i in (e.id, *e.provides)}
+        if lang != "installed" or not own:
+            return lang_data[lang]
+        out = {n: ids for n, ids in installed_ids().items() if ids & own}
+        if packs := [n for n, ids in out.items() if ids - own]:
+            sys.exit(f"bbtales: {', '.join(packs)} in {GAME_DATA} has other mods along with {', '.join(sorted(own))}")
+        names = lang_data[lang][0] - set(out)
+        return names, shadow_data(names, "gamedata-installed-" + hashlib.sha1("/".join(sorted(out)).encode()).hexdigest()[:8])
+
     def resolve(col, mods, f, variant=None):
         """The launch's mods: the header's resolved, or the lock's."""
         key = (col, mods, f.parent, variant)
@@ -1539,6 +1559,9 @@ def main():
             f = f.in_lang(lang)
             mode, seed, origin, fresh, mods, launch, free, fspeed = header(f)
             mods = apply_overrides(with_lang_mods(mods, lang), combo, factor_mod_ids(f))
+            if lang == "installed" and mods:  # what they require is taken from there
+                named = {store.Spec(m).id for m in mods}
+                mods += tuple(f"!{i}" for i in sorted(set().union(*installed_ids().values()) - named))
             for env in envs:
                 if env not in f.envs:
                     continue
@@ -1592,16 +1615,17 @@ def main():
         zips = mount(entries, env, built_zips)
         if env == "code":
             import codetest
-            zips = codetest.build_vfs(zips, HERE, args.nut, lang_data[lang][1])
+            zips = codetest.build_vfs(zips, HERE, args.nut, data_for(lang, entries)[1])
         return zips
 
     def new_launch(col, env, spec, entries, zips, fs, only, lang):
         mode, seed, origin, fresh, free, fspeed = spec
         idx = len(launches) + 1
-        snap = snapshot_key(seed, origin, zips, fs, env, lang_data[lang][0]) \
+        data_names, data = data_for(lang, entries)
+        snap = snapshot_key(seed, origin, zips, fs, env, data_names) \
             if snapshots(env) and mode == "campaign" and env != "code" and not free else None
         l = Launch(idx, mode, seed, origin, fresh, zips, fs, only, runs / stamp / str(idx), snap, env)
-        l.lang, l.data = lang, lang_data[lang][1]
+        l.lang, l.data = lang, data
         l.stable_rng = not free and (not args.no_stable_rng or args.snapshot)
         l.draws = args.draws
         l.auto = auto
