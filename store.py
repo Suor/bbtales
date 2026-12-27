@@ -779,7 +779,7 @@ def build_dev(e, out_dir):
         sources = [d for d in GAME_DIRS if (src / d).is_dir()]
     files = set()
     git = run("git", "ls-files", "--cached", "--others", "--exclude-standard", "--", *sources)
-    if git.returncode:  # not in git
+    if git.returncode or not git.stdout:  # not in git, or ignored by one above
         files.update(str(p.relative_to(src)) for s in sources for p in (src / s).rglob("*"))
     files.update(l for l in git.stdout.splitlines() if l)
     for s in sources:
