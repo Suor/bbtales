@@ -5,7 +5,7 @@ measured.
 
 ## In short
 
-The Steam install's game under Proton, to check what the engine may get wrong: `--env engine,game` shows where
+The Steam install's game, on Linux under Proton, to check what the engine may get wrong: `--env engine,game` shows where
 they diverge.
 
 - One launch at a time.
@@ -23,6 +23,8 @@ unzip -d v3.1.0.5 Steamless.v3.1.0.5.-.by.atom0s.zip
 cp v3.1.0.5/Plugins/{Steamless.API,SharpDisasm}.dll v3.1.0.5/  # Wine Mono looks for them beside the exe
 WINEPREFIX=$PWD/pfx wineboot -u  # installs Wine Mono into the prefix
 ```
+
+On Windows unpacking that zip into `work/tools/steamless/v3.1.0.5` is all.
 
 ## How bbtales runs the game
 
@@ -87,6 +89,22 @@ WINEPREFIX=$PWD/pfx wineboot -u  # installs Wine Mono into the prefix
   Xwayland, which has no RandR providers.
 - The cursor is put at the window's centre at the main menu: no mouse moves over the headless window, and the world's
   hover tooltip divides by its position.
+
+## On Windows
+
+The same copy of the install, run as it is, without Proton. What the prefix, KWin and `session.sh` do on Linux is done
+from inside the game by `game/win32/bbtales.dll` (`bbtales.c`, built by the `code` env's gcc). The copy of the exe
+imports it in place of `SHELL32.dll`, from which it takes two functions, `SHGetFolderPathA` and `ShellExecuteA`:
+
+- My Documents is `work/game/docs/`: saves, `config.cfg` and `log.html` are there. The user's own can't be reached: the
+  game exits if it isn't told the dir. The emulator keeps achievements in `win32/gse_saves/`.
+- The game's windows are on a desktop of its own, not shown, unless `--show`. A process gets its desktop when it's
+  created, so the first one runs the game again and waits for it.
+- The first `config.cfg` is `game/win32/config.cfg`, always a window, as fullscreen changes the user's display mode, and
+  without vsync, as frames are uncapped.
+- Message boxes go to the run dir's `game_out.txt`, answered OK.
+- `t.shot`: every frame is kept in a texture before it's swapped, the runner asks for it by the page's `openURL`.
+- Silent by the runner's volumes alone.
 
 ## Timing
 

@@ -21,7 +21,7 @@ line with its env, `statuses.json` has each test under the env it ran in.
 | `engine` | modern-bb-engine headless | `t.js`/`t.untilJs` |
 | `ui` | the engine with the real page in headless Chromium (The real UI page) | — |
 | `app` | the engine's windowed game (`bb`, built from the engine checkout with `--features ui`) with the real page, drawn on the GPU in a KWin of its own on a virtual output, as `game`. The same runner mod as the original's (`game/runner.nut`) and the page natives of `ui`; `t.shot` is the whole frame, the map under the page | — |
-| `game` | the original game under Proton, headless, no Steam client needed (`original_game.md`) | — |
+| `game` | the original game, on Linux under Proton, headless, no Steam client needed (`original_game.md`) | — |
 
 What an env can't do raises `::__Tales.Unsupported("<what>")`: the test ends as SKIP with that reason, unless an assert
 failed before. `t.shot` out of `app` and `game` is an ERROR, not a SKIP: a picture without the map
@@ -233,7 +233,7 @@ header names.
 - `engine/` — the engine side, a crate built against the engine checkout: `bbtales`, `bbtales_ui` (`src/bin/`), and
   `sqbb_transcode/`, the engine's `.cnut` transcoder as a static lib for `--env code --sq32`.
 - `code/` — codetest, the `code` env's interpreter and stubs (`code/README.md`).
-- `game/` — `--env game` and `app`: `runner.nut`, `launch.sh`, `session.sh`.
+- `game/` — `--env game` and `app`: `runner.nut`, `launch.sh`, `session.sh`, `win32/` for Windows.
 - `known_errors.txt` — regexes of known boot errors that don't fail a run.
 - `examples/` — `tale_menu_smoke.nut`, `tale_nicknames_campaign.nut`, `tale_battle.nut`,
   `tale_storm.nut`. The first two each have one

@@ -13,7 +13,7 @@ Files with the same header share one game launch. See README.md.
 import argparse, concurrent.futures, contextlib, fnmatch, functools, gzip, hashlib, html, itertools, json, os, re, shlex, shutil, signal, struct, subprocess, sys, threading, time, urllib.request, zipfile
 from pathlib import Path
 import store
-from config import HERE, CONFIG, DEV_DIRS, ENGINE, EXE, GAME_DATA, STEAM, WINDOWS, WORK, BIN_DIR, built, engine_bin, engine_env, link, linked
+from config import HERE, CONFIG, DEV_DIRS, ENGINE, EXE, GAME_DATA, STEAM, WINDOWS, WORK, BIN_DIR, built, engine_bin, engine_env, link, linked, sh, short_path
 
 BIN = BIN_DIR / f"bbtales{EXE}"
 BIN_UI = BIN_DIR / f"bbtales_ui{EXE}"
@@ -32,11 +32,16 @@ HAS = {"code": set(), "engine": {"worldgen", "map", "saves", "installed"},
 # The original game under Proton (`--env game`, docs/original_game.md): its isolated install and prefix.
 GAME_INSTALL = GAME_DATA.parent
 GAME_WORK = WORK / "game"
+# The original's saves, config and log: in its Proton prefix, on Windows where game/win32/bbtales.c sends it.
+GAME_DOCS = GAME_WORK / ("docs" if WINDOWS else "pfx/pfx/drive_c/users/steamuser/Documents") / "Battle Brothers"
 PROTON = Path.home() / ".local/share/Steam/steamapps/common" / CONFIG.get("proton", "Proton - Experimental")
 STEAMLESS = WORK / "tools/steamless/v3.1.0.5"  # its wine prefix: ../pfx
 # gbe_fork, a Steam API emulator, in place of the game's steam_api.dll: the game runs without the Steam client.
 STEAM_EMU = ("https://github.com/Detanup01/gbe_fork/releases/download/release-2026_09_27/emu-win-release-vs22.7z",
              "300186c34f49a9ea75b33ce2af299267cc1dad0225cf45e81a229578d4e11c85")
+# Unpacks it on Windows, whose tar can't.
+SEVENZIP = ("https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe",
+            "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc")
 GAME_STALL = 120  # seconds the game may use no CPU before it's taken for hung
 GAME_QUIT_GRACE = 20  # seconds the game gets to quit after the runner's EXIT before it's killed
 GAME_LOCK = threading.Lock()  # one launch at a time: they share the prefix
@@ -116,6 +121,7 @@ def kill_children_on_exit():
     if not k32.SetInformationJobObject(job, 9, info, len(info)) \
             or not k32.AssignProcessToJobObject(job, wintypes.HANDLE(k32.GetCurrentProcess())):
         raise ctypes.WinError(ctypes.get_last_error())
+    return job
 
 
 def be_nice():
@@ -440,10 +446,16 @@ TURN_BAR_JS = ("(function (k) { var m = Screens.TacticalScreen.getModule('TurnSe
 
 def size_game_config(_config):
     """The game takes its resolution and UI scale from its config at start: --config's there, the display's size."""
-    cfg = GAME_WORK / "pfx/pfx/drive_c/users/steamuser/Documents/Battle Brothers/config.cfg"
+    cfg = GAME_DOCS / "config.cfg"
+    if WINDOWS and not cfg.exists():
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(HERE / "game/win32/config.cfg", cfg)
     if not cfg.exists():
         return
     data = bytearray(cfg.read_bytes())
+    if WINDOWS:
+        data[0x36] = 0  # in a window: fullscreen it changes the mode of the user's own display
+        data[0x38] = 0  # frames uncapped, as with session.sh's vblank_mode; --realtime turns vsync on by runner.nut
     struct.pack_into("<II", data, 10, int(_config.get("video.width", 1280)), int(_config.get("video.height", 720)))
     struct.pack_into("<ff", data, 0x2e, float(_config.get("video.ui_scale", 1.0)), float(_config.get("video.scene_scale", 1.0)))
     cfg.write_bytes(data)
@@ -711,11 +723,10 @@ class Launch:
         game/runner.nut, run at its main menu."""
         if self.env != "game":
             return self.run_game_locked(scripts, timeout, snap)
-        import fcntl
         (GAME_WORK / "pfx").mkdir(parents=True, exist_ok=True)  # Proton makes the prefix only inside it
         # Other bbtales processes too: one launch at a time on this machine.
         with open(GAME_WORK / "launch.lock", "w") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            lock_file(lock)
             return self.run_game_locked(scripts, timeout, snap)
 
     def run_game_locked(self, scripts, timeout, snap):
@@ -735,25 +746,31 @@ class Launch:
                            f"{sc.read_text()}\n}}; env.tale();\n" if file else sc.read_text())
                 names.append(name[:-4])
                 self.names[name] = str(sc)
+            logs = self.dir / "logs"
+            if WINDOWS and not str(logs).isascii():
+                logs = Path(short_path(logs))  # the original's page opens no file by another URL
             z.writestr("bbtales/_launch.nut", f"::__Tales.Runner <- {{Mode = {quote(self.mode)}, Seed = {quote(self.seed)}, "
                        f"Origin = {quote(self.origin)}, MaxFrames = 2000000, Show = {str(shown).lower()}, Realtime = {str(self.realtime).lower()}, "
                        f"Sound = {str(self.sound).lower()}, "
                        f"Load = {quote('bbtales_snapshot') if self.loaded else 'null'}, "
                        f"Snapshot = {quote('bbtales_snapshot') if snap and not self.loaded else 'null'}, "
                        f"Scripts = [{', '.join(map(quote, ['bbtales/0_autoplay'] + names))}], "
-                       f"LogsDir = {quote(str(self.dir / 'logs'))}}};\n")
+                       f"LogsDir = {quote(logs.as_posix())}}};\n")
         install = self.dir / "install" if app else GAME_WORK / "install"
         data = install / "data"
         shutil.rmtree(data, ignore_errors=True)
         data.mkdir(parents=True)
         if not app:
             game_win32()
+            if WINDOWS:
+                cmd, sh_env = sh(HERE / "game/win32/build.sh", install / "win32")
+                subprocess.run(cmd, env=sh_env, check=True)
         for name in () if app else ("cursors",):
-            if not (install / name).is_symlink():
-                (install / name).symlink_to(GAME_INSTALL / name)
+            if not linked(install / name, GAME_INSTALL / name):
+                link(install / name, GAME_INSTALL / name)
         for p in [*self.data.iterdir(), *self.mods, runner]:
             link(data / p.name, p.resolve() if p.is_symlink() else p)
-        docs = self.dir / "app" if app else GAME_WORK / "pfx/pfx/drive_c/users/steamuser/Documents/Battle Brothers"
+        docs = self.dir / "app" if app else GAME_DOCS
         game_log = docs / "log.html"
         game_log.unlink(missing_ok=True)
         shutil.rmtree(docs / "savegames", ignore_errors=True)
@@ -766,9 +783,9 @@ class Launch:
             settings = {"video.fullscreen": "false", "video.width": "1600", "video.height": "900",
                         "video.vsync": str(self.realtime).lower(), **self.config}
             (docs / "settings.txt").write_text("".join(f"{k} = {v}\n" for k, v in settings.items()))
-            app_cmd = [BIN_APP, "--data", data, "--mods", "--saves", docs / "savegames", "--logs", docs,
+            cwd, cmd = None, [BIN_APP, "--data", data, "--mods", "--saves", docs / "savegames", "--logs", docs,
                        "--settings", docs / "settings.txt", "--no-steam"] + ([] if self.sound else ["--mute"])
-            (self.dir / "app.sh").write_text("#!/bin/sh\nexec " + " ".join(shlex.quote(str(a)) for a in app_cmd) + "\n")
+            (self.dir / "app.sh").write_text("#!/bin/sh\nexec " + " ".join(shlex.quote(str(a)) for a in cmd) + "\n")
             (self.dir / "app.sh").chmod(0o755)
             # The page natives bbtales_ui has (t.js, t.shot), shots where its go. Frames as fast as made, as the
             # original's with vblank off: a test's time is in frames.
@@ -786,15 +803,20 @@ class Launch:
                        BBGAME_SIZE=f"{self.config.get('video.width', 1280)}x{self.config.get('video.height', 720)}")
             (self.dir / "logs").mkdir(exist_ok=True)
             size_game_config(self.config)
-        if not app:
-            no_steam_start()
+            cmd, cwd = [install / "win32/BattleBrothers.exe"], install / "win32"
+            if WINDOWS:
+                env.update(BBTALES_DOCS=short_path(GAME_DOCS.parent), BBTALES_SHOTS=str(self.dir / "logs"))
+                if not shown:
+                    env["BBTALES_HIDDEN"] = "1"
+            else:
+                no_steam_start()
         t0 = time.monotonic()
         if WINDOWS:
             si = subprocess.STARTUPINFO()
             if not shown:  # the game's window as it's first shown
                 si.dwFlags, si.wShowWindow = subprocess.STARTF_USESHOWWINDOW, subprocess.SW_HIDE
             with open(env["BBGAME_OUT"], "w") as out:
-                p = child(app_cmd, env=env, stdout=out, stderr=out, startupinfo=si)
+                p = child(cmd, cwd=cwd, env=env, stdout=out, stderr=out, startupinfo=si)
         else:
             p = child([HERE / "game/launch.sh"], env=env)
         exited, seen = None, 0
@@ -833,7 +855,7 @@ class Launch:
         reap(-p.pid)
         self.rc = rc
         self.wall = time.monotonic() - t0
-        if not app:
+        if not app and not WINDOWS:
             subprocess.run([PROTON / "files/bin/wineserver", "-k"], env=dict(os.environ, WINEPREFIX=str(GAME_WORK / "pfx/pfx")))
         self.stderr = ""
         (self.dir / "logs").mkdir(exist_ok=True)
@@ -877,8 +899,26 @@ class Launch:
         return s
 
 
+def lock_file(f):
+    """Waits for f's exclusive lock; it goes with the process."""
+    if not WINDOWS:
+        import fcntl
+        return fcntl.flock(f, fcntl.LOCK_EX)
+    import msvcrt
+    while True:
+        try:
+            return msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+        except OSError:  # it gives up after 10 s
+            pass
+
+
 def game_cpu():
-    """User+system ticks of the running BattleBrothers.exe processes (None while there are none)."""
+    """User+system ticks, 100 a second, of the running BattleBrothers.exe processes (None while there are none)."""
+    if WINDOWS:  # of the job: the game is a grandchild (game/win32/bbtales.c)
+        import ctypes
+        t = (ctypes.c_int64 * 6)()  # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION: user, kernel, ... 100 ns each
+        ok = ctypes.WinDLL("kernel32").QueryInformationJobObject(kill_children_on_exit(), 1, t, ctypes.sizeof(t), None)
+        return (t[0] + t[1]) // 10**5 if ok else None
     total = None
     for d in Path("/proc").iterdir():
         try:
@@ -907,9 +947,10 @@ def game_win32():
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
     shutil.copy(src / "BattleBrothers.exe", tmp)
-    r = subprocess.run([HERE / "intel_gpu.sh", "wine", "Steamless.CLI.exe", "--quiet", tmp / "BattleBrothers.exe"],
+    wine = [] if WINDOWS else [HERE / "intel_gpu.sh", "wine"]
+    r = subprocess.run([*wine, STEAMLESS / "Steamless.CLI.exe", "--quiet", tmp / "BattleBrothers.exe"],
                        cwd=STEAMLESS, env=dict(os.environ, WINEPREFIX=str(STEAMLESS.parent / "pfx"), WINEDEBUG="-all"),
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, errors="replace")
     unpacked = tmp / "BattleBrothers.exe.unpacked.exe"
     if not unpacked.exists():
         sys.exit(f"bbtales: Steamless didn't unpack the game's exe:\n{r.stdout}{r.stderr}")
@@ -919,26 +960,31 @@ def game_win32():
     dst.mkdir(parents=True)
     for p in src.iterdir():
         if p.name not in ("BattleBrothers.exe", "steam_api.dll"):
-            (dst / p.name).symlink_to(p)
+            link(dst / p.name, p)
     unpacked.replace(dst / "BattleBrothers.exe")
     steam_emu(dst)
     stamp.write_text(sha + "\n")
     emu_stamp.write_text(STEAM_EMU[1] + "\n")
 
 
+def tool(name, url, sha):
+    """work/tools/<name>/<the url's file>, downloaded once."""
+    path = WORK / "tools" / name / url.rsplit("/", 1)[1]
+    if not path.exists():
+        log(f"bbtales: downloading {name}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(url, path.with_suffix(".part"))
+        path.with_suffix(".part").replace(path)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
+        sys.exit(f"bbtales: {path} isn't the {name} release expected (sha256 {sha}), remove it to download again")
+    return path
+
+
 def steam_emu(win32):
     """gbe_fork's steam_api.dll in win32/, offline, owning the DLCs Steam installed; the exe's check of the original
     dll's size patched out."""
-    url, sha = STEAM_EMU
-    arc = WORK / "tools/gbe_fork" / url.rsplit("/", 1)[1]
-    if not arc.exists():
-        log("bbtales: downloading the gbe_fork Steam emulator")
-        arc.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(url, arc.with_suffix(".part"))
-        arc.with_suffix(".part").replace(arc)
-    if hashlib.sha256(arc.read_bytes()).hexdigest() != sha:
-        sys.exit(f"bbtales: {arc} isn't the gbe_fork release expected (sha256 {sha}), remove it to download again")
-    subprocess.run(["7z", "e", "-y", f"-o{win32}", arc, "release/regular/x86/steam_api.dll"], check=True, capture_output=True)
+    arc = tool("gbe_fork", *STEAM_EMU)
+    subprocess.run([tool("7zip", *SEVENZIP) if WINDOWS else "7z", "e", "-y", f"-o{win32}", arc, "release/regular/x86/steam_api.dll"], check=True, capture_output=True)
     s = win32 / "steam_settings"
     s.mkdir()
     (s / "steam_appid.txt").write_text("365360\n")
@@ -954,7 +1000,15 @@ def steam_emu(win32):
     b, check = exe.read_bytes(), bytes.fromhex("3d50500300740d")
     if b.count(check) != 1:
         sys.exit(f"bbtales: the steam_api.dll size check isn't in {exe} once, see docs/original_game.md")
-    exe.write_bytes(b.replace(check, bytes.fromhex("3d50500300eb0d")))
+    b = b.replace(check, bytes.fromhex("3d50500300eb0d"))
+    if WINDOWS:
+        # It asks SHELL32 for My Documents, bbtales.dll answers instead.
+        if b.count(b"SHELL32.dll\0") != 1:
+            sys.exit(f"bbtales: {exe} doesn't import SHELL32.dll once, see docs/original_game.md")
+        b = b.replace(b"SHELL32.dll\0", b"bbtales.dll\0")
+        # Achievements and stats go beside it, not to the user's AppData.
+        (s / "configs.user.ini").write_text("[user::saves]\nlocal_save_path=./gse_saves\n")
+    exe.write_bytes(b)
 
 
 def no_steam_start():
@@ -1450,8 +1504,6 @@ def main():
         sys.exit(f"bbtales: unknown env {bad[0]!r}, want {', '.join(ENVS)}, all or auto")
     if envs == ["game"] and (args.jobs or 1) > 1:
         sys.exit("bbtales: --env game runs one launch at a time (they share the Proton prefix), -j can't change that")
-    if WINDOWS and "game" in envs:
-        sys.exit("bbtales: --env game is only on Linux yet: it runs the original under Proton, --env app is the closest here")
     if args.jobs is None:
         args.jobs = 1 if envs == ["game"] else max(1, os.cpu_count() - 2)
     known = ["en", *(l for l in store.LANGS if l != "en")]

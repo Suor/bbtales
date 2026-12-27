@@ -53,11 +53,14 @@ local Page = class {
     if ("e" in p.Result) throw "JS: " + p.Result.e;
     return {v = "v" in p.Result ? p.Result.v : null};
 }
-// t.shot: session.sh puts the display's PNG in place once the log shows the marker. The game stands still till then,
-// or the capture gets what the test does next (a world hidden, the quit's cleared scene).
+// t.shot: session.sh puts the display's PNG in place once the log shows the marker, on Windows win32/bbtales.c does
+// when asked by openURL. The game stands still till then, or the capture gets what the test does next (a world hidden,
+// the quit's cleared scene).
 ::__Tales.Runner.shot <- function (_name) {
     local file = ::__Tales.Runner.LogsDir + "/" + _name + ".png";
-    local seen = "(function () { var x = new XMLHttpRequest(); x.open('GET', 'file:///Z:" + file + "', false); x.send(); "
+    local windows = file[1] == ':', url = windows ? "file:///" : "file:///Z:";
+    if (windows) ::__Tales.Runner.js("engine.call('openURL', 'bbtales-shot:" + _name + "'), 1");
+    local seen = "(function () { var x = new XMLHttpRequest(); x.open('GET', '" + url + file + "', false); x.send(); "
         + "return x.responseText.length > 0; })()";
     ::__Tales.Runner.say("SHOT " + _name);
     local until = ::Time.getExactTime() + 10;

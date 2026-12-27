@@ -108,12 +108,12 @@ def sh(script, *args):
         tmp.rmdir()
         arc.unlink()
         print("OK", flush=True)
-    d = _short(d)
-    return [f"{d}/bin/sh.exe", _short(script), *[_short(a) if isinstance(a, Path) else a for a in args]], \
+    d = short_path(d)
+    return [f"{d}/bin/sh.exe", short_path(script), *[short_path(a) if isinstance(a, Path) else a for a in args]], \
         dict(os.environ, PATH=f"{d}/bin;{os.environ['PATH']}", PYTHON=sys.executable)
 
 
-def _short(path):
+def short_path(path):
     """path by its 8.3 names, where the drive keeps them: gcc's linker opens none with letters beyond ASCII."""
     import ctypes
     if path.suffix != ".sh":
