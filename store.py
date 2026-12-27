@@ -572,10 +572,11 @@ def own_sources(d):
 
 
 def make_includes(d):
-    """Generates the i_* files of a mod having them."""
-    makefile = d / "Makefile"
-    if makefile.exists() and re.search(r"^INCLUDES\b", makefile.read_text(errors="replace"), re.M):
-        subprocess.run(["make", "-s", "include"], cwd=d, capture_output=True)
+    """Generates the i_* files of a mod in a workshop having them."""
+    tasks = d / "tasks.py"
+    bb = next((p / "bb.py" for p in d.resolve().parents if (p / "bb.py").exists()), None)
+    if bb and tasks.exists() and re.search(r"^INCLUDES\b", tasks.read_text(errors="replace"), re.M):
+        subprocess.run([sys.executable, bb, "include"], cwd=d, capture_output=True)
 
 
 def dev_copy(d):
