@@ -221,13 +221,13 @@ took 0.17 s in `transcode_scripts`, files written included, 2026-11-13). `CODETE
 - Vanilla is the installed game's (`CODETEST_GAMEDATA=dir` for other archives), all DLCs but
   Fangshire, as bbtales's install.
 - `--nut` only: **scripts-base matches the game as of 1.5.2.3** (decompiled 2026-11-12); after a
-  game update `base/reextract_data_001.sh` refreshes it.
+  game update the workshop's `bb.py unpack` refreshes it.
   Decompiler damage: 6 vanilla files have `$[stack offset 0]` (read as `this`, patched on the
   fly into `work/patched/`). 18 files (25 places,
   most AI behaviors: crush armor, swing, engage melee/ranged, knock out, distract) have
   `if (c) continue;` decompiled as an endless `for( ; c;  ) {}`: an AI turn hangs as soon as one
-  is reached (a target with ≤ 40 body armor for crush armor). `base/fix_decompiled.py` rewrites
-  them in place; `base/reextract_data_001.sh` runs it after each decompile.
+  is reached (a target with ≤ 40 body armor for crush armor). `bb.py unpack`
+  rewrites them after each decompile.
 - Saves are in memory and within one run: no restart, no files, not the original's format (a
   save from the game can't be loaded). No world map: the player party sits on one stub tile,
   settlements are three stand-ins (no `m`, no rosters of their own, re-registered on load).
