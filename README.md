@@ -10,7 +10,7 @@ The things I use it for, from more obvious to less:
 - probing how shit works in game or in a certain mod, 
 - repro a bug from a vague description,
 - updating screenshots for my mods,
-- fixing corruted savegames,
+- fixing corrupted savegames,
 - balancing new content via running hordes of battle simulations.
 
 One also can just play the modern-bb-engine, I do with my fork. It's faster and more predictable.
