@@ -2,6 +2,7 @@
 Run: python3 -m pytest test_matrix.py"""
 import os
 import textwrap
+from pathlib import Path
 
 import pytest
 
@@ -157,3 +158,10 @@ def test_prune_runs_spares_running(tmp_path):
         os.utime(tmp_path / name, (0, 0))
     bbtales.prune_runs(tmp_path, 20)
     assert sorted(p.name for p in tmp_path.iterdir()) == [names[0]] + names[2:]
+
+
+def test_short_paths():
+    here = Path.cwd()
+    assert bbtales.short(f"{here.as_posix()}/work/a.png, {here / 'work/b.png'}") == f"work/a.png, {Path('work/b.png')}"
+    assert bbtales.short(r"at /mods/x/tales/tale_x.nut : 3, C:/mods/x/tale_y.nut, C:\bb\mods\x\tale_z.nut:4") == \
+        "at tale_x.nut : 3, tale_y.nut, tale_z.nut:4"

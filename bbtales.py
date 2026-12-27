@@ -1172,7 +1172,9 @@ def color(s, code):
 
 def short(s):
     """Paths under the current dir as relative ones, the rest as file names."""
-    return re.sub(r"(?<![\w.])/(?:[^\s/|:]+/)+", "", s.replace(f"{Path.cwd()}/", ""))
+    for here in (str(Path.cwd()) + os.sep, Path.cwd().as_posix() + "/"):  # the game's paths have / on Windows too
+        s = s.replace(here, "")
+    return re.sub(r"(?<![\w.])(?:[A-Z]:[\\/]|/)(?:[^\s\\/|:]+[\\/])+", "", s)
 
 
 def test_rows(launch, tests, known, verbose):
