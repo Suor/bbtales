@@ -19,9 +19,9 @@ test("t.shot takes the frame on now, not an earlier shot's", function (t) {
         t.js("(function () { $('#shot').css('background-color', 'rgb(" + i * 20 + ", 0, 0)');"
             + " return 1 })()");
         yield t.frames(120);
-        local file = t.shot("frame_" + i);
+        local file = t.shot("frame_" + i), drive = file.find("/") == 0 ? "Z:" : "";  // Z: is / under Proton
         t.js("(function () { var x = new XMLHttpRequest();"
-            + " x.open('GET', 'file:///Z:" + file + "', false); x.send();"
+            + " x.open('GET', 'file:///" + drive + file + "', false); x.send();"
             + " window.ShotWas = window.Shot; window.Shot = x.responseText; return 1 })()");
         if (t.js("window.Shot === window.ShotWas")) same.push(i);
     }
