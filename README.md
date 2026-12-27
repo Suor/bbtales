@@ -1,22 +1,16 @@
 # bbtales - scenario tests, repros, screenshots
 
-Runs Battle Brothers with any mods, any settings and even your savegame, and plays a script inside, a tale: starts a campaign, fights a battle, lives a few days, saves and loads, takes a screenshot, basically anything. Point your Claude or Codex at it and just say:
+Runs tales (scripted rng-fixed scenarios) for Battle Brothers mods, checks that mods behave. A test can start a campaign, fight a battle, let a few world days pass, save and load, take a screenshot, basically anything. Run headless on a [chopped up fork](https://github.com/Suor/modern-bb-engine/tree/bbtales) of Enduriel's [modern-bb-engine](https://github.com/Enduriel/modern-bb-engine), squirrel cli or the actual game. 
+
+Uses lots of optimizations and speedups, chooses a best way to run each tale, so seconds to minutes for a suite is to be expected. Slower on an actual game, but we best effort there too, i.e. no vsync, Swifter like campaign and battle x speeds. 
+
+Point your Claude or Codex at it and just say:
 
 - repro this
 - check how it works with a tale
 - show me a screenshot of how it looks
 
-Good for:
-
-- reproducing a bug by a vague description, checking it against vanilla, Reforged and several versions of Legends, then seeing the fix work and nothing else break
-- fixing a corrupted savegame: find where it breaks, load the fixed one to verify
-- making updated screenshots for a mod's page
-- balancing by hordes of simulated battles
-- developing smaller mods without starting the game once
-
-Rng is fixed, so a tale goes the same way each time. Run headless on a [chopped up fork](https://github.com/Suor/modern-bb-engine/tree/bbtales) of Enduriel's [modern-bb-engine](https://github.com/Enduriel/modern-bb-engine), squirrel cli or the actual game. 
-
-Uses lots of optimizations and speedups, chooses a best way to run each tale, so seconds to minutes for a suite is to be expected. Slower on an actual game, but we best effort there too, i.e. no vsync, Swifter like campaign and battle x speeds. 
+Also good for fixing a corrupted savegame, updating screenshots of a mod or balancing things by hordes of simulations.
 
 ## Quick start
 
