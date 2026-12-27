@@ -7,7 +7,10 @@
 P="$HOME/.local/share/Steam/steamapps/common/${BBGAME_PROTON:-Proton - Experimental}"
 if [ -z "$BBGAME_SHOW" ]; then
     # No abstract socket: the host (the Steam client among others) must not reach this display.
-    Xwayland ":$BBGAME_DISPLAY" -nolisten local -geometry "$BBGAME_SIZE" -noreset > "$BBGAME_OUT.xwayland" 2>&1 &
+    # The game draws into buffers it shares with Xwayland, unseen by Mesa's cache of read pixels:
+    # with it a screenshot may be the one last taken of the same buffer.
+    ST_DEBUG=noreadpixcache Xwayland ":$BBGAME_DISPLAY" -nolisten local \
+        -geometry "$BBGAME_SIZE" -noreset > "$BBGAME_OUT.xwayland" 2>&1 &
     for _ in $(seq 100); do [ -e "/tmp/.X11-unix/X$BBGAME_DISPLAY" ] && break; sleep 0.05; done
     export DISPLAY=":$BBGAME_DISPLAY"
     unset XAUTHORITY
