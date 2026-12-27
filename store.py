@@ -6,7 +6,7 @@ release in the store).
 """
 import concurrent.futures, copy, hashlib, json, os, re, shutil, subprocess, sys, threading, time, tomllib, zipfile
 from pathlib import Path
-from config import HERE, WORK, SOURCES, CONFIG
+from config import HERE, WORK, SOURCES, CONFIG, link, linked
 
 REGISTRY = tomllib.loads((HERE / "mods/registry.toml").read_text())
 # A language's builds of mods (`[lang.<code>] variant = {name = file name regex}` in the config) are variants of every
@@ -821,11 +821,11 @@ def place_built(tmp, out_dir, name):
 
 
 def mount_path(e):
-    """The store zip under the name a player has it (index copies carry prefixes): a symlink if renamed."""
+    """The store zip under the name a player has it (index copies carry prefixes): a link if renamed."""
     if e.path.name == e.name:
         return e.path
-    link = WORK / "store" / e.sha[:12] / e.name
-    if not link.is_symlink():
-        link.parent.mkdir(parents=True, exist_ok=True)
-        link.symlink_to(e.path)
-    return link
+    named = WORK / "store" / e.sha[:12] / e.name
+    if not linked(named, e.path):
+        named.parent.mkdir(parents=True, exist_ok=True)
+        link(named, e.path)
+    return named

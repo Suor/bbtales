@@ -13,11 +13,11 @@ Files with the same header share one game launch. See README.md.
 import argparse, concurrent.futures, contextlib, fnmatch, functools, gzip, hashlib, html, itertools, json, os, re, shlex, shutil, signal, struct, subprocess, sys, threading, time, urllib.request, zipfile
 from pathlib import Path
 import store
-from config import HERE, CONFIG, DEV_DIRS, ENGINE, GAME_DATA, WORK, BIN_DIR, built, engine_bin
+from config import HERE, CONFIG, DEV_DIRS, ENGINE, EXE, GAME_DATA, STEAM, WINDOWS, WORK, BIN_DIR, built, engine_bin, engine_env, link, linked
 
-BIN = BIN_DIR / "bbtales"
-BIN_UI = BIN_DIR / "bbtales_ui"
-BIN_APP = BIN_DIR / "bb"  # the engine's windowed game: `--env app`
+BIN = BIN_DIR / f"bbtales{EXE}"
+BIN_UI = BIN_DIR / f"bbtales_ui{EXE}"
+BIN_APP = BIN_DIR / f"bb{EXE}"  # the engine's windowed game: `--env app`
 CODETEST = HERE / "code"
 SMOKE = HERE / "tale_smoke.nut"  # `bbtales.py smoke`
 ENVS = ("code", "engine", "ui", "app", "game")
@@ -93,12 +93,40 @@ reaper_fd = None
 def reap(pg):
     """The reaper kills group pg if we die: pg > 0 adds it, -pg drops it once its leader is reaped."""
     global reaper_fd
+    if WINDOWS:
+        return kill_children_on_exit()
     with REAPER_LOCK:
         if reaper_fd is None:
             r, reaper_fd = os.pipe()
             subprocess.Popen([sys.executable, "-c", REAPER], stdin=r, start_new_session=True)
             os.close(r)
         os.write(reaper_fd, b"%d\n" % pg)
+
+
+@functools.cache
+def kill_children_on_exit():
+    """Windows: this process in a job object of its own, its children join it; the last handle gone, all are killed."""
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateJobObjectW.restype = k32.GetCurrentProcess.restype = wintypes.HANDLE
+    job = wintypes.HANDLE(k32.CreateJobObjectW(None, None))
+    info = (ctypes.c_byte * 144)()  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION, 64-bit
+    ctypes.c_uint32.from_buffer(info, 16).value = 0x2000  # LimitFlags: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    if not k32.SetInformationJobObject(job, 9, info, len(info)) \
+            or not k32.AssignProcessToJobObject(job, wintypes.HANDLE(k32.GetCurrentProcess())):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def be_nice():
+    """The desktop stays responsive: niceness at least 10, or Windows' "below normal"; the launches inherit it."""
+    if WINDOWS:
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32")
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.SetPriorityClass(ctypes.c_void_p(k32.GetCurrentProcess()), subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+    else:
+        os.nice(max(0, 10 - os.nice(0)))
 
 
 class Stopped(Exception):
@@ -109,14 +137,21 @@ def child(cmd, **kw):
     """A launch's process, started unless Ctrl-C was pressed."""
     if STOP.is_set():
         raise Stopped()
-    p = subprocess.Popen([HERE / "intel_gpu.sh", *cmd], start_new_session=True, **kw)
+    if WINDOWS:
+        reap(0)
+        p = subprocess.Popen(cmd, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP, **kw)
+    else:
+        p = subprocess.Popen([HERE / "intel_gpu.sh", *cmd], start_new_session=True, **kw)
+        reap(p.pid)
     CHILDREN.add(p)
-    reap(p.pid)
     return p
 
 
 def kill(p):
     """The launch's whole process group: bwrap --die-with-parent reaches only its own child, not KWin under it."""
+    if WINDOWS:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+        return
     try:
         os.killpg(p.pid, signal.SIGKILL)
     except ProcessLookupError:
@@ -149,7 +184,7 @@ def steam_files():
     (`gfx`). A translation there is a player's addition."""
     lib = GAME_INSTALL.parent.parent.parent
     acf = lib / "steamapps/appmanifest_365360.acf"
-    caches = [lib / "depotcache", lib / "steamapps/depotcache", Path("~/.local/share/Steam/depotcache").expanduser()]
+    caches = [lib / "depotcache", lib / "steamapps/depotcache", STEAM / "depotcache"]
     names = set()
     for depot, manifest in re.findall(r'"(\d+)"\s*\{\s*"manifest"\s+"(\d+)"', acf.read_text() if acf.exists() else ""):
         for m in (c / f"{depot}_{manifest}.manifest" for c in caches):
@@ -181,7 +216,7 @@ def lang_files(code):
 
 
 def shadow_data(names, name="gamedata"):
-    """A data dir of symlinks to `names` of the game's data dir: the game's dir is never touched."""
+    """A data dir of links to `names` of the game's data dir: the game's dir is never touched."""
     d = WORK / name
     d.mkdir(parents=True, exist_ok=True)
     want = {n: GAME_DATA / n for n in names}
@@ -189,10 +224,8 @@ def shadow_data(names, name="gamedata"):
         if p.name not in want:
             p.unlink()
     for name, src in want.items():
-        link = d / name
-        if not link.is_symlink() or os.readlink(link) != str(src):
-            link.unlink(missing_ok=True)
-            link.symlink_to(src)
+        if not linked(d / name, src):
+            link(d / name, src)
     return d
 
 
@@ -647,7 +680,7 @@ class Launch:
         elif snap:
             cmd += ["--snapshot", "bbtales_snapshot"]
         # The engine's own streams (buildTextFromTemplate's choices among others) are seeded from the clock otherwise.
-        env = {"BB_ENGINE_SEED": "1", **os.environ, "BB_NO_STEAM": "1", "BB_LOGS_DIR": str(self.dir / "logs"),
+        env = {"BB_ENGINE_SEED": "1", **engine_env(), "BB_NO_STEAM": "1", "BB_LOGS_DIR": str(self.dir / "logs"),
                "BB_SAVES_DIR": str(self.dir / "saves"), "BB_ERROR_DIALOG": "0"}
         t0 = time.monotonic()
         try:
@@ -676,9 +709,9 @@ class Launch:
     def run_game(self, scripts, timeout, snap):
         """In the original game (or the engine's windowed one, `--env app`): the scripts, packed into a runner mod with
         game/runner.nut, run at its main menu."""
-        import fcntl
         if self.env != "game":
             return self.run_game_locked(scripts, timeout, snap)
+        import fcntl
         (GAME_WORK / "pfx").mkdir(parents=True, exist_ok=True)  # Proton makes the prefix only inside it
         # Other bbtales processes too: one launch at a time on this machine.
         with open(GAME_WORK / "launch.lock", "w") as lock:
@@ -719,7 +752,7 @@ class Launch:
             if not (install / name).is_symlink():
                 (install / name).symlink_to(GAME_INSTALL / name)
         for p in [*self.data.iterdir(), *self.mods, runner]:
-            (data / p.name).symlink_to(p.resolve() if p.is_symlink() else p)
+            link(data / p.name, p.resolve() if p.is_symlink() else p)
         docs = self.dir / "app" if app else GAME_WORK / "pfx/pfx/drive_c/users/steamuser/Documents/Battle Brothers"
         game_log = docs / "log.html"
         game_log.unlink(missing_ok=True)
@@ -739,7 +772,7 @@ class Launch:
             (self.dir / "app.sh").chmod(0o755)
             # The page natives bbtales_ui has (t.js, t.shot), shots where its go. Frames as fast as made, as the
             # original's with vblank off: a test's time is in frames.
-            env = {"BB_ENGINE_SEED": "1", "BB_FRAME_CAP": "1000", **os.environ, "BB_ERROR_DIALOG": "0",
+            env = {"BB_ENGINE_SEED": "1", "BB_FRAME_CAP": "1000", **engine_env(), "BB_ERROR_DIALOG": "0",
                    "BB_TALES_SHOTS": str(self.dir / "logs"),
                    "BBGAME_APP": str(self.dir / "app.sh"), "BBGAME_OUT": str(self.dir / "game_out.txt"),
                    "BBGAME_DISPLAY": str(200 + (os.getpid() * 64 + self.idx) % 30000), "BBGAME_SHOW": "1" if shown else "",
@@ -756,14 +789,21 @@ class Launch:
         if not app:
             no_steam_start()
         t0 = time.monotonic()
-        p = child([HERE / "game/launch.sh"], env=env)
+        if WINDOWS:
+            si = subprocess.STARTUPINFO()
+            if not shown:  # the game's window as it's first shown
+                si.dwFlags, si.wShowWindow = subprocess.STARTF_USESHOWWINDOW, subprocess.SW_HIDE
+            with open(env["BBGAME_OUT"], "w") as out:
+                p = child(app_cmd, env=env, stdout=out, stderr=out, startupinfo=si)
+        else:
+            p = child([HERE / "game/launch.sh"], env=env)
         exited, seen = None, 0
         cpu, busy = None, t0  # the game's CPU time at the start of the window, and that window's start
         while (rc := p.poll()) is None:
             now = time.monotonic()
             # A game with an unanswering display (Xwayland) sits all but idle: its uncapped frames otherwise keep a
             # core busy. Under 5% of a core over the window: hung.
-            c = None if shown else game_cpu()
+            c = None if shown or app else game_cpu()
             if c is None or cpu is None or c - cpu > GAME_STALL * 5:
                 cpu, busy = c, now
             elif now - busy > GAME_STALL:
@@ -1388,7 +1428,9 @@ def main():
     ap.add_argument("--parity", action="store_true",
                     help="the parity suite instead: probes/parity/ in engine and game, compared (parity.py)")
     args = ap.parse_args()
-    os.nice(max(0, 10 - os.nice(0)))  # at least 10, the launches inherit it: the desktop stays responsive
+    be_nice()
+    if WINDOWS:
+        os.system("")  # the shell leaves the console taking colours and cursor moves
     if args.parity:
         os.execv(sys.executable, [sys.executable, str(HERE / "parity.py"), *[a for a in sys.argv[1:] if a != "--parity"]])
     pointed = [SMOKE if str(f) == "smoke" else f for f in args.files] or [Path(".")]
@@ -1408,6 +1450,8 @@ def main():
         sys.exit(f"bbtales: unknown env {bad[0]!r}, want {', '.join(ENVS)}, all or auto")
     if envs == ["game"] and (args.jobs or 1) > 1:
         sys.exit("bbtales: --env game runs one launch at a time (they share the Proton prefix), -j can't change that")
+    if WINDOWS and "game" in envs:
+        sys.exit("bbtales: --env game is only on Linux yet: it runs the original under Proton, --env app is the closest here")
     if args.jobs is None:
         args.jobs = 1 if envs == ["game"] else max(1, os.cpu_count() - 2)
     known = ["en", *(l for l in store.LANGS if l != "en")]
