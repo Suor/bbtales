@@ -84,8 +84,10 @@ By default a test goes to the cheapest env that can run it: `code`, then `engine
 What bbtales takes from your machine:
 
 - **The game**, Steam's install, found by itself.
-- **Rust's cargo**, for `engine`, `ui` and `app`. The first run needing the engine clones
-  [our fork](https://github.com/Suor/modern-bb-engine) of it and builds it, the CEF download included;
+- **Python 3.12+**.
+- **What the engine is built with**, for `engine`, `ui` and `app`: see its
+  [building.md](https://github.com/Suor/modern-bb-engine/blob/main/docs/building.md). The first run needing it clones
+  [our fork](https://github.com/Suor/modern-bb-engine) and builds it, the CEF download included;
   later runs rebuild it when it changes. With clang and lld around, `engine`'s binary is built by
   them and the profile in `engine/vm.profdata`, for 10–14 % less CPU (`engine/pgo/pgo.py` makes
   the profile anew).
