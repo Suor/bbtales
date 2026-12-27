@@ -72,6 +72,14 @@ def reachable(fn):
     return seen
 
 
+def passed_to_yield(fn, pc, reg, end):
+    """Whether the closure in the register, set at `pc`, is passed on up to `end` and may be called once the function
+    has yielded: into a call's argument or an array."""
+    return any((op == MOVE and a1 == reg or op == APPENDARRAY and a1 == reg and a2 == 0) and
+               yields_after(fn, i) and not runs_now(fn, i)
+               for i, (op, a0, a1, a2, a3) in enumerate(fn["ins"][:end + 1]) if i > pc)
+
+
 def yields_after(fn, pc):
     """Whether the function may yield after `pc`: a later yield, or one in a loop around it."""
     ins = fn["ins"]
@@ -586,7 +594,7 @@ def lint_fn(fn, findings, facts, recv_kind):
                 continue
             got = sorted({o[0] for o in fn["funcs"][a1]["outers"] if o[1] == OT_LOCAL})
             local = next((l for l in fn["locals"] if l[1] == a0 and pc <= l[2] <= pc + 1), None)
-            hazard = read_after_yield(fn, pc, a0, local[3]) if local else \
+            hazard = read_after_yield(fn, pc, a0, local[3]) or passed_to_yield(fn, pc, a0, local[3]) if local else \
                 yields_after(fn, pc) and not runs_now(fn, pc) and not replaced_before_yield(fn, pc, a0)
             if got and hazard:
                 body = fn["funcs"][a1]["lines"]

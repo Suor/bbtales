@@ -113,6 +113,13 @@ test("callbacks", function (t) {
     local now = @() bro.getName();
     now();
     yield t.frames(1);
+    local step = @() bro.getName();                     // expect: generator-closure
+    yield t.battle({player = ::Tales.scripted([step])});
+    local check = @() bro.isAlive();                    // expect: generator-closure
+    yield t.until(check);
+    local name = @(b) b.getName() + bro.getName();
+    names = t.roster().map(name);
+    yield t.frames(1);
     local orig = ::std.Flags.pack;
     ::std.Flags.pack = function (_f, _k, _d) { orig(_f, _k, _d); };
     t.save("x");
