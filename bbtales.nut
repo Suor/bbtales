@@ -670,7 +670,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
     // A wait: until the JS expression _code is truthy in the page.
     function untilJs(_code, _maxFrames = 600) {
-        return this.until(@(t) t.js(_code), _maxFrames, "JS " + _code);
+        return this.until(@(t) t.js("!!(" + _code + ")"), _maxFrames, "JS " + _code);
     }
 
     // A PNG of the frame as last painted, <run dir>/logs/<_name>.png; its path.
