@@ -347,7 +347,7 @@ A tale runs in envs that differ under the hood, and some code works in one and b
 tripped us so far.
 
 - **Write Squirrel 3.0**, the original game's: tales run there too (`code`, `game`), while the engine runs 3.2. What
-  3.0 lacks, the closures a test may not make, and the lint every run starts with: `docs/SQUIRREL_3_0.md`.
+  3.0 lacks, the closures a test may not make, and the lint every run starts with: `docs/squirrel_3_0.md`.
 - **Drive the game, not another mod's internals.** Reach a third-party mod's code through what the player or the game
   does: fire the event, open the screen, fight the battle. Don't call its internal methods or set its flags. A test
   that imitates the mod's own wiring passes after the mod changes it; it checks our model of the mod rather than the
@@ -369,7 +369,7 @@ tripped us so far.
 - In the page, popups and screens animate (300 ms fades, ~18 frames). A test acting on a popup should wait for
   `isVisible() && !isAnimating()`; acting mid-fade hits vanilla races.
 - The engine is not the original, and a few differences matter for tests, e.g. weak refs to things destroyed in battle
-  stay non-null until it ends: `docs/ENGINE_ISSUES.md`.
+  stay non-null until it ends: `docs/engine_issues.md`.
 
 ## Mods
 
@@ -444,7 +444,7 @@ bbtales' `tale_smoke.nut` (`bbtales.py smoke`), a campaign started and played wi
 Tests of one launch share the game: the world, the roster, globals, hooks they install. Here's what keeps them apart.
 
 - Every test starts with `::Math.seedRandom(hash(test name))`, and its battles follow that seed too, the same in every
-  env (`docs/DETERMINISM.md`).
+  env (`docs/determinism.md`).
 - **Fresh** (the default in campaign mode): the campaign is saved right after it starts and loaded again before each
   test. So a test goes the same alone (`-k`, `--isolate`) as in its file, at any place in it. Roster, world and time
   are reset; root-table globals, hooks and `::Tales` state are not. It also exercises the mods' save/load code.
@@ -481,6 +481,6 @@ Vanilla's lines in stack traces are the compiled scripts'. `--env code --nut DIR
 in DIR instead, so the lines and locals are readable.
 
 When envs disagree, each wait's end logs an `RNG` line of the test's draws; `--draws` logs every draw with its call
-site, and `rngdiff.py <launch dir A> <launch dir B>` prints the first one where two runs part (`docs/DETERMINISM.md`).
+site, and `rngdiff.py <launch dir A> <launch dir B>` prints the first one where two runs part (`docs/determinism.md`).
 
-How it all works inside: `docs/INTERNALS.md`.
+How it all works inside: `docs/internals.md`.

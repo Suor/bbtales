@@ -1,8 +1,8 @@
 # How bbtales works inside
 
 What the README leaves out: how envs pick tests, what a launch does, the engine build, the mod store, isolation and
-speed in detail, the real page, parity and the repo's layout. The original game: `ORIGINAL_GAME.md`; battles the same
-across envs: `DETERMINISM.md`; engine divergences: `ENGINE_ISSUES.md`.
+speed in detail, the real page, parity and the repo's layout. The original game: `original_game.md`; battles the same
+across envs: `determinism.md`; engine divergences: `engine_issues.md`.
 
 ## Envs
 
@@ -21,7 +21,7 @@ line with its env, `statuses.json` has each test under the env it ran in.
 | `engine` | modern-bb-engine headless | `t.js`/`t.untilJs` |
 | `ui` | the engine with the real page in headless Chromium (The real UI page) | — |
 | `app` | the engine's windowed game (`bb`, built from the engine checkout with `--features ui`) with the real page, drawn on the GPU in a KWin of its own on a virtual output, as `game`. The same runner mod as the original's (`game/runner.nut`) and the page natives of `ui`; `t.shot` is the whole frame, the map under the page | — |
-| `game` | the original game under Proton, headless, no Steam client needed (`ORIGINAL_GAME.md`) | — |
+| `game` | the original game under Proton, headless, no Steam client needed (`original_game.md`) | — |
 
 What an env can't do raises `::__Tales.Unsupported("<what>")`: the test ends as SKIP with that reason, unless an assert
 failed before. `t.shot` out of `app` and `game` is an ERROR, not a SKIP: a picture without the map
@@ -142,13 +142,13 @@ load order is the game's.
   time (frames since the launch's start) when a battle's units are spawned and when it ends. So, as the game has it, a
   test's battles depend on everything before them in the launch, the campaign start included. By default both follow
   the test's seed (`::__Tales.stableRng`: the reseeds draw from it, `Math.rand()` is a stream of its own seeded from
-  it), and battles are pinned (`DETERMINISM.md`).
+  it), and battles are pinned (`determinism.md`).
 - `rng=free` never uses `--snapshot` either. E.g. the turn bar learns of a battle's end on a 50 ms real-time event, so
   at a low frame rate another round may start (a draw). Pinned, it learns at once, and a test of that race needs
   `rng=free`.
 - `--isolate` finds test names by the regex `^\s*test\(\s*"name"`.
 - A launch is the same run to run, mods included: 10 launches of `probes/parity/start_state.nut` gave identical dumps
-  (2026-11-12). What it took: `DETERMINISM.md`, "A launch repeats".
+  (2026-11-12). What it took: `determinism.md`, "A launch repeats".
 
 ## Speed
 
@@ -185,7 +185,7 @@ load order is the game's.
     little over 4. Their frame counts vary run to run.
   - The earlier run (01:31–01:46, before the turn bar's speed-up loaded in the original and with the kernel's
     split-lock mitigation on) took 95–97 s at 1, 127 s at 4 (~48 frames a second: the mitigation's ~20.6 ms frames,
-    `ORIGINAL_GAME.md`, Timing) and 77–79 s at 8.
+    `original_game.md`, Timing) and 77–79 s at 8.
 - `--parity --speed 8` (the earlier run's phase B, 242 s): all four battles draw-exact between engine and game;
   `vanilla_days` parts from draw 1, where at speed 1 it matched through draw 10.
 - The dGPU woke once during that run: `runtime_status` active 01:44:08–01:44:30, in phase B
@@ -208,10 +208,10 @@ or CPU, and without layout, paint and the mouse a test could fail there that pas
 `--env` and files go to each run. It fails when:
 
 - a test fails in the engine or the original (`--draws` on). `ef_roster_hooks.nut` and `recruit_reload.nut` assert
-  what `::Tales.recruit` relies on in each (`ENGINE_ISSUES.md`);
+  what `::Tales.recruit` relies on in each (`engine_issues.md`);
 - a battle's RNG rows (draw count and hash) differ between the two. It prints the first draw where they part, with
   both call sites (`rngdiff.py`);
-- `vanilla_days.nut`, both envs loading the engine's campaign, parts in its first 22 draws (`DETERMINISM.md`,
+- `vanilla_days.nut`, both envs loading the engine's campaign, parts in its first 22 draws (`determinism.md`,
   "Not pinned");
 - `settings.nut` fails in any of code, engine, ui, game;
 - 4 engine launches of `start_state.nut` differ in a `STATE` or `RNG` row (Isolation).
@@ -238,15 +238,15 @@ header names.
   `tale_storm.nut`. The first two each have one
   deliberately failing test, to show how failures and errors are reported, so `./bbtales.py examples/` exits 1.
 - `probes/parity/` and `parity.py` — the parity suite, `--parity`. Not found by discovery: they need `game`.
-- `upstream/probes/` — probes of engine divergences (`ENGINE_ISSUES.md`).
+- `upstream/probes/` — probes of engine divergences (`engine_issues.md`).
 - `rngdiff.py RUN_A RUN_B` — where two runs of the same tests part: the first differing draw, both call sites.
-- `lint.py` — Squirrel 3.0 pitfalls in tales and mods (`SQUIRREL_3_0.md`); `test_lint.py`, `lint_cases.nut` its test.
+- `lint.py` — Squirrel 3.0 pitfalls in tales and mods (`squirrel_3_0.md`); `test_lint.py`, `lint_cases.nut` its test.
 - `tales/` — smoke tests of mods on the engine (Reforged 0.9, Hardened, Crock Pot, Black Pyramid,
   Clever Recruiter, Legends, Stronghold, SSU, NgGH; `lib/tp_smoke.nut` is their shared body) and
   repros of bugs in mods and in the game itself.
 - `bench/` — `ui_page.sh` (the page against headless, `UI_VARIANTS.md`), `measure.py` (wall, CPU, RSS/PSS of a
   command's process tree) and the launches measured in `RESOURCES.md` (`b_*.nut`).
-- `docs/` — this, `DETERMINISM.md`, `ENGINE_ISSUES.md`, `ORIGINAL_GAME.md`, `SQUIRREL_3_0.md`, `HISTORY.md` (runner
+- `docs/` — this, `determinism.md`, `engine_issues.md`, `original_game.md`, `squirrel_3_0.md`, `history.md` (runner
   bugs fixed, old timings).
 - `mods/` — part of the mod store: third-party zips the service's sources lack, e.g. Legends' assets (not in git).
   In git: `mods/VERSIONS.md`, what each is and where it came from, and `mods/registry.toml`, the resolver's hand facts.

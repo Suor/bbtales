@@ -67,7 +67,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     return "unsupported in env " + ::__Tales.Env + ": " + _what;
 }
 
-// The RNG trace (docs/DETERMINISM.md): 2-arg Math.rand draws of the current test, counted and
+// The RNG trace (docs/determinism.md): 2-arg Math.rand draws of the current test, counted and
 // hashed (Enduriel's hash, below 2^31 for the original's 32-bit integers), a mark every 2000 draws; with `log` each
 // draw and reseed goes to BBTALES_DRAWS rows with its call site. The engine's scripted player logs `n` too.
 ::__rng <- {n = 0, h = 0, marks = [], log = false, buf = [], pinned = null, rolls = []};
@@ -946,7 +946,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     };
 }
 
-// What a battle draws on frame timing or the wall clock, pinned (docs/DETERMINISM.md); returns the
+// What a battle draws on frame timing or the wall clock, pinned (docs/determinism.md); returns the
 // function undoing it. With StableRng, which pins the combat seed and the wall-clock reseeds.
 ::__Tales.pinBattle <- function () {
     local s = ::Const.Sound, ai = ::Const.AI, ws = ::World.State, mapGen = ::MapGen.get;
@@ -1501,7 +1501,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     return @() ::logError = logError;
 }
 
-// Reforged's experimental AI logs this in some AI battles headless (docs/ENGINE_ISSUES.md).
+// Reforged's experimental AI logs this in some AI battles headless (docs/engine_issues.md).
 ::Tales.tolerateRfAI <- @() ::Tales.dropErrors("onRemovedFromMap activeEntity null");
 
 // _errors (from ::Tales.catchErrors) without that Reforged noise.

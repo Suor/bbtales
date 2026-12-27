@@ -29,7 +29,7 @@ HAS = {"code": set(), "engine": {"worldgen", "map", "saves"},
        "ui": {"worldgen", "map", "ui", "saves"},
        "app": {"worldgen", "map", "ui", "saves"},
        "game": {"worldgen", "map", "ui", "saves"}}
-# The original game under Proton (`--env game`, docs/ORIGINAL_GAME.md): its isolated install and prefix.
+# The original game under Proton (`--env game`, docs/original_game.md): its isolated install and prefix.
 GAME_INSTALL = GAME_DATA.parent
 GAME_WORK = WORK / "game"
 PROTON = Path.home() / ".local/share/Steam/steamapps/common" / CONFIG.get("proton", "Proton - Experimental")
@@ -41,7 +41,7 @@ GAME_STALL = 120  # seconds the game may use no CPU before it's taken for hung
 GAME_QUIT_GRACE = 20  # seconds the game gets to quit after the runner's EXIT before it's killed
 GAME_LOCK = threading.Lock()  # one launch at a time: they share the prefix
 # Edits applied to a copy of a third-party zip (work/patched/, same file name) for engine divergences:
-# {zip name: [(file in zip, old text, new text)]}. Each is in docs/ENGINE_ISSUES.md.
+# {zip name: [(file in zip, old text, new text)]}. Each is in docs/engine_issues.md.
 ZIP_PATCHES = {
     # Squirrel 3.0 compiles `typeof x = y` (the condition is then y, truthy); 3.2 rejects it.
     "mod_legends-19.4.23.zip": [("scripts/entity/world/camp/buildings/hunter_building.nut",
@@ -846,7 +846,7 @@ def game_win32():
                                     ((stamp, sha), (emu_stamp, STEAM_EMU[1]))):
         return
     if not (STEAMLESS / "Steamless.CLI.exe").exists():
-        sys.exit(f"bbtales: --env game needs Steamless in {STEAMLESS} (docs/ORIGINAL_GAME.md, \"Setup\")")
+        sys.exit(f"bbtales: --env game needs Steamless in {STEAMLESS} (docs/original_game.md, \"Setup\")")
     log("bbtales: unpacking the game's exe with Steamless")
     tmp = WORK / "tools/steamless/run"
     shutil.rmtree(tmp, ignore_errors=True)
@@ -898,7 +898,7 @@ def steam_emu(win32):
     exe = win32 / "BattleBrothers.exe"
     b, check = exe.read_bytes(), bytes.fromhex("3d50500300740d")
     if b.count(check) != 1:
-        sys.exit(f"bbtales: the steam_api.dll size check isn't in {exe} once, see docs/ORIGINAL_GAME.md")
+        sys.exit(f"bbtales: the steam_api.dll size check isn't in {exe} once, see docs/original_game.md")
     exe.write_bytes(b.replace(check, bytes.fromhex("3d50500300eb0d")))
 
 
@@ -1365,7 +1365,7 @@ def main():
                     help="the engine's settings (its settings.txt keys, e.g. video.width=1920,video.ui_scale=1.3) "
                          "over bbtales' own, for --show; the original takes video.width and video.height as its display")
     ap.add_argument("--linter", choices=["stop", "ignore", "skip"], default="stop",
-                    help="what the Squirrel 3.0 lint's findings do (docs/SQUIRREL_3_0.md): stop the run (default), only "
+                    help="what the Squirrel 3.0 lint's findings do (docs/squirrel_3_0.md): stop the run (default), only "
                          "show (ignore), or no lint (skip)")
     ap.add_argument("--keep-saves", action="store_true",
                     help="keep the saves/ of launches that passed (deleted by default, ~6.5 MB each)")
@@ -1558,7 +1558,7 @@ def main():
             shown = os.path.relpath(f) if Path(f).is_relative_to(Path.cwd()) else f
             print(f"  {shown}:{line}: {msg} [{rule}]")
         if found and args.linter == "stop":
-            sys.exit("bbtales: Squirrel 3.0 trouble (docs/SQUIRREL_3_0.md): fix it, mark the line `// lint: ok`, "
+            sys.exit("bbtales: Squirrel 3.0 trouble (docs/squirrel_3_0.md): fix it, mark the line `// lint: ok`, "
                      "or run with --linter ignore")
 
     stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid()}"

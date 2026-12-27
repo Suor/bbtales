@@ -36,7 +36,7 @@ WINEPREFIX=$PWD/pfx wineboot -u  # installs Wine Mono into the prefix
 - Frames run uncapped (`vblank_mode=0`, a few hundred a second). The runner keeps the game's virtual clock at 16 ms
   a frame (times the speed the scripts set), as the engine's. For that, the speeds `World.setSpeedMult` and
   `Time.setVirtualSpeed` get are multiplied by the frame rate over 62.5 (1–16), and the getters return the scripts' own.
-  During the tests the virtual clock is also set every frame to what the engine's reads (`DETERMINISM.md`).
+  During the tests the virtual clock is also set every frame to what the engine's reads (`determinism.md`).
 - So world days and battles take about the frames they take at 60 Hz, in a fraction of the time. Real-time things
   take fewer frames: `TimeUnit.Real` events, UI fades, the 4 s guard on loads (which the runner resets). A wait's frame
   budget therefore also lasts its frames' worth of real time at 60 Hz before it times out, up to 60 s

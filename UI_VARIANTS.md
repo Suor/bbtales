@@ -1,10 +1,10 @@
 # UI variants for mod tests: the mods' JS in bbtales
 
-bbtales's default UI is a stub client (`docs/ENGINE_ISSUES.md`): the mods' `ui/` JS never runs. Two ways to run it.
+bbtales's default UI is a stub client (`docs/engine_issues.md`): the mods' `ui/` JS never runs. Two ways to run it.
 
 ## Variant 1: jsdom
 
-Removed after `60993e5`: no faster than Chromium, and it lacked layout, paint and the mouse (`docs/INTERNALS.md`, "The real UI page").
+Removed after `60993e5`: no faster than Chromium, and it lacked layout, paint and the mouse (`docs/internals.md`, "The real UI page").
 
 The game's real UI page — vanilla `ui/` from the archives (~51k lines of JS with jQuery, jQuery UI, Velocity) and
 every mod's registered JS and CSS — in jsdom 30.1.3 under Node 26, joined to the engine by the Coherent protocol.
@@ -254,7 +254,7 @@ that times out lists the shown screens.
    - **Fun Facts KB8 reproduced**: with Career Stats 1.0.2 (Reforged 0.9.3) the obituary row's tooltip shows only
      Fun Facts' "Died once", never Career Stats' "DMG Dealt …" (`fun_facts/tales/tale_ui_career_stats.nut`).
 4. Engine-side finds on the way, fixed in the runner: the `fresh=1` reload and `t.load` didn't wait for the load
-   itself (it starts after the loading screen's fade-in), so tests ran on the old world (docs/HISTORY.md, "Runner issues"); the
+   itself (it starts after the loading screen's fade-in), so tests ran on the old world (docs/history.md, "Runner issues"); the
    scripted player (`__autoplay`) has to run after each frame, as `harness::run_frame` does.
 
 ### Resources
