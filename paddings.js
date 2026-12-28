@@ -1,10 +1,15 @@
 // Paddings of windows as seen, in whole pixels: from the visible edge of a window to the nearest
-// visible pixel in it, a letter's or a picture's one, not to the edge of their boxes.
+// visible pixel in it, a letter's or a picture's one, not to the edge of their boxes. The metal at
+// the top and the bottom of the game's frames is a border, an eye counts from it.
 // paddings('.popup') -> [{Window, Top, Right, Bottom, Left, Uneven}] of those shown,
 // null for a side nothing stands at.
 var paddings = (function () {
     // A shadow or a soft edge is not what an eye takes for a border
-    var OPAQUE = 200, inks = {}, ascents = {};
+    var OPAQUE = 200;
+    // Where the metal ends, in parts of the height
+    var METAL = {'popup_background_600x300.png': [8 / 300, 7 / 300],
+                 'popup_background_449x250.png': [7 / 250, 6 / 250]};
+    var inks = {}, ascents = {};
     var canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
 
     // [left, top, right, bottom] of the opaque part of what's drawn, null when all is clear
@@ -166,6 +171,10 @@ var paddings = (function () {
         if (box === null) box = _window.getBoundingClientRect();
         var all = box && contentOf(_window, box);
         if (!all || !all.length) return null;
+        var rect = _window.getBoundingClientRect(), height = rect.bottom - rect.top;
+        var metal = METAL[(/[^\/"')]+\.png/.exec(getComputedStyle(_window).backgroundImage) || [])[0]];
+        if (metal) box = {left: box.left, right: box.right,
+                          top: rect.top + height * metal[0], bottom: rect.bottom - height * metal[1]};
         var gaps = function (_side) {
             return function (r) { return Math.round(Math.abs(box[_side] - r[_side])); };
         };

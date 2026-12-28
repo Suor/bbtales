@@ -271,7 +271,8 @@ the run (the original's old browser can't measure them):
 WARNING uneven paddings of .my-popup: top 21, right 40, bottom 43, left 40 (ui_level_up)
 ```
 
-What is seen counts: a letter's or a picture's visible edge, not its box. A side with nothing by it
+What is seen counts: a letter's or a picture's visible edge, not its box. In the game's frames,
+`popup_background_*.png`, top and bottom count from the end of the metal. A side with nothing by it
 is left out. A window is known by its own classes, meant to be so is silenced by its line in
 the header.
 
