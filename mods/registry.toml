@@ -65,6 +65,10 @@ reqs.mod_reforged = "*"  # hooks its perk trees without asking for it
 [mods.mod_elite_few]
 reqs.mod_msu = "*"  # builds its settings with ::MSU.Class at queue time, unguarded
 
+[mods.mod_hardened."<1.27.2"]
+# Reforged 0.10 renamed units they use; 1.27.2 declares this limit itself
+reqs.mod_reforged = "{declared},<=0.9.3"
+
 [mods.mod_nggh_magic_concept]
 # mnshdw's fork (a Legends developer) ports beta.90 to Legends 19.3/19.4 and still registers 3.0.0-beta.90
 variants = {mnshdw = "-mnshdw-"}
