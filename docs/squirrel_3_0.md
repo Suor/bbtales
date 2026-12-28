@@ -30,7 +30,7 @@ From the two versions' `sqbaselib.cpp`, and met in the full `--env game` run (20
 - An array's `map` and `apply` pass the function the value alone (3.2: the index and the array too, if it takes
   them): one requiring two parameters, `.map(@(b, i) ...)`, throws "wrong number of parameters". `filter` passes
   the index and the value in both.
-- `reduce` takes no initial value, `tointeger` no base, `tolower`/`toupper` no range; closures have no
+- `reduce` takes no initial value, `tointeger` no base, `tolower`/`toupper` no range, `assert` no message; closures have no
   `getroot`/`setroot`.
 - No `in` on a class, nor other 3.1+ syntax. A statement after an if-block on the same line
   (`if (c) { ... } return;`) doesn't compile.

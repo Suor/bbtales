@@ -573,6 +573,8 @@ def lint_fn(fn, findings, facts, recv_kind):
             findings.append((line, "returns-null", f"`{name}()` returns null in 3.0: call it as a statement"))
         elif name in MISSING and a3 == 1 and of is not None:
             findings.append((line, "missing", MISSING[name]))
+        elif name == "assert" and recv and a3 > 2 and field(rk, name, facts) is None:
+            findings.append((line, "assert-message", "`assert` takes no message in 3.0"))
         elif not recv or field(rk, name, facts) is not None or builtin(rk, name, facts) is None and \
                 isinstance(rk, str) and rk.startswith(("instance#", "class#", "native#", "table#")):
             pass

@@ -17,6 +17,11 @@ custom.keys(tbl);
 local sum = a.reduce(@(x, y) x + y);
 local sum0 = a.reduce(@(x, y) x + y, 0);                // expect: reduce-init
 local n = "ff".tointeger(16);                           // expect: tointeger-base
+assert(n);
+assert(n, "no n");                                      // expect: assert-message
+::assert(n, "no n");                                    // expect: assert-message
+local own = {assert = @(_x, _msg) _x};
+own.assert(n, "no n");
 local up = "ab".toupper();
 local up1 = "ab".toupper(0, 1);                         // expect: case-range
 local evens = a.filter(@(_, v) v % 2 == 0);
