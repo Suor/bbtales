@@ -397,6 +397,7 @@ tripped us so far.
   test catches it: a test throwing it deliberately expects it with `t.expectErrors`.
 - `::Tactical.State` methods can't be reassigned on the instance, and `t.battle`'s `player` isn't called after the
   battle ended. To read `CombatResultLoot`, use a `::Time.scheduleEvent(::TimeUnit.Real, ...)` ticker.
+- A tile's `SquareCoords.Y` grows up the screen.
 - The loot screen is never taken: items dropped in battle don't reach the stash.
 - `t.battle` entities with a `Party` (for mods hooking `setupEntity`) must carry it as a `WeakTableRef`, as
   `world_state.startCombat` does: `actor.kill()` calls `Party.isNull()`.
