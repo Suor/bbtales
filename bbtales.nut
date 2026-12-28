@@ -1205,6 +1205,21 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     return ::__Tales.Env == "game" || ::__Tales.Env == "app" ? " @ wall=" + ::Time.getRealTimeF() : "";
 }
 
+// Logs windows shown with uneven paddings, each once a page: a person may miss it on a screenshot.
+::__Tales.checkPaddings <- function () {
+    if (!("Paddings" in ::__Tales)) return;
+    // The page may have been reloaded since
+    if (!::__Tales.js("!!window.paddings").v) ::__Tales.js(::__Tales.Paddings.js);
+    local found = ::__Tales.js("(function (seen) { return paddings('" + ::__Tales.Paddings.of + "')"
+        + ".filter(function (p) { var key = JSON.stringify(p);"
+        + " return p.Uneven && !seen[key] && (seen[key] = true) })"
+        + ".map(function (p) { return p.Window + ' ' + ['Top', 'Right', 'Bottom', 'Left']"
+        + ".filter(function (s) { return p[s] !== null })"
+        + ".map(function (s) { return s.toLowerCase() + ' ' + p[s] }).join(', ') })"
+        + "})(window.__paddingsSeen = window.__paddingsSeen || {})").v;
+    foreach (p in found) ::logInfo("BBTALES_PADDING " + ::__Tales.Current.t.name + " | " + p);
+}
+
 // One step of the current test per frame. Not wrapped in try: see the top.
 ::__Tales.tick <- function () {
     if (!::__Tales.Started || ::__Tales.Finished) return;
@@ -1261,6 +1276,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         c.wait = null;
         if ("done" in w) w.done();
     }
+    ::__Tales.checkPaddings();
     if (c.gen == null || c.gen.getstatus() == "dead") return ::__Tales.end();
     local w = resume c.gen;
     if (c.gen.getstatus() == "dead") return ::__Tales.end();

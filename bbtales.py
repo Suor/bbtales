@@ -307,7 +307,8 @@ def stem(f: Path):
     return f.stem.removeprefix("tale_") + (f"[{'-'.join(factors)}]" if factors else "")
 
 
-HEADER_KEYS = {"mode", "mods", "needs", "langs", "include", "saves", "allow-errors", "matrix", "stages"}
+HEADER_KEYS = {"mode", "mods", "needs", "langs", "include", "saves", "allow-errors", "allow-padding",
+               "matrix", "stages"}
 
 
 class Tale(Path):
@@ -525,6 +526,17 @@ def allowed_errors(path: Path):
     return head(path, "allow-errors")
 
 
+def allowed_padding(path: Path, window):
+    """Whether a `// allow-padding: .class why` header line is of the window, `.its.classes`."""
+    classes = set(window.split("."))
+    return any(set(line.split()[0].split(".")) <= classes for line in head(path, "allow-padding"))
+
+
+# Windows of mods: the game's own are as they are.
+PADDINGS_OF = ".popup-dialog" + "".join(f":not(.{c})" for c in (
+    "retire-dialog", "enter-save-name-dialog", "delete-save-dialog", "dismiss-popup",
+    "change-name-and-title-popup", "levelup-popup", "unlock-perk-popup", "swap-confirmation-popup"))
+
 TEST_RE = re.compile(r'^\s*test\(\s*"([^"]+)"', re.M)
 NAMES = {}  # tale file: the names of its tests, see collect_names()
 
@@ -665,6 +677,10 @@ class Launch:
                         + ("::__Tales.Speed = {combat = %r, world = %r, js = %s};\n"
                            % (*self.speed, quote(TURN_BAR_JS % self.speed[0]))
                            if self.speed not in ((1.0, 1.0), INSTANT) else "")
+                        + ("::__Tales.Paddings <- {of = %s, js = %s};\n" % (
+                               quote(PADDINGS_OF),
+                               quote((HERE / "paddings.js").read_text().replace("var paddings =", "window.paddings =", 1))
+                               .replace("\n", "\\n")) if self.env in ("ui", "app") else "")
                         + ("::__Tales.Instant = true;\n"
                            if self.speed == INSTANT and self.env == "engine" else "")
                         + (f"::__Tales.Unsaved = {unsaved.read_text()};\n" if self.loaded else ""))
@@ -1140,6 +1156,8 @@ def parse(launch: Launch, partial=False):
             cur.expect.append(text.split(" | ", 1)[1])
         elif text.startswith("BBTALES_LOG "):
             sink(("log", text.split(" | ", 1)[1]))
+        elif text.startswith("BBTALES_PADDING "):
+            sink(("padding", text.split(" | ", 1)[1]))
         elif text.startswith("BBTALES_RNG "):
             sink(("rng", text.split(" | ", 1)[1]))
         elif text.startswith(("BBTALES_INTERNAL",)):
@@ -1998,7 +2016,7 @@ def main():
     t0 = time.monotonic()
     refresh = stream if args.verbose == 1 else draw if TTY and args.verbose == 0 else flush
     refresh()
-    ran = []
+    ran, warnings = [], {}  # a window with uneven paddings: them in its states, the tales it's in
     seen_walls, overheads = {}, {}  # the tests' walls, env: the launches' walls beyond their tests'
     with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as ex:
         futs = [ex.submit(l.run, l.data, args.timeout) for l in order]
@@ -2040,7 +2058,12 @@ def main():
                         got[(l.col, tf)][1].extend(p for p in crash if p not in got[(l.col, tf)][1])
                         pending[(l.col, tf)] -= 1
                         running[(l.col, tf)].remove(l)
-                    for tf, name, status, why, _, _ in rows:
+                    for tf, name, status, why, _, t in rows:
+                        for window, sides in (x.split(" ", 1) for k, x in t.lines if k == "padding"):
+                            if not allowed_padding(tf, window):
+                                own = [c for c in window.split(".") if c not in ("ui-control", "popup-dialog")]
+                                states, of = warnings.setdefault(".".join(own), ({}, {}))
+                                states[sides] = of[stem(tf)] = True
                         results[l.col][f"{label(tf)}::{name}"] = status
                         if status == "SKIP":
                             skips[l.col][f"{label(tf)}::{name}"] = why
@@ -2080,6 +2103,12 @@ def main():
         for head, lines in failures:
             print(f" {head} ".center(WIDTH, "_"))
             print("\n".join(lines))
+    if warnings:
+        print("\n" + " warnings ".center(WIDTH, "="))
+        for window, (states, of) in warnings.items():
+            more = f" and {len(states) - 1} more" if len(states) > 1 else ""
+            print(f"{color('WARNING', 33)} uneven paddings of {window}: {max(states, key=len)}{more} ({', '.join(of)})")
+        print("Make them even or put `// allow-padding: .class why` into the tale's header")
     whys = {}
     for col, sk in skips.items():
         for why in sk.values():
@@ -2111,7 +2140,8 @@ def main():
                f"{len(crashed)} launch{'es' * (len(crashed) > 1)} crashed" if crashed else "",
                f"{counts.count('SKIP')} skipped" if "SKIP" in counts else "",
                f"{counts.count('XFAIL')} xfailed" if "XFAIL" in counts else "",
-               f"{counts.count('XPASS')} xpassed" if "XPASS" in counts else ""]
+               f"{counts.count('XPASS')} xpassed" if "XPASS" in counts else "",
+               f"{len(warnings)} warning{'s' * (len(warnings) > 1)}" if warnings else ""]
     if crashed:
         print("\n" + color("\n".join(f"CRASHED {c}" for c in crashed), 31))
     bar = f" {', '.join(x for x in summary if x)} in {time.monotonic() - t0:.0f}s ".center(WIDTH, "=")

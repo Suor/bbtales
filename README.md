@@ -153,6 +153,7 @@ The header is the comments before the tale's code, all optional:
 // needs: worldgen map                 envs lacking one skip the file's tests, see below
 // langs: ru                           runs only in these languages (Languages); none: in any
 // allow-errors: REGEX                 errors at setup matching it are fine, e.g. a missing dependency's
+// allow-padding: .my-popup why        no warning of this window's paddings, see below
 // matrix: vanilla, legends            runs the tale once per column (Matrix)
 // stages: old -> dev                  launches one after another, the saves of each go to the next (Matrix)
 ```
@@ -261,6 +262,17 @@ In the page (`ui`, `app`, `game`):
 The page's timers follow the game's frames: `setTimeout(f, 500)` runs 30 frames later. In `ui` a page
 error (`console.error`, an uncaught exception) fails the test. A wait timing
 out names the shown screens, in `app` and `game` also takes a screenshot (`timeout_<n>.png`).
+
+In `ui` and `app` a mod's popup shown with paddings differing by a pixel or more is warned of after
+the run (the original's old browser can't measure them):
+
+```
+WARNING uneven paddings of .my-popup: top 21, right 40, bottom 43, left 40 (ui_level_up)
+```
+
+What is seen counts: a letter's or a picture's visible edge, not its box. A side with nothing by it
+is left out. A window is known by its own classes, meant to be so is silenced by its line in
+the header.
 
 ### `t.battle`
 
