@@ -224,6 +224,8 @@ def lang_files(code):
 def shadow_data(names, name="gamedata"):
     """A data dir of links to `names` of the game's data dir: the game's dir is never touched."""
     d = WORK / name
+    if GAME_DATA.parent != GAME_INSTALL:  # --data: runs on the game's go on meanwhile
+        d = GAME_DATA.with_name(f"{GAME_DATA.name}-{name}")
     d.mkdir(parents=True, exist_ok=True)
     want = {n: GAME_DATA / n for n in names}
     for p in d.iterdir():
@@ -490,7 +492,7 @@ def includes(path: Path):
 
 def saves(path: Path):
     """The player's saves named by `// saves: a.sav` header lines, relative to the tale file."""
-    found = [(path.parent / n).expanduser() for value in head(path, "saves") for n in value.split()]
+    found = [path.parent / Path(n).expanduser() for value in head(path, "saves") for n in value.split()]
     if gone := [str(f) for f in found if not f.is_file()]:
         sys.exit(f"bbtales: {path}: no save {', '.join(gone)}")
     return found
@@ -1421,6 +1423,7 @@ def prune_runs(runs, keep=100):
 
 
 def main():
+    global GAME_DATA
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*", type=Path,
                     help="tale files, or dirs searched recursively for tale_*.nut, or smoke: a campaign with the run's mods "
@@ -1439,6 +1442,8 @@ def main():
                     help="the game's languages, comma-separated, each a [lang.<code>] of the config (README, "
                          "\"Languages\"), en the game's own; all = en and every configured one: a run of everything per "
                          "language; a file whose `// langs:` has none of them runs in its first")
+    ap.add_argument("--data", type=lambda p: Path(p).expanduser().resolve(), metavar="DIR",
+                    help="take this data dir, its archives and installed mods, instead of the game's")
     ap.add_argument("--lock", type=Path, help="mount exactly the mods of a previous run's mods.lock (or its run dir)")
     ap.add_argument("--isolate", action="store_true", help="one launch per test (slower, no shared state)")
     ap.add_argument("--snapshot", action=argparse.BooleanOptionalAction,
@@ -1484,6 +1489,8 @@ def main():
     ap.add_argument("--parity", action="store_true",
                     help="the parity suite instead: probes/parity/ in engine and game, compared (parity.py)")
     args = ap.parse_args()
+    if args.data:
+        GAME_DATA = args.data
     be_nice()
     if WINDOWS:
         os.system("")  # the shell leaves the console taking colours and cursor moves

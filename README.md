@@ -33,7 +33,7 @@ test("wins a battle, lives a day", function (t) {
 // ... may include more tests in a file
 ```
 
-`// mods: installed` instead takes everything in the game's data dir as is.
+`// mods: installed` instead takes everything in the game's data dir as is, or in another one: `--data DIR`.
 
 Then run `bbtales.py`.
 

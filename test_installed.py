@@ -8,14 +8,6 @@ import pytest
 import bbtales
 
 HERE = Path(bbtales.__file__).parent
-# bbtales on another data dir, its dirs of symlinks kept apart from the real one's
-RUN = """\
-    import sys; from pathlib import Path
-    sys.path.insert(0, sys.argv[1]); data = Path(sys.argv[2]); del sys.argv[1:3]
-    import bbtales; bbtales.GAME_DATA = data; shadow = bbtales.shadow_data
-    bbtales.shadow_data = lambda names, name="gamedata": shadow(names, f"{data}-{name}")
-    bbtales.main()
-    """
 
 
 def preload(id, version):
@@ -48,7 +40,7 @@ def run(data, mods, expected):
             t.eq(["mod_a", "mod_b"].map(@(id) ::Hooks.getMod(id).getVersionString()), {expected});
         }});
         """))
-    return subprocess.run([sys.executable, "-c", textwrap.dedent(RUN), HERE, data, "tale_x.nut"],
+    return subprocess.run([sys.executable, HERE / "bbtales.py", "--data", data, "tale_x.nut"],
                           cwd=dir, capture_output=True, text=True)
 
 
