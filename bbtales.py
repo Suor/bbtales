@@ -228,12 +228,14 @@ def shadow_data(names, name="gamedata"):
         d = GAME_DATA.with_name(f"{GAME_DATA.name}-{name}")
     d.mkdir(parents=True, exist_ok=True)
     want = {n: GAME_DATA / n for n in names}
-    for p in d.iterdir():
-        if p.name not in want:
-            p.unlink()
-    for name, src in want.items():
-        if not linked(d / name, src):
-            link(d / name, src)
+    with open(d.with_name(f"{d.name}.lock"), "w") as f:  # runs started together share the dir
+        lock_file(f)
+        for p in d.iterdir():
+            if p.name not in want:
+                p.unlink()
+        for name, src in want.items():
+            if not linked(d / name, src):
+                link(d / name, src)
     return d
 
 

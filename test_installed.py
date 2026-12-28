@@ -1,6 +1,7 @@
 """`// mods: installed`: a tale runs on the game's data dir as is. Needs the engine.
 Run: python3 -m pytest test_installed.py"""
 import subprocess, sys, textwrap, zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -71,3 +72,17 @@ def test_not_out_of_a_pack(data):
     p = run(data, "installed mod_a@./a", "[]")
     assert (p.returncode, p.stderr.splitlines()[-1]) == \
         (1, f"bbtales: pack.zip in {data} has other mods along with mod_a")
+
+
+def test_runs_at_once_link_the_same_dir(tmp_path, monkeypatch):
+    """`bb.py health` starts the engine and the original together, right after the mods have changed."""
+    data = tmp_path / "data"
+    data.mkdir()
+    names = [f"{i}.zip" for i in range(200)]
+    for n in names:
+        (data / n).write_text(n)
+    monkeypatch.setattr(bbtales, "GAME_DATA", data)
+    with ThreadPoolExecutor(4) as pool:
+        for part in (names, names[:100], names[100:]) * 5:
+            dirs = [f.result() for f in [pool.submit(bbtales.shadow_data, part) for _ in range(4)]]
+            assert sorted(p.name for p in dirs[0].iterdir()) == sorted(part)
