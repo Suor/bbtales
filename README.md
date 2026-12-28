@@ -1,6 +1,6 @@
 # bbtales - scenario tests, repros, screenshots
 
-Runs tales (scripted rng-fixed scenarios) for Battle Brothers mods, checks that mods behave. A test can start a campaign, fight a battle, let a few world days pass, save and load, take a screenshot, basically anything. Run headless on a [chopped up fork](https://github.com/Suor/modern-bb-engine) of Enduriel's [modern-bb-engine](https://github.com/Enduriel/modern-bb-engine), squirrel cli or the actual game. 
+Runs tales (scripted rng-fixed scenarios) for Battle Brothers mods. A tale can start a campaign, fight a battle, let a few world days pass, save and load, take a screenshot, basically anything. Run headless on a [chopped up fork](https://github.com/Suor/modern-bb-engine) of Enduriel's [modern-bb-engine](https://github.com/Enduriel/modern-bb-engine), squirrel cli or the actual game. 
 
 Uses lots of optimizations and speedups, chooses a best way to run each tale, so seconds to minutes for a suite is to be expected. Slower on an actual game, but we do best effort there too.
 
