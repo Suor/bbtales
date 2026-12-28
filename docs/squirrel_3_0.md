@@ -1,8 +1,9 @@
 # Squirrel 3.0: what the game runs otherwise
 
-The original game runs Squirrel 3.0 (its exe says 3.0.4; 32-bit ints and floats). modern-bb-engine and a system
-`squirrel` run 3.2 and accept more, so code that passes in `--env engine` or `ui` can fail in the game. `--env code`
-and `--env game` run 3.0. Mod code and tales (their harness and helpers too) must stick to 3.0.
+The original game runs Squirrel 3.0 (its exe says 3.0.4; 32-bit ints and floats). A system `squirrel` runs 3.2
+and accepts more. modern-bb-engine runs 3.2 with 3.0's builtins and syntax, checked by its parity probes `menu/builtins`
+and `menu/compiler`; still its own are closures in generators, a sum and its copy in one `local`, and 64-bit ints, so
+code that passes in `--env engine` or `ui` can fail in the game. `--env code` and `--env game` run 3.0. Mod code and tales (their harness and helpers too) must stick to 3.0.
 
 ## Closures in tests
 
