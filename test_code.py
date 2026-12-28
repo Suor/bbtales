@@ -31,3 +31,19 @@ def test_deferred_errors(tmp_path):
         ("deferred::arity", "ERROR", ""), ("deferred::throws", "ERROR", ""),
         ("", "", "ERROR [Script Error] wrong number of parameters"),
         ("", "", "ERROR SCRIPT_ERROR boom")]
+
+
+def test_to_hash(tmp_path):
+    # The original's own values
+    (tmp_path / "tale_hash.nut").write_text(textwrap.dedent("""\
+        // mode: menu
+        test("hash", function (t) {
+            local long = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ";
+            t.eq(["abc", "", "a", "tactical.combat", long, "\\xe9t\\xe9", 5, -5.7, true, null]
+                    .map(::toHash),
+                [200823, 0, 128, -350123897, 1001279716, 68405824, 5, -5, 1, 0]);
+        });
+        """))
+    p = subprocess.run([sys.executable, HERE / "bbtales.py", "--env", "code", "-v", "tale_hash.nut"],
+                       cwd=tmp_path, capture_output=True, text=True)
+    assert re.findall(r"^hash::\w+ (\w+)", p.stdout, re.M) == ["PASSED"], p.stdout

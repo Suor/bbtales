@@ -83,7 +83,21 @@ root.setPersistentStat <- @(...) null;
 root.storeStatistics <- @(...) null;
 root.doesBrushExist <- @(...) true;
 root.reloadTextures <- @(...) null;
-root.toHash <- function (_obj) { return _obj.tostring(); };
+// Of a string Squirrel 3.0's own hash, its chars are signed; of an object its identity.
+root.toHash <- function (_obj) {
+    if (_obj == null) return 0;
+    if (typeof _obj == "bool") return _obj ? 1 : 0;
+    if (typeof _obj == "integer" || typeof _obj == "float") return _obj.tointeger();
+    if (typeof _obj != "string") return _obj.tostring();
+    local len = _obj.len(), hash = len, step = (len >> 5) | 1;
+    for (local i = 0; len >= step; i++) {
+        local c = _obj[i] & 0xFF;
+        if (c > 127) c = c | 0xFF00;
+        hash = hash ^ ((hash << 5) + (hash >>> 2) + c);
+        len -= step;
+    }
+    return hash;
+};
 root.hexStringToInt <- function (_s) {
     local v = 0;
     foreach (c in _s.tolower()) v = v * 16 + (c >= 'a' ? c - 'a' + 10 : c - '0');
