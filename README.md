@@ -259,9 +259,10 @@ In the page (`ui`, `app`, `game`):
 | `t.hover(selector)`, `t.unhover(selector)` | the mouse onto (off) the page's first element matching the jQuery selector; a tooltip shows after its delay |
 | `t.shot(name)` | only in `app` and `game`, an error elsewhere (`ui` draws no map, no portraits): a PNG of the whole frame, `<run dir>/logs/<name>.png`; returns its path. `game` stands still while it's taken |
 
-The page's timers follow the game's frames: `setTimeout(f, 500)` runs 30 frames later. In `ui` a page
-error (`console.error`, an uncaught exception) fails the test. A wait timing
-out names the shown screens, in `app` and `game` also takes a screenshot (`timeout_<n>.png`).
+The page's timers follow the game's frames: `setTimeout(f, 500)` runs 30 frames later. In `game`
+they go by real time, so wait for a state there, not for frames: a screen being closed. In `ui` a
+page error (`console.error`, an uncaught exception) fails the test. A wait timing out names the
+shown screens, in `app` and `game` also takes a screenshot (`timeout_<n>.png`).
 
 In `ui` and `app` a mod's popup shown with paddings differing by a pixel or more is warned of after
 the run (the original's old browser can't measure them):
