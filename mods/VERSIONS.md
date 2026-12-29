@@ -32,6 +32,7 @@ Fetched 2026-11-12 (newest releases on that day), unchanged except where noted. 
 | `mod_legends-assets-20.0.7.zip` | Legends assets 20.0.7 (380 MB), for the newest Legends the store gives | 2026-12-13 | GitHub Battle-Brothers-Legends/Legends-public release asset (downloaded) |
 | `mod_legends-20.0.10.zip` | Legends 20.0.10 (for `tales/tale_dog_owner_dies.nut`) | 2026-12-22 | GitHub Battle-Brothers-Legends/Legends-public release asset (downloaded) |
 | `mod_legends-assets-20.0.9.zip` | Legends assets 20.0.9, required by Legends 20.0.10 | 2026-12-18 | same repo, release 20.0.9 (downloaded) |
+| `mod_legends-assets-20.0.11.zip` | Legends assets 20.0.11, required by Legends 20.0.11 to 20.0.13 | 2026-12-28 | same repo, release 20.0.11 (downloaded) |
 | `mod_stronghold-2.18.1.zip` | Stronghold 2.18.1 (old `::mods_*` API) | 2026-05-03 | GitHub TaroEld/mod_stronghold, gh_assets/411267216 (asset named `mod_stronghold.zip`) |
 | `mod_sellswords_updated_8.5.2.zip` | Sellswords Updated (SSU) 8.5.2 — the last for Legends 19, does NOT boot on Legends 19.4 (see below); 9.0.x needs Legends 20 | 2025-11-15 | GitHub EmoUsedHM01/Sellswords-Updated, gh_assets/316771847 |
 | `mod_nggh_magic_concept-3.1.0.zip` | NgGH Magic Concept 3.1.0 (needs Legends ≥ 20.0.0, MSU ≥ 1.9.0) | 2026-12-06 | Discord Legends, `discord/1579192089043017958-mod_nggh_magic_concept-3.1.0.zip` |
