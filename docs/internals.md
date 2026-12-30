@@ -163,6 +163,11 @@ load order is the game's.
   menu (Black Pyramid 0.4's bug, `OTHER_MODS_RESULTS.md`) and nicknames' `onhired_start`, which reads what its stub mod
   recorded at the campaign start (`snapshot=0`). Snapshots unused for 2 days are deleted at the end of a `--snapshot`
   run.
+- A test passed before is found by a key of all it depends on (`passed_key()`), a file of `work/passed/` per tale and
+  key. Mod zips and the game's archives go into it by size and time, as do working copies in `code`, the rest by
+  content. The key is taken again after the launch: if a file changed under way, nothing is kept. Neither is anything
+  of a launch that crashed or had errors outside its tests. Tests of a `fresh=0` file are reused only all together,
+  as they may read what earlier ones left. Keys unused for 7 days are deleted at the end of a run.
 - `--speed` scales the virtual clock of battles, the AI's turn and evaluation delays and the turn bar's slides (`t.js`'s
   way into the page) by `combat`, `t.days`' world speed by `world`. Code's clock ignores speeds: only the AI delays
   change there. It changes no outcome measured: all suites (`../mods/` and `tales/`, 548 tests) gave the same
@@ -252,4 +257,4 @@ header names.
 - `mods/` — part of the mod store: third-party zips the service's sources lack, e.g. Legends' assets (not in git).
   In git: `mods/VERSIONS.md`, what each is and where it came from, and `mods/registry.toml`, the resolver's hand facts.
 - `work/` (not in git) — built mod zips, the shadow data dir, `runs/`, `patched/`, `store/` and `store_index.json`,
-  `snapshots/`, `walls.json`.
+  `snapshots/`, `passed/`, `walls.json`.

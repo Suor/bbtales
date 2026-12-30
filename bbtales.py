@@ -612,6 +612,65 @@ def snapshot_key(seed, origin, zips, files, env, dats):
     return hashlib.sha1("\0".join(parts).encode()).hexdigest()[:16]
 
 
+PASSED = WORK / "passed"  # tests passed before, a file per tale and all its results depend on, see passed_key()
+
+
+def stamp_of(p: Path):
+    st = p.stat()
+    return f"{p} {st.st_size} {st.st_mtime_ns}"
+
+
+def contents(paths):
+    return [f"{p} {content_hash(p, p.stat().st_mtime_ns)}" for p in paths]
+
+
+def mounted_state(mounts, env):
+    """What a launch mounts, as parts of a key: a change to any file of it changes them."""
+    if env != "code":
+        return [stamp_of(z) for z in mounts]
+    out = []
+    for row in (mounts / "vfs.layers").read_text().splitlines():
+        kind, *rest = row.split("\t")
+        out.append(row)
+        if kind == "dir":  # a working copy, read as it is on the disk
+            out += [stamp_of(p) for d in rest[1:] for p in sorted(Path(rest[0], d).rglob("*")) if p.is_file()]
+        elif kind != "name":
+            out.append(stamp_of(Path(rest[0])))
+    return out
+
+
+def passed_key(f, names, env, spec, mounts, data, options):
+    """All that a tale's results depend on, as a key of PASSED; None if they aren't to be reused: battles on real time
+    (`rng=free`), stages, whose saves the next ones need, and probes, run for what they print."""
+    fresh, free = spec[3:5]
+    if free or f.stages or not f.name.startswith("tale_"):
+        return None
+    import codetest
+    binary = {"code": Path(codetest.interpreter()), "engine": BIN, "ui": BIN_UI, "app": BIN_APP,
+              "game": GAME_INSTALL / "win32/BattleBrothers.exe"}[env]
+    harness = [HERE / n for n in ("bbtales.py", "config.py", "store.py", "bbtales.nut", "paddings.js",
+                                  "known_errors.txt", "natives.json", "bbtales.toml")]
+    harness += [*CODETEST.glob("*.nut"), *CODETEST.glob("*.py"),
+                *(p for p in (HERE / "game").rglob("*") if p.is_file()),
+                ENGINE / "bb-engine/tests/testdata/scripted_player.nut", ENGINE / "bb-engine/src/harness.rs"]
+    parts = [env, repr(spec), repr(options), f.lang, repr(f.factors), str(f.resolve()),
+             # Tests sharing a campaign may read what those before them left.
+             "" if fresh else repr(names)]
+    parts += [f"{k}={v}" for k, v in sorted(os.environ.items()) if k.startswith(("BB_", "BBTALES_", "CODETEST_"))]
+    parts += contents([binary, *sorted(p for p in harness if p.exists()), f, *includes(f), *saves(f)])
+    parts += mounted_state(mounts, env) + [stamp_of(GAME_DATA / n) for n in sorted(data)]
+    return hashlib.sha1("\0".join(parts).encode()).hexdigest()
+
+
+def passed_before(key):
+    """{test: (status, the launch's dir)} of the key."""
+    path = PASSED / key
+    if not path.exists():
+        return {}
+    os.utime(path)  # in use: see the pruning in main()
+    return {name: (status, dir) for status, dir, name in (l.split("\t", 2) for l in path.read_text().splitlines())}
+
+
 class Launch:
     def __init__(self, idx, mode, seed, origin, fresh, mods, files, only, run_dir, snapshot=None, env="engine"):
         self.idx, self.mode, self.seed, self.origin, self.fresh = idx, mode, seed, origin, fresh
@@ -1347,7 +1406,7 @@ class Live:
 
     def add(self, rows):
         for _, test, status, why, _, _ in rows:
-            self.mark(status, test, why=why if status == "SKIP" else "")
+            self.mark(status, test, why=why if status != "ERROR" else "")
 
     def mark(self, status, test, step=1, why=""):
         pct = self.progress(step)
@@ -1504,6 +1563,9 @@ def main():
     ap.add_argument("--linter", choices=["stop", "ignore", "skip"], default="stop",
                     help="what the Squirrel 3.0 lint's findings do (docs/squirrel_3_0.md): stop the run (default), only "
                          "show (ignore), or no lint (skip)")
+    ap.add_argument("--no-cache", action="store_true",
+                    help="run also the tests that passed before with nothing they depend on changed since "
+                         "(README, \"Speed\")")
     ap.add_argument("--keep-saves", action="store_true",
                     help="keep the saves/ of launches that passed (deleted by default, ~6.5 MB each)")
     ap.add_argument("--parity", action="store_true",
@@ -1654,6 +1716,14 @@ def main():
     def tale_hash(f):
         return hashlib.sha1(b"".join(p.read_bytes() for p in [f] + includes(f))).hexdigest()[:16]
 
+    def remember(col, tests):
+        """auto: the env of tests [(file, name)], for the next run to start them there."""
+        memory = json.loads(AUTO_ENVS.read_text()) if AUTO_ENVS.exists() else {}
+        memory.update({f"{label(f)}::{n}": {"env": col.split()[0], "hash": tale_hash(f)} for f, n in tests})
+        tmp = AUTO_ENVS.with_suffix(f".{os.getpid()}")
+        tmp.write_text(json.dumps(memory, indent=0, sort_keys=True))
+        tmp.replace(AUTO_ENVS)
+
     def first_env(f, i):
         """The first auto env from AUTO[i] on that has what the file needs."""
         return next((e for e in AUTO[i:] if e in f.envs and set(needs(f)) <= HAS[e]), None)
@@ -1763,6 +1833,8 @@ def main():
         l.show, l.sound, l.realtime = args.show, args.sound, args.realtime
         l.config = args.config
         l.col, l.entries, l.spec = col, entries, spec
+        l.key_of = lambda f: key_of(f, wanted(l, f), env, spec, zips, entries, lang)
+        l.keys = {f: l.key_of(f) for f in fs} if cacheable else {}
         if env == "code":
             l.code_mods = " ".join(e.name for e in entries)
         launches.append(l)
@@ -1787,11 +1859,62 @@ def main():
     def wanted_tests(env, files):
         return [(f, n) for f in files for n in picked.get((env, f), names(f))]
 
-    all_tests = {k: wanted_tests(k[1], fs) for k, fs in groups.items()}
-    total_work = sum(overhead(k[1]) + cost(k[1], ts) for k, ts in all_tests.items())
+    cacheable = not (args.no_stable_rng or args.draws or args.show or args.nut)
+    reuse = cacheable and not (args.no_cache or args.isolate or args.keep_saves or args.verbose > 1)
+    passed = []  # (col, row) of the tests passed before, to be shown
+    passed_lock = []  # the files they are of, for mods.lock
+
+    def key_of(f, names, env, spec, mounts, entries, lang):
+        """The file's passed_key(), None if its results aren't to be reused."""
+        options = (args.snapshot, args.sq32, args.allow_boot_errors, args.config, auto and env == "code")
+        return passed_key(f, names, env, spec, mounts, data_for(lang, entries)[0], options) if cacheable else None
+
+    def left_to_run(col, env, spec, entries, mounts, tests, lang):
+        """The tests but those passed before, which go to `passed`."""
+        out = []
+        for f in dict.fromkeys(f for f, _ in tests) if reuse else ():
+            ns = [n for g, n in tests if g == f]
+            key = key_of(f, ns, env, spec, mounts, entries, lang)
+            old = passed_before(key) if key else {}
+            if not spec[3] and not set(ns) <= set(old):  # they share a campaign
+                old = {}
+            if hit := [n for n in ns if n in old]:
+                passed.extend((col, (f, n, old[n][0], f"earlier, in {old[n][1]}", [], None)) for n in hit)
+                passed_lock.append({"col": col, "env": env, "files": [label(f)], "snapshot": None,
+                                    "mods": [e.lock() for e in entries]})
+            out += [(f, n) for n in ns if n not in old]
+        return out if reuse else tests
+
+    def keep_passed(l, rows):
+        """Notes what passed in a finished launch right away: a run killed later loses none of it."""
+        if any(r[1] in (SETUP, BETWEEN) for r in rows) or any(l.dir.rglob("*.png")):  # shots are to be looked at
+            return
+        for f in l.files if l.keys else ():
+            of = [r for r in rows if r[0] == f]
+            good = [r for r in of if r[2] in ("PASS", "XFAIL") and not any(k == "padding" for k, _ in r[5].lines)]
+            # Not if a file it read changed under way.
+            if not good or not l.spec[3] and len(good) < len(of) or not l.keys[f] or l.keys[f] != l.key_of(f):
+                continue
+            PASSED.mkdir(parents=True, exist_ok=True)
+            with open(PASSED / l.keys[f], "a") as out:
+                out.write("".join(f"{r[2]}\t{l.dir}\t{r[1]}\n" for r in good))
+
+    todo = []  # the groups' launches to make
+    for key, files in groups.items():
+        col, env, mode, seed, origin, fresh, mods, sdir, _, free, fspeed, lang = key
+        entries = resolve(col, mods, files[0], next(iter(lang_cfg[lang].get("variant", {})), None))
+        if isinstance(entries, store.NoVariant):
+            skipped.setdefault(col, []).extend((f, [str(entries)], picked.get((env, f), names(f))) for f in files)
+            continue
+        zips = mounted(entries, env, lang)
+        spec = (mode, seed, origin, fresh, free, fspeed)
+        if tests := left_to_run(col, env, spec, entries, zips, wanted_tests(env, files), lang):
+            todo.append((col, env, spec, entries, zips, files, tests, lang))
+
+    total_work = sum(overhead(env) + cost(env, ts) for _, env, *_, ts, _ in todo)
     # Within half the time limit: a launch may run twice slower than before on a loaded machine.
     target = max([min(total_work / max(1, args.jobs), args.timeout / 2)]
-                 + [overhead(k[1]) + cost(k[1], [t]) for k, ts in all_tests.items() for t in ts])
+                 + [overhead(env) + cost(env, [t]) for _, env, *_, ts, _ in todo for t in ts])
 
     def chunks(env, fresh, tests):
         """The tests as the launches to run them: longest first into the least loaded of as many as fit the target.
@@ -1823,19 +1946,12 @@ def main():
             out.append(l)
         return out
 
-    for key, files in groups.items():
-        col, env, mode, seed, origin, fresh, mods, sdir, _, free, fspeed, lang = key
-        entries = resolve(col, mods, files[0], next(iter(lang_cfg[lang].get("variant", {})), None))
-        if isinstance(entries, store.NoVariant):
-            skipped.setdefault(col, []).extend((f, [str(entries)], picked.get((env, f), names(f))) for f in files)
-            continue
-        zips = mounted(entries, env, lang)
-        spec = (mode, seed, origin, fresh, free, fspeed)
+    for col, env, spec, entries, zips, files, tests, lang in todo:
         if args.isolate:
-            for f, n in all_tests[key]:
+            for f, n in tests:
                 new_launch(col, env, spec, entries, zips, [f], f"{stem(f)}::{n}", lang)
         else:
-            launch_tests(col, env, spec, entries, zips, files, all_tests[key], lang)
+            launch_tests(col, env, spec, entries, zips, files, tests, lang)
 
     def link_stages(ls):
         """A launch of a stage waits for the launches of its tales' stage before, in its column's run of mods."""
@@ -1861,7 +1977,7 @@ def main():
         # auto: a test shows once, in the env it ran in.
         return min(100, shown_n[0] * 100 // max(1, ntests * (len(cols) // len(envs) if auto else len(cols))))
 
-    total = failed = 0
+    total = failed = reused = 0
     crashed = []  # titles of the launches that crashed: bugs of the engine, the game or bbtales
     results = {c: {} for c in cols}
     skips = {c: {} for c in cols}
@@ -1873,27 +1989,42 @@ def main():
     for env in cols:
         for f, *_ in skipped.get(env, []):
             pending[(env, f)] = 0
+    pending.update({(col, r[0]): 0 for col, r in passed})
     order_key = lambda k: (cols.index(k[0]), stem(k[1]), label(k[1]))
     queue = sorted((k for k in pending if names(k[1])), key=order_key)
     got = {k: ([], []) for k in pending}
     running = {}  # (col, file): its launches still running
     streamed = {}  # (col, file): (Live, names printed)
 
+    def await_file(k):
+        # Also a file's tests escalated from a cheaper env: they print after its tests there.
+        if k not in got or k not in queue and names(k[1]):
+            got[k] = ([], [])
+            streamed.pop(k, None)
+            if names(k[1]):
+                queue.append(k)
+                queue.sort(key=order_key)
+        pending.setdefault(k, 0)
+
     def track(l):
         for tf in l.files:
             k = (l.col, tf)
-            # Also a file's tests escalated from a cheaper env: they print after its tests there.
-            if k not in got or k not in queue and names(tf):
-                got[k] = ([], [])
-                streamed.pop(k, None)
-                if names(tf):
-                    queue.append(k)
-                    queue.sort(key=order_key)
-            pending[k] = pending.get(k, 0) + 1
+            await_file(k)
+            pending[k] += 1
             running.setdefault(k, []).append(l)
+
+    def add_passed():
+        nonlocal total, reused
+        for col, r in passed:
+            await_file((col, r[0]))
+            got[(col, r[0])][0].append(r)
+            results[col][f"{label(r[0])}::{r[1]}"] = r[2]
+        total, reused = total + len(passed), reused + len(passed)
+        passed.clear()
 
     for l in launches:
         track(l)
+    add_passed()
     shown = []  # Live, names printed of the file at the queue's head
 
     def next_env(f, env):
@@ -2040,14 +2171,21 @@ def main():
                             if status != "SKIP":
                                 seen_walls[f"{l.env} {label(tf)}::{name}"] = round(e - s, 3)
                         overheads.setdefault(l.env, []).append(l.wall - (ends[-1] - starts[0]))
+                    if not crash:
+                        keep_passed(l, rows)
                     again = {}  # auto: env: the rows skipped here it runs next, a launch per env
                     for r in rows:
                         if not final(l, r):
                             again.setdefault(next_env(r[0], l.env), []).append(r)
                     rows = [r for r in rows if final(l, r)]
                     for env, rs in again.items():
-                        for nl in launch_tests(env + l.col[len(l.env):], env, l.spec, l.entries, mounted(l.entries, env, l.lang),
-                                               l.files, [(r[0], r[1]) for r in rs], l.lang):
+                        col, zips = env + l.col[len(l.env):], mounted(l.entries, env, l.lang)
+                        tests = [(r[0], r[1]) for r in rs]
+                        remember(col, tests)
+                        tests = left_to_run(col, env, l.spec, l.entries, zips, tests, l.lang)
+                        add_passed()
+                        for nl in launch_tests(col, env, l.spec, l.entries, zips, l.files, tests, l.lang) \
+                                if tests else ():
                             keys[nl.idx] = nl.title().split("] ", 1)[1]
                             link_stages([nl])
                             track(nl)
@@ -2122,20 +2260,17 @@ def main():
     (runs / stamp / "mods.lock").write_text(json.dumps(
         [{"col": l.col, "env": l.env, "files": [label(f) for f in l.files],
           "snapshot": l.snapshot, "mods": [e.lock() for e in l.entries]}
-         for l in launches], indent=1))
+         for l in launches] + passed_lock, indent=1))
     (runs / stamp / "statuses.json").write_text(json.dumps(results, indent=0, sort_keys=True))
     (runs / stamp / "skips.json").write_text(json.dumps(skips, indent=0, sort_keys=True))
     (runs / stamp / "notrun.json").write_text(json.dumps(notrun, indent=0, sort_keys=True))
     if auto:
         tales = {label(f.resolve()): f.resolve() for f in args.files}
-        memory = json.loads(AUTO_ENVS.read_text()) if AUTO_ENVS.exists() else {}
-        memory.update({k: {"env": col.split()[0], "hash": tale_hash(tales[k.split("::", 1)[0]])}
-                       for col, r in results.items() for k in r})
-        tmp = AUTO_ENVS.with_suffix(f".{os.getpid()}")
-        tmp.write_text(json.dumps(memory, indent=0, sort_keys=True))
-        tmp.replace(AUTO_ENVS)
+        for col, r in results.items():
+            remember(col, [(tales[lab], n) for lab, n in (k.split("::", 1) for k in r)])
     counts = [v for r in results.values() for v in r.values()]
-    summary = [f"{counts.count('PASS')} passed", f"{counts.count('FAIL')} failed" if "FAIL" in counts else "",
+    summary = [f"{counts.count('PASS')} passed", f"{reused} cached" if reused else "",
+               f"{counts.count('FAIL')} failed" if "FAIL" in counts else "",
                f"{counts.count('ERROR')} error{'s' * (counts.count('ERROR') > 1)}" if "ERROR" in counts else "",
                f"{len(crashed)} launch{'es' * (len(crashed) > 1)} crashed" if crashed else "",
                f"{counts.count('SKIP')} skipped" if "SKIP" in counts else "",
@@ -2151,6 +2286,9 @@ def main():
     # (~0.7 MB each).
     for old in SNAPSHOTS.glob("*") if any(map(snapshots, envs)) else []:
         if time.time() - old.stat().st_mtime > 2 * 86400:
+            old.unlink(missing_ok=True)
+    for old in PASSED.glob("*"):
+        if time.time() - old.stat().st_mtime > 7 * 86400:
             old.unlink(missing_ok=True)
     prune_runs(runs)
     sys.exit(130 if STOP.is_set() else 1 if failed else 0)

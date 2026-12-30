@@ -525,6 +525,13 @@ Tests of one launch share the game: the world, the roster, globals, hooks they i
   sharing a header are split between them evenly, by their walls in earlier runs (`work/test_walls.json`), each launch
   paying its boot and campaign start on top.
 
+- Tests that passed aren't run again till something they depend on changes: the tale, its includes and saves, a mod,
+  bbtales, the engine, the game's files, the options. The summary counts them as cached, `-v` tells the run dir
+  of each. A launch's passes are kept once it ends, so a run killed halfway goes on from there. `--no-cache`
+  runs everything, to look for flaky tests say. Always run: probes (files not named `tale_*`), tales of stages, with
+  `rng=free` or `t.shot`, and everything with `--isolate`, `--keep-saves`, `--draws`, `--show`, `--nut`,
+  `--no-stable-rng` or `-vv`.
+
 ## Results
 
 A run's dir is `work/runs/<stamp>/`, printed at the end, a dir per launch in it:

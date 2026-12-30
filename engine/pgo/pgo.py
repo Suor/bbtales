@@ -28,7 +28,7 @@ subprocess.run(
      "--bin", "bbtales"], cwd=config.ENGINE, env=env, check=True)
 
 config.BIN_DIR = target / "release"
-sys.argv = [str(ROOT / "bbtales.py"), "--env", "engine", "-j", "3", str(HERE / "tale_pgo.nut")]
+sys.argv = [str(ROOT / "bbtales.py"), "--env", "engine", "--no-cache", "-j", "3", str(HERE / "tale_pgo.nut")]
 try:
     runpy.run_path(sys.argv[0], run_name="__main__")
 except SystemExit as e:
