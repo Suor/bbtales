@@ -239,6 +239,9 @@ if (::__Tales.Runner.Show) {
     exact = false, v0 = null, n = 0, baseSpeed = 0.0};
 {
     local setV = ::Time.setVirtualSpeed, setW = ::World.setSpeedMult, setT = ::Time.setVirtualTime, c = ::__Tales.Runner.Clock;
+    local load = ::World.load;
+    // A load sets the clock to the save's time itself, past setVirtualTime
+    ::World.load = function (_name) { local ret = load.call(::World, _name); c.v0 = null; return ret; };
     ::Time.setVirtualTime = function (_t) { c.v0 = _t.tofloat(); c.n = 0; setT.call(::Time, _t); };
     c.nativeSpeed <- ::Time.getVirtualSpeed;
     ::Time.setVirtualSpeed = function (_v) { c.speed = _v; c.viaWorld = false; setV.call(::Time, _v * c.k); };
@@ -267,6 +270,20 @@ if (::__Tales.Runner.Show) {
         }
         if (c.viaWorld == true) setW.call(::World, c.world * c.k);
         else if (c.viaWorld == false) setV.call(::Time, c.speed * c.k);
+    };
+}
+
+// The runner's frame is an event itself, and the game lists events scheduled while it fires them only after the last one:
+// to the tests one scheduled this frame would be missing until the next.
+{
+    local schedule = ::Time.scheduleEvent, has = ::Time.hasEventScheduled, at = {};
+    ::Time.scheduleEvent = function (_unit, _delay, _fn, _tag) {
+        at[_unit] <- ::Time.getFrame();
+        return schedule.call(this, _unit, _delay, _fn, _tag);
+    };
+    ::Time.hasEventScheduled = function (_unit) {
+        return has.call(this, _unit)
+            || (::__Tales.Runner.Inside != null && _unit in at && at[_unit] == ::Time.getFrame());
     };
 }
 
