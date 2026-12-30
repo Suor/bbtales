@@ -732,7 +732,12 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
     // Hovers the page's first element matching the jQuery selector _sel, as the mouse does (its tooltip
     // shows after the delay); t.unhover(_sel) leaves it.
-    function hover(_sel) { this.js("$(" + ::__Tales.jsString(_sel) + ").first().trigger('mouseenter')"); }
+    function hover(_sel) {
+        // MSU closes in half a second a tooltip whose element the mouse, by its last move, isn't over.
+        this.js("(function (e) { var r = e[0] && e[0].getBoundingClientRect(); if (r) e.trigger($.Event('mousemove', "
+            + "{clientX: r.left + r.width / 2, clientY: r.top + r.height / 2})); e.trigger('mouseenter'); })($("
+            + ::__Tales.jsString(_sel) + ").first())");
+    }
     function unhover(_sel) { this.js("$(" + ::__Tales.jsString(_sel) + ").first().trigger('mouseleave')"); }
 
     // --- World shortcuts ---
