@@ -904,7 +904,7 @@ class Launch:
             now = time.monotonic()
             # A game with an unanswering display (Xwayland) sits all but idle: its uncapped frames otherwise keep a
             # core busy. Under 5% of a core over the window: hung.
-            c = None if shown or app else game_cpu()
+            c = None if shown or app else game_cpu(self.dir)
             if c is None or cpu is None or c - cpu > GAME_STALL * 5:
                 cpu, busy = c, now
             elif now - busy > GAME_STALL:
@@ -991,17 +991,18 @@ def lock_file(f):
             pass
 
 
-def game_cpu():
-    """User+system ticks, 100 a second, of the running BattleBrothers.exe processes (None while there are none)."""
+def game_cpu(run_dir):
+    """User+system ticks, 100 a second, of the launch's BattleBrothers.exe processes (None while there are none)."""
     if WINDOWS:  # of the job: the game is a grandchild (game/win32/bbtales.c)
         import ctypes
         t = (ctypes.c_int64 * 6)()  # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION: user, kernel, ... 100 ns each
         ok = ctypes.WinDLL("kernel32").QueryInformationJobObject(kill_children_on_exit(), 1, t, ctypes.sizeof(t), None)
         return (t[0] + t[1]) // 10**5 if ok else None
-    total = None
+    total, own = None, f"BBGAME_OUT={run_dir}/".encode()  # other copies of bbtales may run the game too
     for d in Path("/proc").iterdir():
         try:
-            if d.name.isdigit() and (d / "comm").read_text().startswith("BattleBrothers"):
+            if d.name.isdigit() and (d / "comm").read_text().startswith("BattleBrothers") \
+                    and own in (d / "environ").read_bytes():
                 f = (d / "stat").read_text().rsplit(")", 1)[1].split()
                 total = (total or 0) + int(f[11]) + int(f[12])
         except OSError:
