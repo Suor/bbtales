@@ -43,7 +43,9 @@ battle.
   - from `onRender`: ghosts redraw their jitter as a sprite animation ends;
   - from `loading_screen_onQueryData`: its tip, when the page asks;
   - a player's agent's pick while the player's input is awaited. Vanilla's `player_agent` thinks in the background,
-    its pick unused; the pick lands when the UI's popups let the player act.
+    its pick unused; the pick lands when the UI's popups let the player act;
+  - Reforged's Soul Link (necromancers) looking for whom to link with, from `isHidden`: the page asks it at each redraw
+    of a man. As damage comes or the perk updates it draws as usual.
 - MSU's random picks from tables keyed by objects (`WeightedContainer.roll`: injuries, troops; `MSU.Table.randKey`,
   `randValue`, `rand`), `foreach` over a `WeightedContainer`, `MSU.Table.keys` and `values` go by the keys' content
   (`::__Tales.keys`). The table's own order is by address in the original and by creation serial in the engine, so

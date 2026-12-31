@@ -1041,10 +1041,15 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         return mapGen.call(this, _t);
     };
     // Ghosts redraw their jitter whenever a sprite animation ends; the loading screen picks its tip when the UI asks;
-    // a player's agent thinks in the background while the player's input is awaited, its pick unused.
+    // a player's agent thinks in the background while the player's input is awaited, its pick unused; Reforged's Soul
+    // Link looks for whom to link with as the page asks what effects to show.
     ::__rng.pinned = {onRender = true, loading_screen_onQueryData = true, pickBehavior = function (_locals) {
         local agent = _locals["this"];
         return agent.getID() == ::Const.AI.Agent.ID.Player && !::Tactical.State.isAutoRetreat();
+    }, getLink = function (_) {
+        // getLink, hasLink, isHidden: over this and Math.rand
+        local asked = ::getstackinfos(5);
+        return asked != null && asked.func == "isHidden";
     }};
     return function () {
         s.IdleSoundBaseDelay = old[0];
