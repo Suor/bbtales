@@ -1547,6 +1547,13 @@ def prune_runs(runs, keep=100):
                 shutil.rmtree(old, ignore_errors=True)
 
 
+def last_noted(walls, seen, limit):
+    """`walls` with `seen` in it, only the last `limit` noted: every run reads them all."""
+    out = {k: v for k, v in walls.items() if k not in seen}
+    out.update(seen)
+    return dict(list(out.items())[-limit:])
+
+
 def main():
     global GAME_DATA
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -2273,15 +2280,15 @@ def main():
             refresh(stop=True)
             print(color("Interrupted", 31))
     walls = json.loads(walls_file.read_text()) if walls_file.exists() else {}
-    walls.update({keys[l.idx]: round(l.wall, 1) for l in ran})
+    walls = last_noted(walls, {keys[l.idx]: round(l.wall, 1) for l in ran}, 3000)
     tmp = walls_file.with_suffix(f".{os.getpid()}")
-    tmp.write_text(json.dumps(walls, indent=0, sort_keys=True))
+    tmp.write_text(json.dumps(walls))
     tmp.replace(walls_file)
     twalls = json.loads(tests_file.read_text()) if tests_file.exists() else {}
-    twalls.update(seen_walls)
-    twalls.update({f"{env} *": round(sorted(ws)[len(ws) // 2], 2) for env, ws in overheads.items()})
+    seen_walls.update({f"{env} *": round(sorted(ws)[len(ws) // 2], 2) for env, ws in overheads.items()})
+    twalls = last_noted(twalls, seen_walls, 20000)
     tmp = tests_file.with_suffix(f".{os.getpid()}")
-    tmp.write_text(json.dumps(twalls, indent=0, sort_keys=True))
+    tmp.write_text(json.dumps(twalls))
     tmp.replace(tests_file)
     if failures:
         print("\n" + " FAILURES ".center(WIDTH, "="))
