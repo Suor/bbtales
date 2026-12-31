@@ -689,6 +689,7 @@ class Launch:
         self.est = None  # the wall expected from earlier runs' test walls
         self.after = []  # the launches of the stages before this one's: it waits for them and takes their saves
         self.done = threading.Event()
+        self.live_read, self.live_rows = 0, []  # bytes of the log looked through while it runs, the tests ended there
 
     def title(self):
         names = " ".join(stem(f) for f in self.files)
@@ -1288,11 +1289,20 @@ def test_rows(launch, tests, known, verbose):
 
 
 def live_rows(launch, verbose):
-    """The tests a running launch has finished so far."""
-    if not (launch.dir / "events.log").exists():
+    """The tests a running launch has finished so far. Asked for every 0.2 s: the log, megabytes of it in a long
+    launch, is parsed only once another test has ended."""
+    path = launch.dir / "events.log"
+    if not path.exists():
         return []
-    known = known_errors() + [re.compile(r) for f in launch.files for r in allowed_errors(f)]
-    return test_rows(launch, parse(launch, partial=True)[0], known, verbose)
+    with open(path, "rb") as f:
+        f.seek(launch.live_read)
+        new = f.read()
+    new = new[:new.rfind(b"\n") + 1]
+    launch.live_read += len(new)
+    if b"BBTALES_END " in new:
+        known = known_errors() + [re.compile(r) for f in launch.files for r in allowed_errors(f)]
+        launch.live_rows = test_rows(launch, parse(launch, partial=True)[0], known, verbose)
+    return launch.live_rows
 
 
 # Pseudo-tests of a launch's first file: script errors before its first test (mod loading, campaign start), and
