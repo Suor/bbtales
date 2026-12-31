@@ -148,7 +148,7 @@ def _sources_mtime():
 
 
 def built_by_profile(cmd, env, path):
-    """The headless binary by clang with the VM's profile (engine/pgo/pgo.py), for less CPU.
+    """An engine's binary by clang with the VM's profile (engine/pgo/pgo.py), for less CPU.
     False where it can't be built so: no clang or lld, or older ones."""
     if not (shutil.which("clang") and shutil.which("ld.lld")):
         return False
@@ -203,7 +203,7 @@ def built(crate, out, *args):
     # its target dir shares the engine's dependencies and CEF download.
     env = dict(os.environ, RUSTC_BOOTSTRAP="1", CARGO_TARGET_DIR=str(ENGINE / "target"))
     cmd = ["cargo", "build", "--release", "--manifest-path", crate / "Cargo.toml", *args]
-    if out != "bbtales" or not built_by_profile(cmd, env, path):
+    if out.endswith(".a") or not built_by_profile(cmd, env, path):
         p = subprocess.run(cmd, cwd=ENGINE, env=env, capture_output=True, text=True)
         if p.returncode:
             sys.exit(f"FAILED\n{p.stderr}")
