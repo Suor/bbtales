@@ -45,6 +45,8 @@ battle.
   wall clock, and the engine without the page has no slide. Sped up, the original alone has 0.1 to 1.6 s of virtual time
   there, so it plays a battle with the risen another way than at normal speed, and not always the same one. With nobody
   rising turns begin as they come.
+- So it is too after the one in turn is pushed to the queue's end, by a stagger: the next man thinks at once, but his turn
+  begins or resumes as the bar has moved. One who had waited decides before that, with what he did in his turn still counted.
 - A rise ends on time off the screen too. The original ends it for one well off the screen only as the camera shows him.
 - The turn bar learns of the battle's end at once, not on a 50 ms real-time event (another round, a draw, or not).
 - Draws that answer without drawing (`a` of `rand(a, b)`):

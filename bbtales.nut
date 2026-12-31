@@ -1140,13 +1140,15 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 ::__Tales.pinSlides <- function (bar) {
     // `men`: whose turn has ended and whose is next, null for a round. `held`: the turn is ours to begin, by the call
     // `next` at `from` + `slides[next]`. `ours`: those whose calls of the page's are to be ignored. `early`: the page
-    // began a round before it's known who rises in it, two frames after its start, `frame`.
+    // began a round before it's known who rises in it, two frames after its start, `frame`. `pushed`: the turn has come
+    // by a push back of the man before: the next one thinks while the bar still moves, in what his last turn left.
     local st = {armed = false, men = null, slides = null, from = 0.0, next = 0, held = false, id = null, ours = {},
-        frame = 0, early = false};
+        frame = 0, early = false, pushed = false};
     local rise = ::Tactical.Entities.get().__pinned, now = @() ::Time.getVirtualTimeF(), originals = [];
-    local arm = function (_men) {
+    local arm = function (_men, _pushed = false) {
         st.armed = true;
         st.men = _men;
+        st.pushed = _pushed;
         st.from = now();
         st.next = 0;
         st.held = st.early = false;
@@ -1157,7 +1159,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         st.armed = st.held = st.early = false;
     };
     local held = function () {
-        if (!st.armed || st.held || !rise.busy()) return st.held;
+        if (!st.armed || st.held || !st.pushed && !rise.busy()) return st.held;
         local hidden = 0;
         if (st.men != null) foreach (e in st.men) if (bar.convertEntityToUIData(e).isHiddenToPlayer) hidden++;
         st.slides = ::__Tales.BarSlides[st.men == null ? "round" : ["shown", "half", "hidden"][hidden]];
@@ -1196,6 +1198,12 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             if (!was && this.m.IsLocked && men != null) arm(men);
         };
     }
+    local pushEntityBack = bar.pushEntityBack;
+    bar.pushEntityBack <- function (_id) {
+        local all = this.m.CurrentEntities, men = all.len() < 2 ? null : all.slice(0, 2);
+        pushEntityBack.call(this, _id);
+        if (men != null && all[0] != men[0]) arm(men, true);
+    };
     bar.update <- function () {
         rise.frame();
         if (!held() && st.early && known()) {
