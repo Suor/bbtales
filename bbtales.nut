@@ -1132,9 +1132,9 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 
 // How long the page's bar takes to a turn's start, to its slot's and to its portrait's full size, in seconds, with both
 // men hidden from the player, one, none, and as a round starts. Measured at normal speed in the original and the
-// engine's window.
+// engine's window, a round's with men rising: its first turn begins before they come, by a frame at most.
 ::__Tales.BarSlides <- {hidden = [0.12, 0.17, 0.35], half = [0.28, 0.33, 0.52], shown = [0.28, 0.49, 0.68],
-    round = [0.58, 0.79, 0.97]};
+    round = [0.54, 0.75, 0.94]};
 
 // The turn bar as pinRising needs it: tells when a turn is to begin and, held, begins it itself.
 ::__Tales.pinSlides <- function (bar) {

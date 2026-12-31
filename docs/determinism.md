@@ -38,12 +38,13 @@ battle.
 - The real time of a frame the world is made or loaded in: 13 s, as the original's. Any other frame's is 16 ms, however
   long the machine takes over it.
 - The AI's evaluation budget (5 ms of `Time.getExactTime`, then it yields to the next frame): unlimited.
-- While one rises from the dead, or waits for the camera to, the next turn begins as long after the last one's end as the
-  page's turn bar holds it at normal speed: 0.28 s, or 0.12 s between two hidden from the player, and 0.58 s into a
-  round. A rise takes a second of virtual time, till then he isn't attackable and foes don't take him into their known
-  opponents, and he may first push a man off his tile. The page slides the bar by the wall clock, and the engine without
-  the page has no slide. So the original alone doesn't always repeat a battle: with three rising as a round starts, one
-  or two of them are there before the first turn, run to run. With nobody rising turns begin as they come.
+- While one rises from the dead, or waits for the camera to, the next turn begins as long after the last one's end as
+  the page's turn bar holds it at normal speed: 0.28 s, or 0.12 s between two hidden from the player, and 0.54 s into a
+  round, just before those who rise in it. A rise takes a second of virtual time, till then he isn't attackable and foes
+  don't take him into their known opponents, and he may first push a man off his tile. The page slides the bar by the
+  wall clock, and the engine without the page has no slide. Sped up, the original alone has 0.1 to 1.6 s of virtual time
+  there, so it plays a battle with the risen another way than at normal speed, and not always the same one. With nobody
+  rising turns begin as they come.
 - A rise ends on time off the screen too. The original ends it for one well off the screen only as the camera shows him.
 - The turn bar learns of the battle's end at once, not on a 50 ms real-time event (another round, a draw, or not).
 - Draws that answer without drawing (`a` of `rand(a, b)`):

@@ -69,10 +69,10 @@ local function dying(_seen) {
     return ::Tales.scripted(@() die(_seen), @() ::Tales.hostiles()[0], @() "wait" in _seen);
 }
 
-test("the first of a round begins after one rising with it is seen", function (t) {
+test("the first of a round begins as in play while one is to rise with it", function (t) {
     local seen = t.state.seen <- {};
     ::Tales.toughen(null, true);
     yield t.battle({entities = [::Tales.unit("Zombie", "enemies/zombie")], faction = "Zombies",
         player = dying(seen)});
-    t.eq(seen, {wait = "0.59"});
+    t.eq(seen, {wait = "0.54"});
 });
