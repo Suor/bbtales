@@ -179,6 +179,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	}
 	archives.extend(harness::mod_archives(&o.data).map_err(io)?);  // as the original: every .zip in data/
 	archives.extend(o.mods.iter().cloned());
+	let owners = std::env::var_os("BB_SCRIPT_PROFILE").map(|_| bb_engine::script_profile::Owners::of(&archives));
 	if let Some(logs) = &o.logs {
 		std::fs::create_dir_all(logs).map_err(io)?;
 		html_log::open(&logs.join("log.html"), "bbtales").map_err(io)?;
@@ -376,6 +377,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	let idled = compile("::__Tales.idled(vargv[0]);", "idled")?;
 	// A hang is a test's: a launch of many long tests runs past the cap legitimately.
 	let (mut test, mut test_frames) = (None, 0u64);
+	let mut prof = owners.as_ref().map(|_| squirrel::ScriptProfiler::new());
 	loop {
 		let index = test_index.call_ret::<i64, _>(engine.vm(), ()).map_err(|e| (3, e))?;
 		if index == Some(-1) {
@@ -406,13 +408,20 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 				idled.call(engine.vm(), (n as i64,)).map_err(|e| (3, e))?;
 			}
 		}
-		step()?;
+		match &mut prof {
+			Some(p) => engine.vm().profiled(p, &step)?,
+			None => step()?,
+		}
 		frames += 1;
 		test_frames += 1;
 		// Outside any try, so a test's error reaches the error handler with its stack.
 		if let Err(e) = tick.call(engine.vm(), ()) {
 			script(&format!("::__Tales.tickFailed({:?});", one_line(&e)), "tick failed")?;
 		}
+	}
+	if let (Some(p), Some(owners), Ok(path)) = (&prof, &owners, std::env::var("BB_SCRIPT_PROFILE")) {
+		let text = bb_engine::script_profile::report("bbtales", "", &p.profile(), owners, 70);
+		std::fs::write(format!("{path}.{}", std::process::id()), text).map_err(io)?;
 	}
 	#[cfg(unix)]
 	if fork::is_child() {

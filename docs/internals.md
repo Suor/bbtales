@@ -222,6 +222,9 @@ or CPU, and without layout, paint and the mouse a test could fail there that pas
 - `settings.nut` fails in any of code, engine, ui, game;
 - 4 engine launches of `start_state.nut` differ in a `STATE` or `RNG` row (Isolation).
 
+`BB_SCRIPT_PROFILE=FILE` in the environment has each process of an engine launch (a fork per test) write what its
+scripts' time went to, by function and by mod, to `FILE.<pid>`.
+
 The engine's own parity goldens (`parity/` of the checkout) are captured from the original through `parity_runner.py`,
 its `BB_PROBE_RUNNER`: `BB_PROBE_RUNNER=<bbtales>/parity_runner.py python3 parity/capture.py menu/vm`. It runs the
 probes in the `game` env as one test (campaign probes in bbtales' fresh campaign of the seed; no UI payloads), mounts
