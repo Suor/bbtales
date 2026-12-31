@@ -128,6 +128,7 @@ dependencies = [
  "bb-assets",
  "bb-sha256",
  "bb-test-core",
+ "crc32fast",
  "jiff",
  "squirrel",
  "squirrel-bb",
