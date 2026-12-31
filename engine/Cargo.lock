@@ -1521,6 +1521,7 @@ dependencies = [
  "bb-assets",
  "jiff",
  "libm",
+ "memchr",
  "squirrel",
  "unicode-script",
 ]
