@@ -600,7 +600,10 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             desc = "the battle to end", max = opts.maxFrames,
             idles = true
             check = function (w) {
-                if (unpin != null && ::Tales.inBattle()) ::__Tales.pinBar();
+                if (unpin != null && ::Tales.inBattle()) {
+                    ::__Tales.pinBar();
+                    ::__Tales.pinRisen();
+                }
                 if (!opts.retreat && ::Tales.inBattle()) ::__Tales.noRetreat();
                 if (::__Tales.KillAfterLoading != null && ::Tales.inBattle() && !::LoadingScreen.isVisible())
                     ::__Tales.KillAfterLoading();
@@ -1073,6 +1076,25 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     bar.update <- function () {
         if (::Tactical.Entities.isCombatFinished()) this.m.IsBattleEnded = true;
         return update.call(this);
+    };
+}
+
+// One raised is up at once. Till risen he can't be attacked and foes don't know him, and that ends as he is drawn: in
+// the original while its turn bar slides, or not at all off the screen, in the engine after the next man's turn began.
+::__Tales.pinRisen <- function () {
+    local all = ::Tactical.Entities.get();
+    if ("__pinned" in all) return;
+    all.__pinned <- true;
+    local add = all.addInstance;
+    all.addInstance <- function (_actor) {
+        add.call(this, _actor);
+        local rise = _actor.riseFromGround;
+        _actor.riseFromGround <- function (_speedMult = 1.0) {
+            rise.call(this, _speedMult);
+            if (!this.m.IsRaising) return;
+            this.m.RenderAnimationStartTime = -1.0e9;
+            this.onRender();
+        };
     };
 }
 
