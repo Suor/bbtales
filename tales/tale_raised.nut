@@ -61,6 +61,8 @@ local function die(_seen) {
             if (!("wait" in _seen)) _seen.wait <- ::format("%.2f", ::Time.getVirtualTimeF() - from);
             start.call(this);
         }
+        // The page is this early when the round's first frame is long
+        this.onEntityEntersFirstSlot(first.getID());
     }
 }
 local function dying(_seen) {
