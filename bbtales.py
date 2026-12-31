@@ -466,6 +466,11 @@ def game_place():
         time.sleep(1)
 
 
+def stop_wine(place):
+    """Ends all that runs in the place's prefix, returns once it's gone."""
+    subprocess.run([PROTON / "files/bin/wineserver", "-k"], env=dict(os.environ, WINEPREFIX=str(place / "pfx/pfx")))
+
+
 def size_game_config(place, _config):
     """The game takes its resolution and UI scale from its config at start: --config's there, the display's size."""
     cfg = game_docs(place) / "config.cfg"
@@ -911,6 +916,7 @@ class Launch:
                 if not shown:
                     env["BBTALES_HIDDEN"] = "1"
             else:
+                stop_wine(place)  # a killed bbtales leaves its game's, and Proton waits for it to exit
                 no_steam_start(place)
         t0 = time.monotonic()
         if WINDOWS:
@@ -958,7 +964,7 @@ class Launch:
         self.rc = rc
         self.wall = time.monotonic() - t0
         if not app and not WINDOWS:
-            subprocess.run([PROTON / "files/bin/wineserver", "-k"], env=dict(os.environ, WINEPREFIX=str(place / "pfx/pfx")))
+            stop_wine(place)
         self.stderr = ""
         (self.dir / "logs").mkdir(exist_ok=True)
         if game_log.exists():
