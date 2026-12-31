@@ -2336,14 +2336,16 @@ def main():
     bar = f" {', '.join(x for x in summary if x)} in {time.monotonic() - t0:.0f}s ".center(WIDTH, "=")
     print("\n" + color(bar, 31 if failed else 33 if counts.count("SKIP") else 32))
     print(f"runs in {runs / stamp}")
-    # Snapshots of mod builds since changed are never loaded again: drop those unused for 2 days
-    # (~0.7 MB each).
-    for old in SNAPSHOTS.glob("*") if any(map(snapshots, envs)) else []:
-        if time.time() - old.stat().st_mtime > 2 * 86400:
-            old.unlink(missing_ok=True)
-    for old in PASSED.glob("*"):
-        if time.time() - old.stat().st_mtime > 7 * 86400:
-            old.unlink(missing_ok=True)
+    # Thousands of files to look at: once an hour is enough.
+    pruned = WORK / "pruned"
+    if not pruned.exists() or time.time() - pruned.stat().st_mtime > 3600:
+        pruned.touch()
+        # Snapshots of mod builds since changed are never loaded again: drop those unused for 2 days
+        # (~0.7 MB each).
+        for d, days in (SNAPSHOTS, 2), (PASSED, 7):
+            for old in d.glob("*"):
+                if time.time() - old.stat().st_mtime > days * 86400:
+                    old.unlink(missing_ok=True)
     prune_runs(runs)
     sys.exit(130 if STOP.is_set() else 1 if failed else 0)
 
