@@ -538,18 +538,19 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     //   enemyRetreat = "end": answer vanilla's "The Enemy Retreats" dialog with "It's over";
     //     "chase": with "Run them down!"
     //   player = function (t) {} called every battle frame but those --speed instant skips to play the company instead (`t` optional)
+    //   enemyAttacks = true: they attacked us, their AI nearly always advances then; else it may defend
     //   setup = function (_properties) {} to tweak the combat properties
     //   seed = N: the battle's draws, its map's too, start from N instead of the test's stream
     //   location = a world location to storm instead: the company moves onto it and enters it, as a click does, and
     //     fights its defenders on its map; the world then runs the aftermath (destroyed, looted, its flags). Spawn,
-    //     entities, faction, terrain and setup don't apply
+    //     entities, faction, terrain, enemyAttacks and setup don't apply
     // After `yield`, t.result = {result = ::Const.Tactical.CombatResult.X, frames = N,
     // survivors = {player = N, enemies = N}} (counted as the battle ended). With fight = true
     // the game may report PlayerRetreated on a win: the company isn't player-controlled then.
     function battle(_opts = null) {
         local opts = {spawn = "BanditRaiders", resources = 100, entities = null, faction = "Bandits",
             terrain = "tactical.plains", fight = true, retreat = false, enemyRetreat = "end", player = null, setup = null,
-            location = null, maxFrames = 36000, seed = null};
+            location = null, maxFrames = 36000, seed = null, enemyAttacks = false};
         if (_opts != null) foreach (k, v in _opts) opts[k] <- v;
         if (opts.seed != null) {
             ::__Tales.Seed = opts.seed;
@@ -583,7 +584,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         ::__autoplayPlayer = opts.player == null ? null : @() ::Tales.callWith(opts.player, [::Tales.ctx()]);
         // Not Math.rand(): its stream moves with the UI's setDirty calls.
         if (unpin != null && st.m.CombatSeed == 0) st.m.CombatSeed = ::Math.rand(1, 32767);
-        if (p != null) st.startScriptedCombat(p, true, true, true);
+        if (p != null) st.startScriptedCombat(p, !opts.enemyAttacks, true, true);
         else {
             local player = st.getPlayer();
             player.setPos(opts.location.getPos());

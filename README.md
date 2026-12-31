@@ -284,11 +284,14 @@ the header.
   (`::Tales.thugs(n)` and `::Tales.unit()` make them);
 - `faction = "Bandits"`, a `::Const.FactionType` key;
 - `terrain = "tactical.plains"`;
+- `enemyAttacks = false`: the company attacks; with `true` the enemy does, and nearly always advances, where one
+  attacked may defend;
 - `setup = function (_props) {}` to change the combat properties;
 - `maxFrames = 36000`;
 - `location = loc` instead: storm a world location (`::Tales.lair()` picks one) as a click on it does. The company
   moves onto it and fights its defenders on its map; the world runs the aftermath (the location destroyed, its loot,
-  `LastLocationDestroyed*` flags, reputation). `spawn`, `entities`, `faction`, `terrain` and `setup` don't apply.
+  `LastLocationDestroyed*` flags, reputation). `spawn`, `entities`, `faction`, `terrain`,
+  `enemyAttacks` and `setup` don't apply.
 
 Who plays the company:
 
