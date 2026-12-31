@@ -250,3 +250,31 @@ def test_default_variant_with_its_reqs():
                   for id in ("mod_v", "mod_w")]
     assert resolved("mod_v", "mod_w[default]") == [("mod_v", "1.0", None), ("mod_w", "1.0", None),
                                                    ("mod_lib", "2.0", None)]
+
+
+def test_the_kept_list_follows_the_zips(tmp_path, monkeypatch):
+    """The store's list is kept between runs and made anew once a zip or an index changes."""
+    for name, value in [("HERE", tmp_path), ("WORK", tmp_path / "work"), ("SOURCES", tmp_path / "sources"),
+                        ("CACHE", tmp_path / "work/index.json"), ("ENTRIES", tmp_path / "work/entries.pickle")]:
+        monkeypatch.setattr(store, name, value)
+    (tmp_path / "mods").mkdir()
+    (tmp_path / "sources").mkdir()
+    made = []
+    load = store.Store._load
+    monkeypatch.setattr(store.Store, "_load", lambda self, rows: made.append(1) or load(self, rows))
+
+    def listed():
+        return [(e.id, e.version, e.path) for e in store.Store().entries]
+
+    x = mod_zip(tmp_path / "mods/mod_x_1.0.zip", "mod_x", "1.0")
+    assert (listed(), listed(), len(made)) == ([("mod_x", "1.0", x)], [("mod_x", "1.0", x)], 1)
+    mod_zip(x, "mod_x", "1.0.1")
+    assert (listed(), listed(), len(made)) == ([("mod_x", "1.0.1", x)], [("mod_x", "1.0.1", x)], 2)
+    y = mod_zip(tmp_path / "mods/mod_y_2.0.zip", "mod_y", "2.0")
+    assert (listed(), len(made)) == ([("mod_x", "1.0.1", x), ("mod_y", "2.0", y)], 3)
+    x.unlink()
+    assert (listed(), len(made)) == ([("mod_y", "2.0", y)], 4)
+    (tmp_path / "sources/gh_assets").mkdir()
+    z = mod_zip(tmp_path / "sources/gh_assets/mod_z_3.0.zip", "mod_z", "3.0")
+    (tmp_path / "sources/gh_assets.jsonl").write_text('{"file_name": "mod_z_3.0.zip"}\n')
+    assert (listed(), len(made)) == ([("mod_y", "2.0", y), ("mod_z", "3.0", z)], 5)

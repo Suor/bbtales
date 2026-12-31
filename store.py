@@ -4,7 +4,7 @@ A spec is `id[variant]` followed by a version spec (`==0.9.3`, `~=0.9`, `>=1.8,<
 (`@dev`, `@<path>` of a working copy or a zip, `@latest`, `@nexus:<mod>/<file>`, `@sha:<prefix>`), or nothing (the newest
 release in the store).
 """
-import concurrent.futures, copy, hashlib, json, os, re, shutil, subprocess, sys, threading, time, tomllib, zipfile
+import concurrent.futures, copy, hashlib, json, os, pickle, re, shutil, subprocess, sys, threading, time, tomllib, zipfile
 from pathlib import Path
 from config import HERE, WORK, SOURCES, CONFIG, link, linked
 
@@ -350,7 +350,16 @@ def sha256(path):
 
 
 CACHE = WORK / "store_index.json"
+ENTRIES = WORK / "store_entries.pickle"
 FORMAT = 7  # raise when read_zip reads a zip otherwise: the cached results are of no use then
+
+
+def file_stat(path):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return st.st_size, st.st_mtime_ns
 
 
 def _read_one(item):
@@ -444,12 +453,36 @@ def clean_name(source, file_name):
 
 class Store:
     def __init__(self, dev_dirs=()):
-        self.entries = []   # third-party and released zips
         self.dev = {}       # id -> (dir, prefix, version) of the user's working copies, the first dir of an id wins
         for d in dev_dirs:
             if info := dev_copy(d):
                 self.dev.setdefault(info[0], info[1:])
-        self._load()
+        # Third-party and released zips
+        self.entries = [e for e in self._kept() if e.id not in self.dev or self._is_release(e.id, e.source, e.name)]
+
+    def _kept(self):
+        """The entries of all the store's zips, kept between runs till one of those or an index changes: they take
+        0.3 s to make."""
+        made = json.dumps([REGISTRY, FORMAT, os.stat(__file__).st_mtime_ns], sort_keys=True, default=str)
+        try:
+            kept, stats, entries = pickle.loads(ENTRIES.read_bytes())
+            if kept == made and all(file_stat(p) == st for p, st in stats):
+                return entries
+        except Exception:  # none yet, or of another Python
+            pass
+        # Before reading them: what changes meanwhile is read again by the next run.
+        sources = {SOURCES / index for _, index, _ in INDICES} | {HERE / "mods"} | {SOURCES / d for _, _, d in INDICES}
+        stats = [(str(p), file_stat(str(p))) for p in sources]
+        rows = self._rows()
+        zips = {str(p) for _, p, _ in rows}
+        dirs = {os.path.dirname(p) for p in zips} - {p for p, _ in stats}
+        stats += [(p, file_stat(p)) for p in zips | dirs]
+        entries = self._load(rows)
+        ENTRIES.parent.mkdir(parents=True, exist_ok=True)
+        tmp = ENTRIES.with_suffix(f".{os.getpid()}")
+        tmp.write_bytes(pickle.dumps((made, stats, entries), pickle.HIGHEST_PROTOCOL))
+        tmp.replace(ENTRIES)
+        return entries
 
     def _rows(self):
         rows = []
@@ -467,8 +500,8 @@ class Store:
                     rows.append((src, p, r))
         return rows
 
-    def _load(self):
-        rows = self._rows()
+    def _load(self, rows):
+        entries = []
         data = read_all([p for _, p, _ in rows])
         by_sha_row = {}
         for src, p, r in rows:
@@ -502,9 +535,8 @@ class Store:
                 if v and (id not in provides or not provides[id]):
                     provides[id] = v
             for id, v in provides.items():
-                if id in self.dev and not self._is_release(id, src, name):
-                    continue
-                self.entries.append(Entry(id, v, variant_of(id, name), src, p, sha, provides, d["reqs"], name))
+                entries.append(Entry(id, v, variant_of(id, name), src, p, sha, provides, d["reqs"], name))
+        return entries
 
     def _sha(self, p):
         """sha256 of a store zip, cached in work/store_sha.json by path, size and mtime."""
