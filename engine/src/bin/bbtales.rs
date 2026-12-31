@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bb_engine::{harness, tactical_player};
-use squirrel::{ErrorValue, SQVM, SqStrongRef, SqTable};
+use squirrel::{ErrorValue, FromArg, SQVM, SqStrongRef, SqTable};
 use squirrel_bb::html_log;
 
 #[path = "../real_time.rs"]
@@ -117,6 +117,16 @@ fn options() -> Result<Options, String> {
 const WALKING: i64 = 1_000_000_001;
 
 type Out = Arc<Mutex<std::fs::File>>;
+
+/// A script class as an argument.
+struct Class(SqStrongRef);
+
+impl FromArg for Class {
+	const MASK: &'static str = "y";
+	fn from_arg(_vm: &SQVM, value: SqStrongRef) -> Result<Self, String> {
+		Ok(Class(value))
+	}
+}
 
 fn say(out: &Out, s: &str) {
 	let _ = writeln!(out.lock().unwrap(), "{s}");
@@ -249,6 +259,10 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		root.set("__fork", make);
 		root.set("__forkDone", done);
 	}
+	// bench/mod_fast_battle marks the wrappers' classes with it.
+	let weak_get = engine.vm_mut().make_closure(|vm: &SQVM, class: Class| class.0.set_weak_get(vm, c"WeakTable"));
+	SqTable::root(engine.vm()).set("__weakGet", weak_get);
+	SqTable::root(engine.vm()).set("__findHeld", engine.vm().find_held());
 	let real_time = real_time::RealTime::new(1000.0 / o.fps, engine.vm_mut());
 	let step = || -> Result<(), (u8, String)> {
 		if timed_out.load(Ordering::Relaxed) {
