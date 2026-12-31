@@ -12,6 +12,11 @@ from pathlib import Path
 ENTRY = re.compile(r"^(\d+) (seed \S+|\S+) ?(.*)$")
 
 
+def int32(what):
+    """A draw as the original has it: its integers are 32-bit, the engine logs `rand(1, 99999999999)` in full."""
+    return re.sub(r"(?<![\w.])-?\d+(?![\w.])", lambda m: str((int(m[0]) + 2**31) % 2**32 - 2**31), what)
+
+
 def load(path: Path):
     """{test: {"rng": [rows], "draws": [(n, what, site)]}} from the events.log files under path."""
     logs = [path / "events.log"] if (path / "events.log").exists() else sorted(path.glob("*/events.log"))
@@ -47,7 +52,7 @@ def compare(name, ta, tb, context=5):
     if not da or not db:
         print("   (no draw log in " + " and ".join(x for x, d in (("A", da), ("B", db)) if not d) + ": run with --draws)")
         return same, None
-    k = next((i for i, (x, y) in enumerate(zip(da, db)) if x[:2] != y[:2]), None)
+    k = next((i for i, (x, y) in enumerate(zip(da, db)) if (x[0], int32(x[1])) != (y[0], int32(y[1]))), None)
     if k is None:
         print(f"   draws: the same {min(len(da), len(db))}" + ("" if len(da) == len(db) else
               f", then only {'A' if len(da) > len(db) else 'B'} goes on ({len(da)} vs {len(db)})"))
