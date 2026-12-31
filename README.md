@@ -67,13 +67,13 @@ Dependencies are loaded automatically, a tale might add extra mods to check comp
 
 ## Envs
 
-| Env | What | A test takes |
+| Env | What | A call with one campaign test takes |
 | --- | --- | --- |
-| `code` | the game's scripts in its Squirrel 3.0, natives stubbed, no world map | ~0.4 s |
-| `engine` | modern-bb-engine no browser | ~0.6 s |
-| `ui` | the engine + Chromium | ~1 s |
-| `app` | the engine's with full rendering | ~4.5 s |
-| `game` | the original game | ~5–10 s |
+| `code` | the game's scripts in its Squirrel 3.0, natives stubbed, no world map | ~0.7 s |
+| `engine` | modern-bb-engine no browser | ~0.7 s, ~3 s without a saved start |
+| `ui` | the engine + Chromium | ~4 s, starts each campaign anew |
+| `app` | the engine's with full rendering | ~9 s |
+| `game` | the original game | ~11 s |
 
 By default a test goes to the cheapest env that can run it: `code`, then `engine`, then `ui`. Where an env can't do something, the next one is run. `app` is mostly needed for looking at it and `game` for comparing with actual game, a rare recheck. To watch the run use `--watch` or `--show`.
 
