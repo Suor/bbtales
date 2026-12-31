@@ -93,6 +93,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         }
         // Past the overload dispatcher where there is one: a world takes a million draws.
         local r = leaf ? math["__sqrat_ol_ rand_2"](a, b) : rand(a, b), n = ++t.n;
+        // As the original has it, 32-bit: Reforged's rand(1, 99999999999).
+        if (b > 2147483647 && typeof b == "integer") b = (b + 2147483648) % 4294967296 - 2147483648;
         local h = (t.h * 33 + r % 65521 + (a % 65521) * 3 + (b % 65521) * 5) % 1000003;
         // A float among them.
         if (typeof h != "integer")
