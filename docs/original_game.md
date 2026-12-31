@@ -8,7 +8,7 @@ measured.
 The Steam install's game, on Linux under Proton, to check what the engine may get wrong: `--env engine,game` shows where
 they diverge.
 
-- One launch at a time.
+- Up to 4 launches at a time on the machine, one on Windows.
 - No Steam client needed.
 - Your saves and config aren't touched.
 
@@ -49,7 +49,11 @@ On Windows unpacking that zip into `work/tools/steamless/v3.1.0.5` is all.
   world, and run the first test on it without the `fresh` reload.
 - The runner moves the page's request count past 57 at the main menu: the game sends that request empty replies,
   and a battle right after a snapshot's load hung on it (the engine's `docs/vanilla_weirdness.md`, W5).
-- One launch at a time on the machine (a lock file in `work/game/`), so parallel bbtales runs queue.
+- A launch takes a free place, `work/game/` or `work/game/2` to `4`, each with an install, a prefix and a lock file of
+  its own (`GAME_PLACES`). When all are taken, by any bbtales on the machine, it waits. `-j N` runs up to 4 at once. On
+  Windows there is one place.
+- A new place takes the first one's `config.cfg` and `version.cfg`. The latter tells the version the game ran with mods
+  before: at the first such start it stops on a message with an OK button.
 - `game/launch.sh` starts a KWin of its own on a virtual output. `game/session.sh` starts an
   Xwayland in it and the game through Proton (`proton waitforexitandrun`). The game renders on the Intel GPU.
   `BBGAME_SHOTS=SECONDS` in the environment writes screenshots, `<run dir>/game_out.txt.shot<n>.png`.
@@ -58,10 +62,11 @@ On Windows unpacking that zip into `work/tools/steamless/v3.1.0.5` is all.
 
 ## Isolation
 
-- The install is `work/game/install/`. `cursors/` is a symlink to the Steam install, `win32/` a dir of symlinks to its
-  files but `BattleBrothers.exe`, unpacked by Steamless, and `steam_api.dll`, an emulator (below); `data/` holds symlinks to the shadow data dir's `.dat`
-  files (no `data_014.dat`) and the launch's zips. The Steam install's `data/` and the zips there are never used.
-- The Proton prefix is `work/game/pfx/` (`STEAM_COMPAT_DATA_PATH`), so `log.html`, saves and `config.cfg` are in its
+- The install is `install/` of the place, `work/game/install/` say. `cursors/` is a symlink to the Steam install,
+  `win32/` a dir of symlinks to its files but `BattleBrothers.exe`, unpacked by Steamless, and `steam_api.dll`, an
+  emulator (below); `data/` holds symlinks to the shadow data dir's `.dat` files (no `data_014.dat`) and the launch's
+  zips. The Steam install's `data/` and the zips there are never used.
+- The Proton prefix is `pfx/` beside it (`STEAM_COMPAT_DATA_PATH`), so `log.html`, saves and `config.cfg` are in its
   own `Documents/Battle Brothers/`. Its `log.html` and `savegames/` are deleted before each launch and copied to the
   run dir's `logs/` and `saves/` after. The user's prefix, saves, config and log aren't touched.
 - The display: the KWin and Xwayland are the launch's own, inside `bwrap` with a private `/tmp/.X11-unix`. The
