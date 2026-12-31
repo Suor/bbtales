@@ -601,8 +601,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             idles = true
             check = function (w) {
                 if (unpin != null && ::Tales.inBattle()) {
+                    ::__Tales.pinRising();
                     ::__Tales.pinBar();
-                    ::__Tales.pinRisen();
                 }
                 if (!opts.retreat && ::Tales.inBattle()) ::__Tales.noRetreat();
                 if (::__Tales.KillAfterLoading != null && ::Tales.inBattle() && !::LoadingScreen.isVisible())
@@ -1072,6 +1072,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     local bar = screen.m.TurnSequenceBar;
     if (bar == null || ("__pinned" in bar)) return;
     bar.__pinned <- true;
+    ::__Tales.pinSlides(bar);
     local update = bar.update;
     bar.update <- function () {
         if (::Tactical.Entities.isCombatFinished()) this.m.IsBattleEnded = true;
@@ -1079,23 +1080,133 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     };
 }
 
-// One raised is up at once. He takes a second to rise, till then he can't be attacked and foes don't know him. The next
-// man's turn may begin within it, by how long the page's turn bar slides, and the engine without the page has no slide.
-// The original raises nobody well off the screen till the camera shows him.
-::__Tales.pinRisen <- function () {
+// While one rises from the dead, or waits for the camera to, the next turn begins as long after the last one's end as
+// the page's turn bar holds it at normal speed. Till he's up, a second of virtual time later, he can't be attacked nor
+// do foes know him, and he may push a man off his tile, so who acts within it is a part of the battle. The page slides
+// the bar by the wall clock, and the engine without the page doesn't. With nobody rising turns begin as they come.
+::__Tales.pinRising <- function () {
     local all = ::Tactical.Entities.get();
     if ("__pinned" in all) return;
-    all.__pinned <- true;
-    local add = all.addInstance;
+    all.__pinned <- {waiting = [], rising = [], pushed = []};
+    local rise = all.__pinned;
+    local wait = function (_info, _waits) {
+        local at = rise.waiting.find(_info);
+        if (_waits && at == null) rise.waiting.push(_info);
+        if (!_waits && at != null) rise.waiting.remove(at);
+    };
+    local add = all.addInstance, resurrect = all.resurrect, onResurrect = all.onResurrect;
     all.addInstance <- function (_actor) {
         add.call(this, _actor);
-        local rise = _actor.riseFromGround;
+        local riseFromGround = _actor.riseFromGround;
         _actor.riseFromGround <- function (_speedMult = 1.0) {
-            rise.call(this, _speedMult);
-            if (!this.m.IsRaising) return;
-            this.m.RenderAnimationStartTime = -1.0e9;
-            this.onRender();
+            riseFromGround.call(this, _speedMult);
+            if (this.m.IsRaising) rise.rising.push(::WeakTableRef(this));
         };
+    };
+    all.resurrect <- function (_info, _delay = 0) {
+        wait(_info, _info.Tile != null && _info.Tile.IsCorpseSpawned);
+        return resurrect.call(this, _info, _delay);
+    };
+    all.onResurrect <- function (_info, _force = false) {
+        local man = _info.Tile.IsEmpty ? null : _info.Tile.getEntity();
+        local ret = onResurrect.call(this, _info, _force);
+        // With his tile freed he's called for again, without a free one next to it he's put off to the next round.
+        local pushes = man != null && (_info.Tile.IsEmpty || ::Tactical.getNavigator().isTravelling(man));
+        if (pushes) rise.pushed.push(::WeakTableRef(man));
+        wait(_info, ret == null && pushes);
+        return ret;
+    };
+    rise.busy <- function () {
+        this.rising = this.rising.filter(@(_, e) !e.isNull() && e.isAlive() && e.m.IsRaising);
+        this.pushed = this.pushed.filter(@(_, e) !e.isNull() && e.isAlive()
+            && ::Tactical.getNavigator().isTravelling(e));
+        return this.waiting.len() + this.rising.len() + this.pushed.len() > 0;
+    };
+    // The original ends a rise as it draws him, so not off the screen.
+    rise.frame <- function () {
+        foreach (e in this.rising) if (!e.isNull() && e.isAlive() && e.m.IsRaising
+            && ::Time.getVirtualTimeF() - e.m.RenderAnimationStartTime
+                >= ::Const.Combat.ResurrectAnimationTime * e.m.RenderAnimationSpeed) e.onRender();
+    };
+}
+
+// How long the page's bar takes to a turn's start, to its slot's and to its portrait's full size, in seconds, with both
+// men hidden from the player, one, none, and as a round starts. Measured at normal speed in the original and the
+// engine's window.
+::__Tales.BarSlides <- {hidden = [0.12, 0.17, 0.35], half = [0.28, 0.33, 0.52], shown = [0.28, 0.49, 0.68],
+    round = [0.58, 0.79, 0.97]};
+
+// The turn bar as pinRising needs it: tells when a turn is to begin and, held, begins it itself.
+::__Tales.pinSlides <- function (bar) {
+    // `men`: whose turn has ended and whose is next, null for a round. `held`: the turn is ours to begin, by the call
+    // `next` at `from` + `slides[next]`. `ours`: those whose calls of the page's are to be ignored.
+    local st = {armed = false, men = null, slides = null, from = 0.0, next = 0, held = false, id = null, ours = {}};
+    local rise = ::Tactical.Entities.get().__pinned, now = @() ::Time.getVirtualTimeF(), originals = [];
+    local arm = function (_men) {
+        st.armed = true;
+        st.men = _men;
+        st.from = now();
+        st.next = 0;
+        st.held = false;
+    };
+    local disarm = function () {
+        st.armed = false;
+        st.held = false;
+    };
+    local held = function () {
+        if (!st.armed || st.held || !rise.busy()) return st.held;
+        local hidden = 0;
+        if (st.men != null) foreach (e in st.men) if (bar.convertEntityToUIData(e).isHiddenToPlayer) hidden++;
+        st.slides = ::__Tales.BarSlides[st.men == null ? "round" : ["shown", "half", "hidden"][hidden]];
+        return st.held = true;
+    };
+    foreach (i, name in ["onEntityEntersFirstSlot", "onEntityEnteredFirstSlot", "onEntityEnteredFirstSlotFully"]) {
+        local n = i, original = bar[name];
+        originals.push(original);
+        bar[name] <- function (_id) {
+            if (n == 0) {
+                if (held()) st.ours[_id] <- true;
+                else {
+                    disarm();
+                    if (_id in st.ours) delete st.ours[_id];
+                }
+            }
+            if (!(_id in st.ours)) return original.call(this, _id);
+            if (n == 2) delete st.ours[_id];
+            local e = n == 0 ? this.findEntityByID(this.m.AllEntities, _id) : null;
+            return e == null ? null : this.convertEntityToUIData(e.entity);
+        };
+    }
+    local initNextRound = bar.initNextRound, update = bar.update;
+    bar.initNextRound <- function () {
+        arm(null);
+        return initNextRound.call(this);
+    };
+    // The turn's end, for good or to wait
+    foreach (name in ["initNextTurn", "initNextTurnBecauseOfWait"]) {
+        local original = bar[name];
+        bar[name] <- function (...) {
+            local was = this.m.IsLocked, all = this.m.CurrentEntities, men = all.len() < 2 ? null : all.slice(0, 2);
+            vargv.insert(0, this);
+            original.acall(vargv);
+            if (!was && this.m.IsLocked && men != null) arm(men);
+        };
+    }
+    bar.update <- function () {
+        rise.frame();
+        if (held()) {
+            local all = this.m.CurrentEntities;
+            // Dead before his slot was his: the page goes on to the next one.
+            if (all.len() == 0 || st.next > 0 && all[0].getID() != st.id) disarm();
+            else if (now() - st.from >= st.slides[st.next]) {
+                local n = st.next++;
+                st.id = all[0].getID();
+                if (n == 0) st.ours[st.id] <- true;
+                if (n == 2) disarm();
+                originals[n].call(this, st.id);
+            }
+        }
+        return update.call(this);
     };
 }
 

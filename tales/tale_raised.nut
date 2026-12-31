@@ -1,6 +1,6 @@
 // mode: campaign
-// One raised from the dead can't be attacked, nor do foes know him, till he has risen, a second later. The next
-// man's turn begins sooner than that without the page, whose turn bar slides, so bbtales has him up at once.
+// One raised from the dead can't be attacked, nor do foes know him, till he has risen, a second later. The next man's
+// turn begins sooner than that, a slide of the page's turn bar after the last one's end, in every env.
 
 local function flatTile() {
     local size = ::Tactical.getMapSize(), S = ::Const.Direction.S;
@@ -29,14 +29,19 @@ local function raise(_seen) {
     }
     e.riseFromGround();
     _seen.attackable <- e.isAttackable();
+    local start = all[1].onTurnStart, from = ::Time.getVirtualTimeF();
+    all[1].onTurnStart <- function () {
+        if (!("wait" in _seen)) _seen.wait <- ::format("%.2f", ::Time.getVirtualTimeF() - from);
+        start.call(this);
+    }
     bar.onNextTurnButtonPressed();
 }
 
 local function scripted(_seen) { return ::Tales.scripted(@() raise(_seen)); }
 
-test("one raised is known to the foe next to act", function (t) {
+test("the foe next to act begins before one raised is up", function (t) {
     local seen = t.state.seen <- {};
     yield t.battle({entities = [::Tales.unit("Zombie", "enemies/zombie")], faction = "Zombies",
         player = scripted(seen)});
-    t.eq(seen, {attackable = true, known = 1});
+    t.eq(seen, {attackable = false, known = 0, wait = "0.29"});
 });
