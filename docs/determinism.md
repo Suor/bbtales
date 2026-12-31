@@ -45,10 +45,10 @@ battle.
   - a player's agent's pick while the player's input is awaited. Vanilla's `player_agent` thinks in the background,
     its pick unused; the pick lands when the UI's popups let the player act.
 - MSU's random picks from tables keyed by objects (`WeightedContainer.roll`: injuries, troops; `MSU.Table.randKey`,
-  `randValue`) go by the keys' content (`::__Tales.keys`). The table's own order is by address in the original and by
-  creation serial in the engine, so the same draw picked another injury after any unrelated allocation. The class
-  can't be changed once instantiated, so `randf` called from `roll` answers the value that lands on the item the draw
-  picks in that order.
+  `randValue`, `rand`), `foreach` over a `WeightedContainer`, `MSU.Table.keys` and `values` go by the keys' content
+  (`::__Tales.keys`). The table's own order is by address in the original and by creation serial in the engine, so
+  the same draw picked another injury after any unrelated allocation. The class can't be changed once instantiated, so
+  `randf` called from `roll` answers the value that lands on the item the draw picks in that order.
 - A test's start in the world: the next faction to update is the first. A new campaign's start takes the env's own
   frames.
 

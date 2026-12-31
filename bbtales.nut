@@ -1117,11 +1117,18 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     return "{" + ::Tales.join(",", parts) + "}";
 }
 
-// MSU's random picks from tables keyed by objects (WeightedContainer: injuries, troops) as if in ::__Tales.keys order.
+// MSU's tables keyed by objects (WeightedContainer: injuries, troops), picked from at random and iterated as if in
+// ::__Tales.keys order; `foreach` over a container asks MSU.Table.keys.
 // Its class can't be changed once instantiated: roll()'s draw is answered with a value that lands on the item the
 // draw picks in that order.
 ::__Tales.pinMSU <- function () {
     if (!("MSU" in ::getroottable())) return;
+    ::MSU.Table.keys = @(_table) ::__Tales.keys(_table);
+    ::MSU.Table.values = @(_table) ::__Tales.keys(_table).map(@(k) _table[k]);
+    ::MSU.Table.rand = function (_table) {
+        local key = this.randKey(_table);
+        return _table.len() == 0 ? null : [key, _table[key]];
+    };
     ::MSU.Table.randKey = function (_table) {
         local i = ::Math.rand(0, _table.len() - 1), keys = ::__Tales.keys(_table);
         return i < keys.len() ? keys[i] : null;
