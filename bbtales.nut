@@ -1079,8 +1079,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     };
 }
 
-// One raised is up at once. Till risen he can't be attacked and foes don't know him, and that ends as he is drawn: in
-// the original while its turn bar slides, or not at all off the screen, in the engine after the next man's turn began.
+// One raised is up at once. He takes a second to rise, till then he can't be attacked and foes don't know him. Whether
+// the next man's turn begins within it is up to how long the turn bar slides, and only an env with the page has it slide.
 ::__Tales.pinRisen <- function () {
     local all = ::Tactical.Entities.get();
     if ("__pinned" in all) return;

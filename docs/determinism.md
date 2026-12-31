@@ -38,9 +38,9 @@ battle.
 - The real time of a frame the world is made or loaded in: 13 s, as the original's. Any other frame's is 16 ms, however
   long the machine takes over it.
 - The AI's evaluation budget (5 ms of `Time.getExactTime`, then it yields to the next frame): unlimited.
-- One raised from the dead is up at once. It takes a second of virtual time otherwise, and ends only as he is drawn: the
-  original doesn't draw those off the screen. Till then he isn't attackable and foes don't take him into their known
-  opponents.
+- One raised from the dead is up at once. It takes a second of virtual time otherwise, on the screen and off it. Till
+  then he isn't attackable and foes don't take him into their known opponents. Whether the next man's turn begins within
+  that second is up to how long the turn bar slides, and only an env with the page has it slide.
 - The turn bar learns of the battle's end at once, not on a 50 ms real-time event (another round, a draw, or not).
 - Draws that answer without drawing (`a` of `rand(a, b)`):
   - from `onRender`: ghosts redraw their jitter as a sprite animation ends;

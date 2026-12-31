@@ -1,6 +1,6 @@
 // mode: campaign
-// One raised from the dead can't be attacked, nor do foes know him, till he has risen. Left to the drawing, that
-// takes other time in the original than in the engine, or never ends off the screen, so bbtales has him up at once.
+// One raised from the dead can't be attacked, nor do foes know him, till he has risen, a second later. The next
+// man's turn begins sooner than that without the page, whose turn bar slides, so bbtales has him up at once.
 
 local function flatTile() {
     local size = ::Tactical.getMapSize(), S = ::Const.Direction.S;
