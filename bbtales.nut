@@ -1169,6 +1169,10 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     ::__Tales.Rand0 = ::__Tales.Seed % 2147483646 + 1;
     ::__rng.n = 0; ::__rng.h = 0; ::__rng.marks = []; ::__rng.buf = []; ::__rng.rolls = [];
     ::Math.seedRandom(::__Tales.Seed);
+    // stdlib's own stream is seeded from the clock as it loads. The same start for every test, so that arms compared
+    // get the same men.
+    if ("std" in getroottable() && "rng" in ::std) foreach (k, v in {x = 1, y = 234567891, z = 345678912,
+            w = 456789123, c = 0}) ::std.rng[k] = v;
     // A new campaign's factions update one a frame while paused, and the frames since its start are the env's own (the
     // original shows the origin's intro after a second of real time): which one is next, from the first.
     if (::__Tales.StableRng && ::Tales.inWorld()) ::World.FactionManager.m.NextFactionToUpdate = 2;

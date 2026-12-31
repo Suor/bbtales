@@ -26,6 +26,8 @@ battle.
   differ.
 - The wall-clock reseeds (`seedRandom(Time.getRealTime())`, as the units spawn and the battle ends): from the test's
   seed.
+- stdlib's stream (`::std.rng`), seeded from the clock as it loads: starts the same in every test, or a campaign made
+  in the launch and one from a snapshot would get different men. This one stays with `--no-stable-rng` too.
 - A new campaign's faction updates while paused (`IsRunningUpdatesWhilePaused`): off for the battle, whose start
   takes the UI's frames.
 - Idle sounds (a unit picked on gaps of virtual time): never.

@@ -47,3 +47,15 @@ def test_to_hash(tmp_path):
     p = subprocess.run([sys.executable, HERE / "bbtales.py", "--env", "code", "-v", "tale_hash.nut"],
                        cwd=tmp_path, capture_output=True, text=True)
     assert re.findall(r"^hash::\w+ (\w+)", p.stdout, re.M) == ["PASSED"], p.stdout
+
+
+def test_stdlib_stream_starts_the_same(tmp_path):
+    (tmp_path / "tale_rng.nut").write_text(textwrap.dedent("""\
+        // mode: menu
+        // mods: stdlib@dev
+        foreach (name in ["first", "second"])
+            test(name, @(t) t.eq([::std.rng.nextInt(), ::std.rng.nextInt()], [309194597, 1655174491]));
+        """))
+    p = subprocess.run([sys.executable, HERE / "bbtales.py", "--env", "code", "-v", "tale_rng.nut"],
+                       cwd=tmp_path, capture_output=True, text=True)
+    assert re.findall(r"^rng::(\w+) (\w+)", p.stdout, re.M) == [("first", "PASSED"), ("second", "PASSED")], p.stdout
