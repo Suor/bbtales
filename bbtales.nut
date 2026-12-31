@@ -75,9 +75,11 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 ::__rng <- {n = 0, h = 0, marks = [], log = false, buf = [], pinned = null, rolls = []};
 {
     local rand = ::Math.rand, seed = ::Math.seedRandom;
-    local t = ::__rng, math = ::Math, leaf = "__sqrat_ol_ rand_2" in ::Math;
+    local t = ::__rng, math = ::Math, leaf = "__sqrat_ol_ rand_2" in ::Math, tales = ::__Tales;
     ::Math.rand = function (a = null, b = null) {
         if (a == null && b == null) return rand();
+        // Past the overload dispatcher where there is one: a world takes a million draws, none of them a test's.
+        if (tales.Current == null) return leaf ? math["__sqrat_ol_ rand_2"](a, b) : rand(a, b);
         // Draws of these callers (::__Tales.pinBattle) answer without drawing.
         if (t.pinned != null) {
             local c = ::getstackinfos(2);
@@ -91,7 +93,6 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             if (t.log && ::__Tales.Current != null) ::__Tales.logDraw(a + "," + b + "=" + v + " rolls");
             return v;
         }
-        // Past the overload dispatcher where there is one: a world takes a million draws.
         local r = leaf ? math["__sqrat_ol_ rand_2"](a, b) : rand(a, b), n = ++t.n;
         // As the original has it, 32-bit: Reforged's rand(1, 99999999999).
         if (b > 2147483647 && typeof b == "integer") b = (b + 2147483648) % 4294967296 - 2147483648;
