@@ -4,19 +4,22 @@
 #   build.sh <out dir> 32 <the engine's squirrel> <libsqbb_transcode.a>  the engine's 3.2 fork, built as the engine's
 #  ->  <out dir>/sqbb
 set -e
-mkdir -p "$1" "$3"
+[ -d "$1" ] && [ -d "$3" ] || mkdir -p "$1" "$3"
 OUT=$(cd "$1" && pwd)
 VM=$2
 SRC=$(cd "$3" && pwd)
-HERE=$(cd "$(dirname "$0")" && pwd)
+HERE=$(cd "${0%/*}" && pwd)
 URL=https://github.com/richgel999/miniz/releases/download/3.0.2/miniz-3.0.2.zip
 SHA=ada38db0b703a56d3dd6d57bf84a9c5d664921d870d8fea4db153979fb5332c5
 
 [ "$VM" = 30 ] && "$HERE/../sq30/build.sh" "$SRC"
 [ "$OS" = Windows_NT ] && EXE=.exe
 cd "$OUT"
-exec 9>.lock
-flock 9
+fresh() {
+    [ -x sqbb$EXE ] || return 1
+    for f in "$HERE/sqbb.cpp" lib lib/* "$DEPS"; do [ "$f" -nt sqbb$EXE ] && return 1; done
+    return 0
+}
 if [ "$VM" = 30 ]; then
     FLAGS="-m32 -O3"
     SQ=$SRC/SQUIRREL3
@@ -24,7 +27,11 @@ if [ "$VM" = 30 ]; then
     LIBS="-lsquirrel -lsqstdlib -lm"
     DEPS=$SQ/lib/libsquirrel.a
     [ "$EXE" ] && UTF8=$SQ/utf8.o
-else
+    fresh && exit 0
+fi
+exec 9>.lock
+flock 9
+if [ "$VM" != 30 ]; then
     # squirrel-sys's build.rs: CMake's release build (-O3) with SQUSEDOUBLE, so 64-bit ints and floats.
     FLAGS="-O3 -DSQUSEDOUBLE"
     SQ=$SRC
@@ -44,7 +51,7 @@ else
         done
     fi
 fi
-[ -x sqbb$EXE ] && [ -z "$(find "$HERE/sqbb.cpp" lib "$DEPS" -newer sqbb$EXE 2>/dev/null | head -1)" ] && exit 0
+fresh && exit 0
 echo building
 [ -f miniz.zip ] || curl -sSfL -o miniz.zip "$URL"
 echo "$SHA  miniz.zip" | sha256sum -c > /dev/null

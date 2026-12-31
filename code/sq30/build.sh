@@ -3,18 +3,25 @@
 # a 32-bit build (32-bit ints and floats), loadfile decrypting the game's .cnut as the exe does.
 #   build.sh <out dir>  ->  <out dir>/bin/sq, and bin/sqdump (dump.cpp) for lint.py
 set -e
-mkdir -p "$1"
+[ -d "$1" ] || mkdir -p "$1"
 OUT=$(cd "$1" && pwd)
-HERE=$(cd "$(dirname "$0")" && pwd)
+HERE=$(cd "${0%/*}" && pwd)
 URL=https://github.com/infosia/squirrel3/archive/38047dc55808e1862dfc4656f1330f9ab3ca47c7.tar.gz
 SHA=ee6cd1b329a9670c0d366462627d9517943894ade877f89e946fc56633957080
 
 [ "$OS" = Windows_NT ] && EXE=.exe
 cd "$OUT"
+# In the shell alone: each run asks it.
+fresh() {
+    [ -x bin/sq$EXE ] && [ -x bin/sqdump$EXE ] || return 1
+    for f in "$HERE"/*.patch "$HERE"/*.cpp "$HERE/build.sh"; do [ "$f" -nt bin/sq$EXE ] && return 1; done
+    return 0
+}
+fresh && exit 0
 # Parallel launches build it once.
 exec 9>.lock
 flock 9
-[ -x bin/sq$EXE ] && [ -x bin/sqdump$EXE ] && [ -z "$(find "$HERE" \( -name '*.patch' -o -name '*.cpp' -o -name build.sh \) -newer bin/sq$EXE)" ] && exit 0
+fresh && exit 0
 echo building
 [ -f sq304.tar.gz ] || curl -sSfL -o sq304.tar.gz "$URL"
 echo "$SHA  sq304.tar.gz" | sha256sum -c > /dev/null
