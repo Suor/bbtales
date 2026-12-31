@@ -43,6 +43,7 @@ foreach (k, v in {
     Rand0 = 1            // the state of Math.rand()'s stream, see stableRng()
     Speed = {combat = 1.0, world = 1.0, js = null}  // --speed, see speedUp()
     Instant = false      // --speed instant, see idleUntil()
+    KillAfterLoading = null  // a ::Tales.killAll() called under the loading screen
     KeysFrame = null     // MSU's update of the pressed keys, see instant()
     SpeedClash = null    // why a mod's own speed-up clashes with --speed, see speedUp()
     OurAgent = null      // the AI delays --speed set
@@ -578,6 +579,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             if (opts.setup != null) opts.setup(p);
         }
         if ("__lastCombatResult" in ::getroottable()) delete ::__lastCombatResult;
+        ::__Tales.KillAfterLoading = null;
         ::__autoplayEngage = true;
         ::__autoplayFight = opts.fight && opts.player == null;
         ::__autoplayDieAsPlayers = true;
@@ -598,6 +600,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
             check = function (w) {
                 if (unpin != null && ::Tales.inBattle()) ::__Tales.pinBar();
                 if (!opts.retreat && ::Tales.inBattle()) ::__Tales.noRetreat();
+                if (::__Tales.KillAfterLoading != null && ::Tales.inBattle() && !::LoadingScreen.isVisible())
+                    ::__Tales.KillAfterLoading();
                 if (::Tales.inBattle()) ::__Tales.answerEnemyRetreat(opts.enemyRetreat == "end");
                 if (::Tales.inBattle() && ::Tactical.State.isBattleEnded() && !("survivors" in w))
                     w.survivors <- ::Tales.survivors();
@@ -1473,6 +1477,12 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 // Kills every hostile by _killer's attack (a living bro by default: mods hooking kill() expect a killer),
 // again for those a death brings in, so the battle ends.
 ::Tales.killAll <- function (_killer = null, _fatality = null) {
+    // A battle won under the loading screen may hang the original on it or on the results.
+    if (::LoadingScreen.isVisible()) {
+        ::__Tales.KillAfterLoading = @() ::Tales.killAll(_killer, _fatality);
+        return;
+    }
+    ::__Tales.KillAfterLoading = null;
     if (_fatality == null) _fatality = ::Const.FatalityType.None;
     if (_killer == null)
         foreach (u in ::Tactical.Entities.getInstancesOfFaction(::Const.Faction.Player))
