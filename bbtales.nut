@@ -1139,19 +1139,22 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
 // The turn bar as pinRising needs it: tells when a turn is to begin and, held, begins it itself.
 ::__Tales.pinSlides <- function (bar) {
     // `men`: whose turn has ended and whose is next, null for a round. `held`: the turn is ours to begin, by the call
-    // `next` at `from` + `slides[next]`. `ours`: those whose calls of the page's are to be ignored.
-    local st = {armed = false, men = null, slides = null, from = 0.0, next = 0, held = false, id = null, ours = {}};
+    // `next` at `from` + `slides[next]`. `ours`: those whose calls of the page's are to be ignored. `early`: the page
+    // began a round before it's known who rises in it, two frames after its start, `frame`.
+    local st = {armed = false, men = null, slides = null, from = 0.0, next = 0, held = false, id = null, ours = {},
+        frame = 0, early = false};
     local rise = ::Tactical.Entities.get().__pinned, now = @() ::Time.getVirtualTimeF(), originals = [];
     local arm = function (_men) {
         st.armed = true;
         st.men = _men;
         st.from = now();
         st.next = 0;
-        st.held = false;
+        st.held = st.early = false;
+        st.frame = ::Time.getFrame();
     };
+    local known = @() st.men != null || ::Time.getFrame() - st.frame >= 2;
     local disarm = function () {
-        st.armed = false;
-        st.held = false;
+        st.armed = st.held = st.early = false;
     };
     local held = function () {
         if (!st.armed || st.held || !rise.busy()) return st.held;
@@ -1165,7 +1168,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         originals.push(original);
         bar[name] <- function (_id) {
             if (n == 0) {
-                if (held()) st.ours[_id] <- true;
+                if (!held() && st.armed && !known()) st.early = true;
+                if (st.held || st.early) st.ours[_id] <- true;
                 else {
                     disarm();
                     if (_id in st.ours) delete st.ours[_id];
@@ -1194,7 +1198,11 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     }
     bar.update <- function () {
         rise.frame();
-        if (held()) {
+        if (!held() && st.early && known()) {
+            st.held = true;
+            st.slides = [0, 0, 0];
+        }
+        if (st.held) {
             local all = this.m.CurrentEntities;
             // Dead before his slot was his: the page goes on to the next one.
             if (all.len() == 0 || st.next > 0 && all[0].getID() != st.id) disarm();

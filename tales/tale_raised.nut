@@ -45,3 +45,32 @@ test("the foe next to act begins before one raised is up", function (t) {
         player = scripted(seen)});
     t.eq(seen, {attackable = false, known = 0, wait = "0.29"});
 });
+
+// One dies to rise as the next round starts; the wait from its start to its first turn
+local function die(_seen) {
+    local bar = ::Tactical.State.m.TacticalScreen.m.TurnSequenceBar, tile = flatTile();
+    local round = bar.initNextRound, from = null;
+    ::Tales.spawn("scripts/entity/tactical/enemies/zombie", tile, ::Const.Faction.PlayerAnimals).kill();
+    ::Time.scheduleEvent(::TimeUnit.Rounds, 1, ::Tactical.Entities.resurrect, tile.Properties.get("Corpse"));
+    bar.initNextRound <- function () {
+        round.call(this);
+        if (from != null) return;
+        from = ::Time.getVirtualTimeF();
+        local first = this.m.CurrentEntities[0], start = first.onTurnStart;
+        first.onTurnStart <- function () {
+            if (!("wait" in _seen)) _seen.wait <- ::format("%.2f", ::Time.getVirtualTimeF() - from);
+            start.call(this);
+        }
+    }
+}
+local function dying(_seen) {
+    return ::Tales.scripted(@() die(_seen), @() ::Tales.hostiles()[0], @() "wait" in _seen);
+}
+
+test("the first of a round begins after one rising with it is seen", function (t) {
+    local seen = t.state.seen <- {};
+    ::Tales.toughen(null, true);
+    yield t.battle({entities = [::Tales.unit("Zombie", "enemies/zombie")], faction = "Zombies",
+        player = dying(seen)});
+    t.eq(seen, {wait = "0.59"});
+});
