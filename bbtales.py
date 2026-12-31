@@ -513,7 +513,10 @@ def speed(spec: str):
 
 def includes(path: Path):
     """Files named by `// include: a.nut b.nut` header lines, relative to the tale file."""
-    return [(path.parent / n).resolve() for value in head(path, "include") for n in value.split()]
+    found = [(path.parent / n).resolve() for value in head(path, "include") for n in value.split()]
+    if gone := [str(f) for f in found if not f.is_file()]:
+        sys.exit(f"bbtales: {path}: no include {', '.join(gone)}")
+    return found
 
 
 def saves(path: Path):

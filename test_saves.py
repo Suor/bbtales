@@ -44,3 +44,8 @@ def test_loads_a_save_of_the_player(tmp_path):
 def test_a_missing_save_is_told(tmp_path):
     p = run(tmp_path, LOAD)
     assert p.stderr.strip().splitlines()[-1] == f"bbtales: {tmp_path}/tale_x.nut: no save {tmp_path}/player/mine.sav"
+
+
+def test_a_missing_include_is_told(tmp_path):
+    p = run(tmp_path, '// mode: menu\n// include: lib/gone.nut\ntest("x", @(t) t.ok(true));\n', "--env", "engine")
+    assert p.stderr.strip().splitlines()[-1] == f"bbtales: {tmp_path}/tale_x.nut: no include {tmp_path}/lib/gone.nut"
