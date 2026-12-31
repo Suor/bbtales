@@ -884,6 +884,8 @@ class Launch:
         if self.loaded:
             (docs / "savegames").mkdir(parents=True, exist_ok=True)
             unpack_snapshot(snap, docs / "savegames")
+        # By the pid: other checkouts run games at the same time
+        display = str(200 + (os.getpid() * 64 + self.idx) % 30000)
         if app:
             docs.mkdir(parents=True, exist_ok=True)
             settings = {"video.fullscreen": "false", "video.width": "1600", "video.height": "900",
@@ -898,13 +900,13 @@ class Launch:
             env = {"BB_ENGINE_SEED": "1", "BB_FRAME_CAP": "1000", **engine_env(), "BB_ERROR_DIALOG": "0",
                    "BB_TALES_SHOTS": str(self.dir / "logs"),
                    "BBGAME_APP": str(self.dir / "app.sh"), "BBGAME_OUT": str(self.dir / "game_out.txt"),
-                   "BBGAME_DISPLAY": str(200 + (os.getpid() * 64 + self.idx) % 30000), "BBGAME_SHOW": "1" if shown else "",
+                   "BBGAME_DISPLAY": display, "BBGAME_SHOW": "1" if shown else "",
                    "BBGAME_SOUND": "1" if self.sound else "", "BBGAME_SIZE": f"{settings['video.width']}x{settings['video.height']}"}
             (self.dir / "logs").mkdir(exist_ok=True)
         else:
             env = dict(os.environ, BBGAME_PFX=str(place / "pfx"), BBGAME_INSTALL=str(install),
                        BBGAME_OUT=str(self.dir / "game_out.txt"),
-                       BBGAME_DISPLAY=str(103 + GAME_PLACES.index(place)), BBGAME_PROTON=PROTON.name,
+                       BBGAME_DISPLAY=display, BBGAME_PROTON=PROTON.name,
                        BBGAME_SHOW="1" if shown else "", BBGAME_REALTIME="1" if self.realtime else "",
                        BBGAME_SOUND="1" if self.sound else "", BBGAME_LOG=str(game_log), BBGAME_SHOTS_DIR=str(self.dir / "logs"),
                        BBGAME_SIZE=f"{self.config.get('video.width', 1280)}x{self.config.get('video.height', 720)}")
