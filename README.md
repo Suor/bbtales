@@ -88,7 +88,7 @@ What bbtales takes from your machine:
 - **What the engine is built with**, for `engine`, `ui` and `app`: see its
   [building.md](https://github.com/Suor/modern-bb-engine/blob/main/docs/building.md). The first run needing it clones
   [our fork](https://github.com/Suor/modern-bb-engine) and builds it, the CEF download included;
-  later runs rebuild it when it changes. With clang and lld around, `engine`'s binary is built by
+  later runs rebuild it when it changes. With clang and lld around, all its binaries are built by
   them and the profile in `engine/vm.profdata`, for 10–14 % less CPU (`engine/pgo/pgo.py` makes
   the profile anew).
 - **Mod zips** your tales depend on: put them into `bbtales/mods/`, or use `sources` config option.
