@@ -10,7 +10,7 @@ Each tale file starts with header comments:
     // matrix: vanilla, legends (optional: a run per column, as tox's envs; README, "Tales")
 Files with the same header share one game launch. See README.md.
 """
-import argparse, concurrent.futures, contextlib, fnmatch, functools, gzip, hashlib, html, itertools, json, os, re, shlex, shutil, signal, struct, subprocess, sys, threading, time, urllib.request, zipfile
+import argparse, concurrent.futures, contextlib, fnmatch, functools, gzip, hashlib, html, itertools, json, os, re, shlex, shutil, signal, struct, subprocess, sys, threading, time, zipfile
 from pathlib import Path
 import store
 from config import HERE, CONFIG, DEV_DIRS, ENGINE, EXE, GAME_DATA, STEAM, WINDOWS, WORK, BIN_DIR, built, engine_bin, engine_env, link, linked, sh, short_path
@@ -1088,6 +1088,7 @@ def tool(name, url, sha):
     if not path.exists():
         log(f"bbtales: downloading {name}")
         path.parent.mkdir(parents=True, exist_ok=True)
+        import urllib.request  # 25 ms, only for the first run
         urllib.request.urlretrieve(url, path.with_suffix(".part"))
         path.with_suffix(".part").replace(path)
     if hashlib.sha256(path.read_bytes()).hexdigest() != sha:

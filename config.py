@@ -1,5 +1,5 @@
 """Where the runner finds things: defaults that work anywhere, each overridable in bbtales.toml (README, "Setup")."""
-import functools, glob, hashlib, os, re, shutil, signal, subprocess, sys, time, tomllib, urllib.request
+import functools, glob, hashlib, os, re, shutil, signal, subprocess, sys, time, tomllib
 from pathlib import Path
 
 WINDOWS = os.name == "nt"
@@ -100,6 +100,7 @@ def sh(script, *args):
         d.parent.mkdir(parents=True, exist_ok=True)
         tmp = d.with_name(f"{d.name}.{os.getpid()}")
         arc = tmp.with_name(tmp.name + ".exe")
+        import urllib.request
         urllib.request.urlretrieve(url, arc)
         if hashlib.sha256(arc.read_bytes()).hexdigest() != sha:
             sys.exit(f"FAILED\nbbtales: {url} isn't the release expected (sha256 {sha})")
