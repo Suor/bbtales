@@ -13,7 +13,7 @@ Files with the same header share one game launch. See README.md.
 import argparse, concurrent.futures, contextlib, fnmatch, functools, gzip, hashlib, html, itertools, json, os, re, shlex, shutil, signal, struct, subprocess, sys, threading, time, zipfile
 from pathlib import Path
 import store
-from config import HERE, CONFIG, DEV_DIRS, ENGINE, EXE, GAME_DATA, STEAM, WINDOWS, WORK, BIN_DIR, built, engine_bin, engine_env, link, linked, sh, short_path
+from config import HERE, CONFIG, DEV_DIRS, ENGINE, EXE, GAME_DATA, STEAM, WINDOWS, WORK, BIN_DIR, built, download, engine_bin, engine_env, link, linked, sh, short_path
 
 BIN = BIN_DIR / f"bbtales{EXE}"
 BIN_UI = BIN_DIR / f"bbtales_ui{EXE}"
@@ -1120,8 +1120,7 @@ def tool(name, url, sha):
     if not path.exists():
         log(f"bbtales: downloading {name}")
         path.parent.mkdir(parents=True, exist_ok=True)
-        import urllib.request  # 25 ms, only for the first run
-        urllib.request.urlretrieve(url, path.with_suffix(".part"))
+        download(url, path.with_suffix(".part"))
         path.with_suffix(".part").replace(path)
     if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
         sys.exit(f"bbtales: {path} isn't the {name} release expected (sha256 {sha}), remove it to download again")

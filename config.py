@@ -98,6 +98,17 @@ W64DEVKIT = ("https://github.com/skeeto/w64devkit/releases/download/v2.12.1/w64d
              "58deaaa79fea67fea6ee87e3af4bd10bf82d185980acb9ec2477d3bb3a81df9e")
 
 
+def download(url, path):
+    """url to path. By Windows' own curl there: it gets the root certificates that Python finds missing."""
+    if not WINDOWS:
+        import urllib.request  # 25 ms, only for the first run
+        urllib.request.urlretrieve(url, path)
+        return
+    p = subprocess.run(["curl.exe", "-sSfL", "-o", path, url], stderr=subprocess.PIPE, text=True, errors="replace")
+    if p.returncode:
+        raise OSError(p.stderr.strip())
+
+
 def sh(script, *args):
     """The command running a build script, and its environment."""
     if not WINDOWS:
@@ -109,8 +120,7 @@ def sh(script, *args):
         d.parent.mkdir(parents=True, exist_ok=True)
         tmp = d.with_name(f"{d.name}.{os.getpid()}")
         arc = tmp.with_name(tmp.name + ".exe")
-        import urllib.request
-        urllib.request.urlretrieve(url, arc)
+        download(url, arc)
         if hashlib.sha256(arc.read_bytes()).hexdigest() != sha:
             sys.exit(f"FAILED\nbbtales: {url} isn't the release expected (sha256 {sha})")
         subprocess.run([arc, "-y", f"-o{tmp}"], check=True, capture_output=True)
@@ -119,7 +129,8 @@ def sh(script, *args):
         arc.unlink()
         print("OK", flush=True)
     d = short_path(d)
-    return [f"{d}/bin/sh.exe", short_path(script), *[short_path(a) if isinstance(a, Path) else a for a in args]], \
+    args = [short_path(a) if isinstance(a, Path) else a for a in args]
+    return [f"{d}/bin/sh.exe", short_path(script).replace("\\", "/"), *args], \
         dict(os.environ, PATH=f"{d}/bin;{os.environ['PATH']}", PYTHON=sys.executable)
 
 
@@ -137,19 +148,23 @@ def prebuilt():
     """PREBUILT, downloaded by the first run that needs it."""
     if PREBUILT.exists():
         return PREBUILT
-    import tarfile, urllib.request
+    import tarfile
     url = f"https://github.com/Suor/bbtales/releases/download/{VERSION}/bbtales-{VERSION}-{PLATFORM}.tar.xz"
     print(f"Downloading the engine, {url} ...", end=" ", flush=True)
     t0 = time.monotonic()
     tmp = PREBUILT.with_name(f".{VERSION}.{os.getpid()}")
+    arc = tmp.with_name(tmp.name + ".tar.xz")
+    PREBUILT.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with urllib.request.urlopen(url) as r, tarfile.open(fileobj=r, mode="r|xz") as tar:
+        download(url, arc)
+        with tarfile.open(arc) as tar:
             tar.extractall(tmp, filter="data")
         tmp.rename(PREBUILT)
     except (OSError, tarfile.TarError) as e:
         if not PREBUILT.exists():  # another run was faster
             sys.exit(f"FAILED\nbbtales: {e}. To build it instead set `engine`, see README, \"Setup\"")
     finally:
+        arc.unlink(missing_ok=True)
         shutil.rmtree(tmp, ignore_errors=True)
     for old in PREBUILT.parent.glob("[0-9]*"):
         if old != PREBUILT:
