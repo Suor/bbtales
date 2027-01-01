@@ -1027,6 +1027,13 @@ def lock_file(f, wait=True):
                 return False
 
 
+def thread_locks():
+    """The locks `bb.py queue` gave this run, one a thread: their fds, to close as the threads go idle."""
+    named = [x.split("=", 1) for x in os.environ.get("AP_SLOT_FDS", "").split(",") if x]
+    # Not those a program between us has closed: the number may be another file's by now.
+    return [int(fd) for fd, path in named if os.path.realpath(f"/proc/self/fd/{fd}") == path]
+
+
 def free_display(start):
     """A display number no launch on this machine has, as text, the first free from `start` on, and the lock holding it."""
     if WINDOWS:
@@ -2225,11 +2232,14 @@ def main():
     refresh()
     ran, warnings = [], {}  # a window with uneven paddings: them in its states, the tales it's in
     seen_walls, overheads = {}, {}  # the tests' walls, env: the launches' walls beyond their tests'
+    held = thread_locks()
     with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as ex:
         futs = [ex.submit(l.run, l.data, args.timeout) for l in order]
         left = set(futs)
         try:
             while left:
+                while len(held) > len(left):
+                    os.close(held.pop())
                 # The head file's tests show as they finish: its launch's log is read every 0.2 s.
                 done, left = concurrent.futures.wait(left, timeout=0.2, return_when=concurrent.futures.FIRST_COMPLETED)
                 for fut in done:
