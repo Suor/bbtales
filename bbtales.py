@@ -884,8 +884,7 @@ class Launch:
         if self.loaded:
             (docs / "savegames").mkdir(parents=True, exist_ok=True)
             unpack_snapshot(snap, docs / "savegames")
-        # By the pid: other checkouts run games at the same time
-        display = str(200 + (os.getpid() * 64 + self.idx) % 30000)
+        display, held = free_display(os.getpid() * 64 + self.idx)  # held until this launch ends
         if app:
             docs.mkdir(parents=True, exist_ok=True)
             settings = {"video.fullscreen": "false", "video.width": "1600", "video.height": "900",
@@ -1026,6 +1025,26 @@ def lock_file(f, wait=True):
         except OSError:  # LK_LOCK gives up after 10 s
             if not wait:
                 return False
+
+
+def free_display(start):
+    """A display number no launch on this machine has, as text, the first free from `start` on, and the lock holding it."""
+    if WINDOWS:
+        return "", None
+    place = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    for n in range(start, start + 30000):
+        n = 200 + n % 30000
+        held = open(place / f"bbtales-{n}.lock", "w")
+        if lock_file(held, wait=False):
+            # A game outliving its killed bbtales: its KWin holds the socket's lock.
+            socket = place / f"bbgame-{n}.lock"
+            if not socket.exists():
+                return str(n), held
+            with open(socket) as f:
+                if lock_file(f, wait=False):
+                    return str(n), held
+        held.close()
+    raise RuntimeError("no free display number")
 
 
 def game_cpu(run_dir):
