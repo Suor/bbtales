@@ -198,7 +198,9 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	let started = Instant::now();
 	let boot = |e: String| (2u8, e);
 	let io = |e: std::io::Error| (2u8, e.to_string());
-	for m in &o.mods {
+	let mut mods = harness::mod_archives(&o.data).map_err(io)?;
+	mods.extend(o.mods.iter().cloned());
+	for m in &mods {
 		say(out, &format!("RUNNER MOD {}", m.display()));
 	}
 	if let Some(logs) = &o.logs {
@@ -232,7 +234,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		std::fs::create_dir_all(saves).map_err(io)?;
 		engine.saves().set_directory(saves.clone());
 	}
-	engine.saves().set_modified(!o.mods.is_empty());
+	engine.saves().set_modified(!mods.is_empty());
 	{
 		let out = out.clone();
 		engine.vm_mut().set_runtime_error_handler(move |error| {

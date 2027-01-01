@@ -787,12 +787,16 @@ class Launch:
                 self.run_game(scripts, timeout, snap)
             self.store_snapshot(snap, unsaved)
             return self
-        cmd = [str(BIN_UI if self.env == "ui" else BIN), "--data", str(data), "--out", str(self.dir / "events.log"),
+        # A player's data dir: mods look in `data/` for others by the files' names.
+        place = self.dir / "data"
+        shutil.rmtree(place, ignore_errors=True)
+        place.mkdir()
+        for p in [*data.iterdir(), *self.mods]:
+            link(place / p.name, p.resolve() if p.is_symlink() else p)
+        cmd = [str(BIN_UI if self.env == "ui" else BIN), "--data", str(place), "--out", str(self.dir / "events.log"),
                "--logs", str(self.dir / "logs"), "--saves", str(self.dir / "saves"),
                "--mode", self.mode, "--seed", self.seed, "--origin", self.origin,
                "--timeout", str(timeout)]
-        for m in self.mods:
-            cmd += ["--mod", str(m)]
         self.take_saves(self.dir / "saves")
         for s in scripts:
             cmd += ["--tale", s[1], str(s[0])] if isinstance(s, tuple) else ["--script", str(s)]

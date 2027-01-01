@@ -174,11 +174,12 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 	let boot = |e: String| (2u8, e);
 	let io = |e: std::io::Error| (2u8, e.to_string());
 	let mut archives = harness::data_archives(&o.data).map_err(io)?;
-	for m in &o.mods {
+	let mut mods = harness::mod_archives(&o.data).map_err(io)?;  // as the original: every .zip in data/
+	mods.extend(o.mods.iter().cloned());
+	for m in &mods {
 		say(out, &format!("RUNNER MOD {}", m.display()));
 	}
-	archives.extend(harness::mod_archives(&o.data).map_err(io)?);  // as the original: every .zip in data/
-	archives.extend(o.mods.iter().cloned());
+	archives.extend(mods.iter().cloned());
 	let owners = std::env::var_os("BB_SCRIPT_PROFILE").map(|_| bb_engine::script_profile::Owners::of(&archives));
 	if let Some(logs) = &o.logs {
 		std::fs::create_dir_all(logs).map_err(io)?;
@@ -202,7 +203,7 @@ fn run(o: &Options, out: &Out, timed_out: &Arc<AtomicBool>) -> Result<(), (u8, S
 		std::fs::create_dir_all(saves).map_err(io)?;
 		engine.saves().set_directory(saves.clone());
 	}
-	engine.saves().set_modified(!o.mods.is_empty());
+	engine.saves().set_modified(!mods.is_empty());
 	{
 		let out = out.clone();
 		engine.vm_mut().set_runtime_error_handler(move |error| {
