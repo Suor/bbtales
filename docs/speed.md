@@ -38,6 +38,7 @@ In scripts, by our mods, for the original game too:
 | Who the player's allies are is remembered for a frame | Fixes | -5.2 % of a battle's instructions with bandits, -5.4 % with vampires, in the engine |
 | Effects with no icon to show aren't asked whether they are hidden | Fixes | -3.3 % of a battle's instructions with bandits, -7.0 % with vampires, -7.3 % with undead, in the engine |
 | Foes aren't all counted every frame to know there is one | Fixes | not measured |
+| While a campaign loads each man is updated once, 3086 -> 185 updates | Fixes | a load with many mods 4.8 ± 0.4 -> 3.6 ± 0.2 s in the original |
 | Events of the world aren't all asked several times a frame | Fixes | a day on the map -28 % with many mods |
 | Foes' shooters: a way to a tile is searched once till somebody moves | Autopilot New | their turn 435 -> 354 ms, 255 -> 204 in the original |
 
