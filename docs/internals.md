@@ -2,7 +2,7 @@
 
 What the README leaves out: how envs pick tests, what a launch does, the engine build, the mod store, isolation and
 speed in detail, the real page, parity and the repo's layout. The original game: `original_game.md`; battles the same
-across envs: `determinism.md`; engine divergences: `engine_issues.md`.
+across envs: `determinism.md`; engine divergences: `engine_issues.md`; what made the engine faster: `speed.md`.
 
 ## Envs
 
@@ -255,8 +255,8 @@ header names.
   repros of bugs in mods and in the game itself.
 - `bench/` — `ui_page.sh` (the page against headless, `UI_VARIANTS.md`), `measure.py` (wall, CPU, RSS/PSS of a
   command's process tree) and the launches measured in `RESOURCES.md` (`b_*.nut`).
-- `docs/` — this, `determinism.md`, `engine_issues.md`, `original_game.md`, `squirrel_3_0.md`, `history.md` (runner
-  bugs fixed, old timings).
+- `docs/` — this, `determinism.md`, `engine_issues.md`, `original_game.md`, `speed.md`, `squirrel_3_0.md`,
+  `history.md` (runner bugs fixed, old timings).
 - `mods/` — part of the mod store: third-party zips the service's sources lack, e.g. Legends' assets (not in git).
   In git: `mods/VERSIONS.md`, what each is and where it came from, and `mods/registry.toml`, the resolver's hand facts.
 - `work/` (not in git) — built mod zips, the shadow data dir, `runs/`, `patched/`, `store/` and `store_index.json`,
