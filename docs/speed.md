@@ -42,9 +42,18 @@ In scripts, by our mods, for the original game too:
 | While a campaign loads each man is updated once, 3086 -> 185 updates | Fixes | a load with many mods 4.8 ± 0.4 -> 3.6 ± 0.2 s in the original |
 | Events of the world aren't all asked several times a frame | Fixes | a day on the map -28 % with many mods |
 | Foes' shooters: a way to a tile is searched once till somebody moves | Autopilot New | their turn 435 -> 354 ms, 255 -> 204 in the original |
+| Foes' shooters tell one too far to be a danger without a search for a way | Autopilot New | -2 % of a battle's instructions with bandits, in the engine |
+| Resting is weighed with a man put back once, not after each fatigue tried | Autopilot New | -1.8 % with undead, -1.2 % with vampires, same measure |
+| Who the hostiles are is remembered for a frame | Fixes | -1.7 % with undead, -1.4 % with vampires, same measure |
+| A man's strike at one leaving is looked for by the cheap questions first | Fixes | -1.5 % with undead and with vampires, same measure |
+| Parties seeing nobody don't weigh an attack and a flight each frame | Fixes | -4 % of a day's instructions with many mods, its load left out, in the engine |
 
 On a rare map Fixes' `legendary_places` also takes away 51 s of a new campaign, seen once: a legendary place with no
 free tile was looked for 2000 times over.
+
+Allies, hostiles, hidden effects, strikes at one leaving, resting and the shooters' dangers together, in the original:
+a launch with a battle takes -5.5 % of the game's own instructions with vampires, -5 % with undead, some -6.5 % of
+the battle itself. Seconds weren't told apart from the machine's noise.
 
 The gains were measured one by one and don't add up. Scripts win more than the VM does: an algorithm can be a few
 times faster, the VM gives a few per cent a change.
@@ -62,6 +71,7 @@ Cycles, by `quiet.py`, less is better.
 | Another hash table, Swiss for one | not built: 0.7 % at most | the only thing it cures is walking a chain of nodes |
 | No counts of references for what lives for ever | not built: 3 % at most | types are compared for equality all over the VM, a mark there breaks it |
 | Threaded dispatch, jemalloc, mimalloc | within the noise | - |
+| A skill's chance to hit remembered till somebody moves | not built | it changes with nobody moving: Dodge gave 38, then 48 after the skills' update |
 | A copy of the VM or a journal of writes in place of `fork()` | not built | a fork is 2.5 % of a branch two rounds long; for a branch of one deed it's 71 %, a journal would be 3.5 times faster at most, but it has to undo the natives too |
 
 Two traps of estimates:
@@ -87,3 +97,7 @@ empty loop, A and B by turns in pairs, the ratio of cycles with its error. An en
 8. Write down what gain is enough before measuring.
 9. Then the draws: `--draws` before and after. A tale's rows hold paths and lines of mods, compare with the same mods
    and from the second run on. Battles in a window differ from run to run by themselves, compare headless ones.
+10. In the original seconds of one battle went 53 to 70 on the same code. Count instructions instead: `perf record -e
+   cpu_core/instructions/u` around `taskset -c 0-11 bbtales.py --env game --speed combat=4`, then the game's main
+   thread by `perf report --sort comm,dso`. Repeats came within 0.4 %. Leave out a launch that made a campaign, and one
+   whose battle went another way: at such speed it may, on the same code too.
