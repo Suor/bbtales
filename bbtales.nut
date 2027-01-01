@@ -649,8 +649,10 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                     st.at = w.frames;
                     return false;
                 }
+                // Legends' special events fire in the world's first update, answered only after the page shows them
                 return w.frames - st.at >= 10 && ::Tales.inWorld() && !::LoadingScreen.isVisible()
-                    && ::World.State.m.CampaignToLoadFileName == null;
+                    && ::World.State.m.CampaignToLoadFileName == null
+                    && !::World.State.m.IsTriggeringContractUpdatesOnce && ::World.Events.m.ActiveEvent == null;
             }
             done = function () {
                 if (::Tales.inWorld()) ::World.State.setPause(true);
