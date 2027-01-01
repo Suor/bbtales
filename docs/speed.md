@@ -38,9 +38,13 @@ In scripts, by our mods, for the original game too:
 | Who the player's allies are is remembered for a frame | Fixes | -5.2 % of a battle's instructions with bandits, -5.4 % with vampires, in the engine |
 | Effects with no icon to show aren't asked whether they are hidden | Fixes | -3.3 % of a battle's instructions with bandits, -7.0 % with vampires, -7.3 % with undead, in the engine |
 | Foes aren't all counted every frame to know there is one | Fixes | not measured |
+| A new campaign: its map is built faster, maps thrown away aren't painted, spots for ambushes are looked for from the roads | Fixes | in the original 116.9 -> 55.7 s without other mods, -43 to -65 % by seed; about -48 % with many mods |
 | While a campaign loads each man is updated once, 3086 -> 185 updates | Fixes | a load with many mods 4.8 ± 0.4 -> 3.6 ± 0.2 s in the original |
 | Events of the world aren't all asked several times a frame | Fixes | a day on the map -28 % with many mods |
 | Foes' shooters: a way to a tile is searched once till somebody moves | Autopilot New | their turn 435 -> 354 ms, 255 -> 204 in the original |
+
+On a rare map Fixes' `legendary_places` also takes away 51 s of a new campaign, seen once: a legendary place with no
+free tile was looked for 2000 times over.
 
 The gains were measured one by one and don't add up. Scripts win more than the VM does: an algorithm can be a few
 times faster, the VM gives a few per cent a change.
