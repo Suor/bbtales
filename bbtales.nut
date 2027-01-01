@@ -1653,8 +1653,10 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         return;
     }
     ::__Tales.KillAfterLoading = null;
-    // The page's turn bar, sliding, may yet ask for one just killed.
-    ::__Tales.Current.t.expectErrors("Failed to query entity data");
+    // The page's turn bar, sliding, may yet ask for one just killed, and get replies once the battle is closed.
+    foreach (text in ["Failed to query entity data", "(reading 'find')", "mSkillsContainer.find",
+                      "mStatusEffectsContainer.find"])
+        ::__Tales.Current.t.expectErrors(text);
     if (_fatality == null) _fatality = ::Const.FatalityType.None;
     if (_killer == null)
         foreach (u in ::Tactical.Entities.getInstancesOfFaction(::Const.Faction.Player))
