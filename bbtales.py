@@ -61,7 +61,7 @@ def patched(z: Path) -> Path:
     if out.exists() and out.stat().st_mtime >= max(z.stat().st_mtime, Path(__file__).stat().st_mtime):
         return out
     out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix(".tmp")
+    tmp = out.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
     with zipfile.ZipFile(z) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
         for info in zin.infolist():
             data = zin.read(info)
