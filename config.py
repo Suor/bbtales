@@ -1,6 +1,9 @@
 """Where the runner finds things: defaults that work anywhere, each overridable in bbtales.toml (README, "Setup")."""
-import functools, glob, hashlib, os, re, shutil, signal, subprocess, sys, time, tomllib
+import functools, glob, hashlib, os, re, shutil, signal, subprocess, sys, sysconfig, time, tomllib
 from pathlib import Path
+
+VERSION = "0.1"
+ENGINE_TAG = "v0.4.0-suor.1"  # the engine's release that ours is built with
 
 WINDOWS = os.name == "nt"
 EXE = ".exe" * WINDOWS
@@ -51,10 +54,16 @@ DEV_DIRS = [Path(p) for d in CONFIG.get("dev", []) for p in sorted(glob.glob(os.
 # Collected third-party zips with their indices: the store, besides mods/.
 SOURCES = _path("sources", WORK / "sources")
 # Our fork of modern-bb-engine: the checkout engine/ (bbtales's binaries) builds against.
-ENGINE = _path("engine", HERE / "engine/modern-bb-engine")
+CHECKOUT = HERE / "engine/modern-bb-engine"
 FORK = "https://github.com/Suor/modern-bb-engine"
+PLATFORM = sysconfig.get_platform()
+# With no checkout, our release: all the binaries and the engine's files we read, see engine/pack.py.
+PREBUILT = None
+if PLATFORM in ("linux-x86_64", "win-amd64") and not ({"engine", "bin"} & CONFIG.keys() or CHECKOUT.exists()):
+    PREBUILT = WORK / "prebuilt" / VERSION
+ENGINE = PREBUILT or _path("engine", CHECKOUT)
 # The engine's binaries: rebuilt from ENGINE when stale, unless `bin` points elsewhere.
-BIN_DIR = _path("bin", ENGINE / "target/release")
+BIN_DIR = PREBUILT or _path("bin", ENGINE / "target/release")
 GAME_DATA = _path("game_data", (steam_app(365360) or STEAM / "steamapps/common/Battle Brothers") / "data")
 
 
@@ -123,9 +132,35 @@ def short_path(path):
     return buf.value if ctypes.windll.kernel32.GetShortPathNameW(str(path), buf, len(buf)) else str(path)
 
 
+@functools.cache
+def prebuilt():
+    """PREBUILT, downloaded by the first run that needs it."""
+    if PREBUILT.exists():
+        return PREBUILT
+    import tarfile, urllib.request
+    url = f"https://github.com/Suor/bbtales/releases/download/{VERSION}/bbtales-{VERSION}-{PLATFORM}.tar.xz"
+    print(f"Downloading the engine, {url} ...", end=" ", flush=True)
+    t0 = time.monotonic()
+    tmp = PREBUILT.with_name(f".{VERSION}.{os.getpid()}")
+    try:
+        with urllib.request.urlopen(url) as r, tarfile.open(fileobj=r, mode="r|xz") as tar:
+            tar.extractall(tmp, filter="data")
+        tmp.rename(PREBUILT)
+    except (OSError, tarfile.TarError) as e:
+        if not PREBUILT.exists():  # another run was faster
+            sys.exit(f"FAILED\nbbtales: {e}. To build it instead set `engine`, see README, \"Setup\"")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    for old in PREBUILT.parent.glob("[0-9]*"):
+        if old != PREBUILT:
+            shutil.rmtree(old, ignore_errors=True)
+    print(f"OK, {time.monotonic() - t0:.0f}s", flush=True)
+    return PREBUILT
+
+
 def engine_env():
     """os.environ for the engine's binaries. On Windows they find CEF's DLLs, which the build downloaded, by PATH."""
-    if not WINDOWS:
+    if not WINDOWS or PREBUILT:
         return os.environ
     lock = (HERE / "engine/Cargo.lock").read_text()
     cef = re.search(r'name = "cef-dll-sys"\nversion = "[^+"]*\+([^"]+)"', lock)[1]
@@ -149,8 +184,8 @@ def _sources_mtime():
 
 def built_by_profile(cmd, env, path):
     """An engine's binary by clang with the VM's profile (engine/pgo/pgo.py), for less CPU.
-    False where it can't be built so: no clang or lld, or older ones."""
-    if not (shutil.which("clang") and shutil.which("ld.lld")):
+    False where it can't be built so: no clang or lld, or older ones; on Windows the engine has flags of its own."""
+    if WINDOWS or not (shutil.which("clang") and shutil.which("ld.lld")):
         return False
     # Of its own: other flags would have the engine's builds and these redo each other's.
     target = ENGINE / "target/pgo"
@@ -176,6 +211,8 @@ def built_by_profile(cmd, env, path):
 def built(crate, out, *args):
     """BIN_DIR/out, rebuilt by `cargo build --release` of a crate under engine/ when older than the sources."""
     path = BIN_DIR / (out + EXE)
+    if PREBUILT:
+        return prebuilt() / path.name
     if BIN_DIR != ENGINE / "target/release":
         if not path.exists():
             sys.exit(f"bbtales: no {path} in the config's bin")
@@ -184,7 +221,7 @@ def built(crate, out, *args):
         if "engine" in CONFIG:
             sys.exit(f"bbtales: no engine checkout at {ENGINE}, the config's `engine`")
         print(f"Cloning the engine into {ENGINE} ...", flush=True)
-        if subprocess.run(["git", "clone", "--recurse-submodules", FORK, ENGINE]).returncode:
+        if subprocess.run(["git", "clone", "--recurse-submodules", "--branch", ENGINE_TAG, FORK, ENGINE]).returncode:
             sys.exit("bbtales: cloning the engine failed")
     # Any other cargo build puts its own variant here: `cargo test` one without the features asked for
     ours = path.with_name(out + ".bbtales")
@@ -196,9 +233,8 @@ def built(crate, out, *args):
         return path
     print(f"Rebuilding {out} ...", end=" ", flush=True)
     t0 = time.monotonic()
-    checkout = HERE / "engine/modern-bb-engine"
-    if checkout != ENGINE and not linked(checkout, ENGINE):
-        link(checkout, ENGINE)
+    if CHECKOUT != ENGINE and not linked(CHECKOUT, ENGINE):
+        link(CHECKOUT, ENGINE)
     # Run from the engine checkout for its .cargo/config.toml (CEF_PATH, cmake's policy) and toolchain;
     # its target dir shares the engine's dependencies and CEF download.
     env = dict(os.environ, RUSTC_BOOTSTRAP="1", CARGO_TARGET_DIR=str(ENGINE / "target"))

@@ -49,6 +49,6 @@ END
     echo '1 24 "utf8.manifest"' | windres -o utf8.o
     UTF8=utf8.o
 fi
-$CXX -o ../bin/sq.tmp sq/sq.c $UTF8 -Iinclude -Llib -lsquirrel -lsqstdlib -lm
-$CXX -o ../bin/sqdump "$HERE/dump.cpp" $UTF8 -Iinclude -Isquirrel -Llib -lsquirrel -lsqstdlib -lm
+$CXX -o ../bin/sq.tmp sq/sq.c $UTF8 -Iinclude -Llib -lsquirrel -lsqstdlib -lm $LDFLAGS
+$CXX -o ../bin/sqdump "$HERE/dump.cpp" $UTF8 -Iinclude -Isquirrel -Llib -lsquirrel -lsqstdlib -lm $LDFLAGS
 mv ../bin/sq.tmp ../bin/sq$EXE

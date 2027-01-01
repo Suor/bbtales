@@ -85,12 +85,8 @@ What bbtales takes from your machine:
 
 - **The game**, Steam's install, found by itself.
 - **Python 3.12+**.
-- **What the engine is built with**, for `engine`, `ui` and `app`: see its
-  [building.md](https://github.com/Suor/modern-bb-engine/blob/main/docs/building.md). The first run needing it clones
-  [our fork](https://github.com/Suor/modern-bb-engine) and builds it, the CEF download included;
-  later runs rebuild it when it changes. With clang and lld around, all its binaries are built by
-  them and the profile in `engine/vm.profdata`, for 10–14 % less CPU (`engine/pgo/pgo.py` makes
-  the profile anew).
+- **The engine** is downloaded by the first run, about 120 MB, for Windows and Linux (glibc 2.39+: Ubuntu 24.04,
+  Debian 13) on x86-64. Elsewhere, or to change it, it's built, see "Building the engine".
 - **Mod zips** your tales depend on: put them into `bbtales/mods/`, or use `sources` config option.
 - **Your mod**: run bbtales on its dir, or on a dir of mods.
 
@@ -101,11 +97,27 @@ latter wins. `bbtales.example.toml` has them all, commented out:
 # All optional
 dev = ["~/bb/stdlib", "~/bb/mods/*"]   # working copies `id@dev` may load besides the run's own (default: none)
 sources = "~/bb/sources"               # collected mod zips with their indices (default: work/sources)
-engine = "~/bb/modern-bb-engine"       # the engine checkout (default: engine/modern-bb-engine)
+engine = "~/bb/modern-bb-engine"       # the engine checkout (default: downloaded built)
 bin = "~/bb/bin"                       # prebuilt engine binaries, never rebuilt (default: <engine>/target/release)
 game_data = "~/games/bb/data"          # the game's data_*.dat (default: found through Steam)
 proton = "Proton 9.0"                  # the Proton --env game runs under (default: "Proton - Experimental")
 ```
+
+### Building the engine
+
+Clone [our fork](https://github.com/Suor/modern-bb-engine) with `--recurse-submodules` and set `engine` to it, or put it
+into `engine/modern-bb-engine`. What it's built with: its
+[building.md](https://github.com/Suor/modern-bb-engine/blob/main/docs/building.md), and for the `code` env gcc that
+makes 32-bit programs (`g++-multilib`), on Windows that one is downloaded. The first run builds the engine, later ones
+rebuild it when it changes. With clang and lld around, in Linux, all its binaries are built by them and the profile in
+`engine/vm.profdata`, for 10–14 % less CPU (`engine/pgo/pgo.py` makes the profile anew).
+
+### Making a release
+
+Needed when `engine/`, `code/sq30/` or `code/sqbb/` change, the rest comes by `git pull`. Publish the engine's release
+first if it has changed too, its `docs/packaging.md` tells how, and set `ENGINE_TAG` in `config.py`. Then raise
+`VERSION` there, commit, tag the commit with it and push the tag alone: Github builds a draft. Publish the draft, and
+only then push `main`.
 
 ## Tales
 

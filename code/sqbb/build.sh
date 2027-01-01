@@ -61,5 +61,5 @@ FLAGS="$FLAGS -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 -w"
 if [ "$EXE" ]; then TIMEGM=_mkgmtime; else TIMEGM=timegm; fi
 gcc $FLAGS -Dmktime=$TIMEGM -c miniz/miniz.c -o miniz.o
 g++ $FLAGS -std=gnu++11 -fno-exceptions -fno-rtti -fno-strict-aliasing -ffp-contract=off \
-    -I"$SQ/include" -I"$SQ/sq" -Iminiz -o sqbb.tmp "$HERE/sqbb.cpp" miniz.o ${UTF8:+"$UTF8"} -L"$LIB" $LIBS
+    -I"$SQ/include" -I"$SQ/sq" -Iminiz -o sqbb.tmp "$HERE/sqbb.cpp" miniz.o ${UTF8:+"$UTF8"} -L"$LIB" $LIBS $LDFLAGS
 mv sqbb.tmp sqbb$EXE

@@ -2,7 +2,7 @@
 """bbtales's code env: the vanilla scripts and the mods in the plain `squirrel` interpreter. See README.md."""
 import functools, hashlib, os, re, subprocess, sys, time
 from pathlib import Path
-from config import ENGINE, WINDOWS, built, sh
+from config import ENGINE, EXE, PREBUILT, WINDOWS, built, prebuilt, sh
 from store import make_includes, own_sources
 
 HERE = Path(__file__).resolve().parent
@@ -20,9 +20,13 @@ def interpreter():
     if SQ32:
         if WINDOWS:
             sys.exit("bbtales: no --sq32 on Windows: the engine's VM is 64-bit, the compiler here is for 32")
+        if PREBUILT:
+            sys.exit("bbtales: --sq32 is built from the engine's sources: set `engine`, see README, \"Setup\"")
         out = WORK / "sqbb32"
         lib = built(HERE.parent / "engine/sqbb_transcode", "libsqbb_transcode.a")
         args = ["32", ENGINE / "squirrel-sys/squirrel", lib]
+    elif PREBUILT:
+        return str(prebuilt() / f"sqbb{EXE}")
     else:
         out = WORK / "sqbb"
         args = ["30", WORK / "sq30"]
@@ -43,6 +47,8 @@ def interpreter():
 
 def sqdump():
     """sq30's sqdump (lint.py): built with the 3.0 interpreter."""
+    if PREBUILT:
+        return str(prebuilt() / f"sqdump{EXE}")
     cmd, env = sh(HERE / "sq30/build.sh", WORK / "sq30")
     p = subprocess.run(cmd, env=env, capture_output=True, text=True, errors="replace")
     if p.returncode:
