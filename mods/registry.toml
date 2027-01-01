@@ -69,6 +69,10 @@ reqs.mod_msu = "*"  # builds its settings with ::MSU.Class at queue time, unguar
 # Reforged 0.10 renamed units they use; 1.27.2 declares this limit itself
 reqs.mod_reforged = "{declared},<=0.9.3"
 
+[mods.mod_crock_pot."<=0.10.6"]
+# Reforged 0.10.1 lets necromancers in anyhow, they change the limit it had
+reqs.mod_reforged = "{declared},<=0.10.0"
+
 [mods.mod_nggh_magic_concept]
 # mnshdw's fork (a Legends developer) ports beta.90 to Legends 19.3/19.4 and still registers 3.0.0-beta.90
 variants = {mnshdw = "-mnshdw-"}
