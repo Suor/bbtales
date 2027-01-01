@@ -69,6 +69,10 @@ reqs.mod_msu = "*"  # builds its settings with ::MSU.Class at queue time, unguar
 # Reforged 0.10 renamed units they use; 1.27.2 declares this limit itself
 reqs.mod_reforged = "{declared},<=0.9.3"
 
+[mods.mod_reforged.">=0.8.13,<0.9.2"]
+# They quit at a file of assets whose name they don't know, as Nexus names 0.1.6
+reqs.mod_reforged_assets = "{declared},<=0.1.5"
+
 [mods.mod_crock_pot."<=0.10.6"]
 # Reforged 0.10.1 lets necromancers in anyhow, they change the limit it had
 reqs.mod_reforged = "{declared},<=0.10.0"
