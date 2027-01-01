@@ -606,8 +606,6 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
                     ::__Tales.pinBar();
                 }
                 if (!opts.retreat && ::Tales.inBattle()) ::__Tales.noRetreat();
-                if (::__Tales.KillAfterLoading != null && ::Tales.inBattle() && !::LoadingScreen.isVisible())
-                    ::__Tales.KillAfterLoading();
                 if (::Tales.inBattle()) ::__Tales.answerEnemyRetreat(opts.enemyRetreat == "end");
                 if (::Tales.inBattle() && ::Tactical.State.isBattleEnded() && !("survivors" in w))
                     w.survivors <- ::Tales.survivors();
@@ -1324,6 +1322,7 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     t.env = ::__Tales.Env;
     t.state = {};
     ::__Tales.Skip = null;
+    ::__Tales.KillAfterLoading = null;
     ::__Tales.Current = {test = _test, t = t, gen = null, wait = null, frames = 0};
     // MSU makes its dummy player on first use, drawing; the original's UI uses it, the other envs may not.
     if ("MSU" in getroottable() && "getDummyPlayer" in ::MSU) ::MSU.getDummyPlayer();
@@ -1432,6 +1431,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         return ::__Tales.end("--speed and a mod both change the battle speed (" + why + "): run without --speed, "
             + "or put speed=1 on the tale's mode line");
     }
+    if (::__Tales.KillAfterLoading != null && ::Tales.inBattle() && !::LoadingScreen.isVisible())
+        ::__Tales.KillAfterLoading();
     if (c.wait != null) {
         local w = c.wait;
         w.frames++;
@@ -1652,6 +1653,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
         return;
     }
     ::__Tales.KillAfterLoading = null;
+    // The page's turn bar, sliding, may yet ask for one just killed.
+    ::__Tales.Current.t.expectErrors("Failed to query entity data");
     if (_fatality == null) _fatality = ::Const.FatalityType.None;
     if (_killer == null)
         foreach (u in ::Tactical.Entities.getInstancesOfFaction(::Const.Faction.Player))
