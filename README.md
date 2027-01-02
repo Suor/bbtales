@@ -102,7 +102,7 @@ What bbtales takes from your machine:
 
 - **The game**, Steam's install, found by itself.
 - **Python 3.12+**.
-- **The engine** is downloaded by the first run, 150–190 MB, for Windows and Linux (glibc 2.39+: Ubuntu 24.04,
+- **The engine** is downloaded by the first run, for Windows and Linux (glibc 2.39+: Ubuntu 24.04,
   Debian 13) on x86-64. Elsewhere, or to change it, it's built, see "Building the engine".
 - **Mod zips** your tales depend on: put them into `bbtales/mods/`, or use `sources` config option.
 - **Your mod**: run bbtales on its dir, or on a dir of mods.
