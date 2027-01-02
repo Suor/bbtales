@@ -14,7 +14,7 @@ Fetched 2026-11-12 (newest releases on that day), unchanged except where noted. 
 | `mod_reforged_assets-0.1.4.zip` | Reforged assets 0.1.4 (still newest) | 2026-06-28 | Nexus 765 (was already here) |
 | `mod_modular_vanilla-0.9.1.zip` | Modular Vanilla 0.9.1 | 2026-07-03 | GitHub Battle-Modders, gh_assets/464995842 |
 | `mod_nested_tooltips-0.5.4.zip` | Nested Tooltips 0.5.4 | 2026-11-01 | GitHub MSUTeam, gh_assets/697122398 |
-| `mod_reforged_core-0.10.0.zip` | Reforged 0.10.0 (needs Modular Vanilla ≥ 0.9.4, Nested Tooltips ≥ 0.5.7; for `translate_reforged`) | 2026-12-26 | GitHub Battle-Modders/mod-reforged, release asset 948134156 (downloaded) |
+| `mod_reforged_core-0.10.0.zip` | Reforged 0.10.0 (needs Modular Vanilla ≥ 0.9.4, Nested Tooltips ≥ 0.5.7; for `bb-translations`) | 2026-12-26 | GitHub Battle-Modders/mod-reforged, release asset 948134156 (downloaded) |
 | `mod_reforged_assets-0.1.5.zip` | Reforged assets 0.1.5 | 2026-12-26 | GitHub Battle-Modders/mod_reforged_assets, release asset 948133173 (downloaded) |
 | `mod_modular_vanilla-0.9.4.zip` | Modular Vanilla 0.9.4 | 2026-12-26 | GitHub Battle-Modders/mod_modular_vanilla, release asset 948094148 (downloaded) |
 | `mod_nested_tooltips-0.5.7.zip` | Nested Tooltips 0.5.7 | 2026-12-25 | GitHub MSUTeam/nested-tooltips, release asset 943060026 (downloaded) |
