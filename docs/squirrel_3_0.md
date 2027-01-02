@@ -21,6 +21,14 @@ yield t.battle({player = function (t) { t.state.seen.x <- 1; }});
 A closure made after the last yield, or called before the next (`map`, `filter`, `::Tales.with`, `t.battle`'s
 `setup`), is safe.
 
+## Coroutines crash the original game
+
+A native that returns an object (`getTile()`, `::createVec(1, 2)`) called inside a coroutine (`::newthread`,
+`co.call()`) brings the original down: "A critical exception occured", the script stack ends at the `call`. Natives
+returning a number, a string or nothing work there. It's the game's own binding, so `--env engine` and `--env code` run
+the same code fine. To go on with a long job over frames use a generator, as vanilla does, and make its closures in a
+plain function around it.
+
 ## What 3.0 lacks or does otherwise
 
 From the two versions' `sqbaselib.cpp`, and met in the full `--env game` run (2026-11-12, -13):
