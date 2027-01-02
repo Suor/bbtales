@@ -51,6 +51,23 @@ test("my company loads", function (t) {
 });
 ```
 
+More to start from is in [tales/examples](tales/examples), they need no mods.
+
+What fails is told after the run, an error with its stack and locals:
+
+```
+[code] basics FE                                                         [100%]
+
+=================================== FAILURES ===================================
+_________________________ [code] basics::a wrong value _________________________
+   ASSERT the numbers: expected [1, 2, {a = 4}], got [1, 2, {a = 3}] | tale_basics.nut:4
+___________________________ [code] basics::an error ____________________________
+   ERROR SCRIPT_ERROR the index 'getName' does not exist
+       at ? (tale_basics.nut:9)
+          bro=Null, t=Table, this=Table
+   ...
+```
+
 More ways to run:
 
 ```bash

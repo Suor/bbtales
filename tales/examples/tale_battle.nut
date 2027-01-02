@@ -1,5 +1,4 @@
 // mode: campaign seed=bbtest-battle
-// mods: mod_msu stdlib@dev
 
 // Sturdier company, so the result doesn't hinge on the roll. The AI flees on low morale,
 // hence the resolve.

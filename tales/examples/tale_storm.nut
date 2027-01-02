@@ -1,5 +1,4 @@
 // mode: campaign seed=bbtest-battle
-// mods: mod_msu stdlib@dev
 
 // Storming a lair runs the world's aftermath: the lair destroyed, its loot and the flags events and ambitions read.
 test("storms a bandit lair",

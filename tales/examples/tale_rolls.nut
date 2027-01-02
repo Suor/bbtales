@@ -1,5 +1,4 @@
 // mode: menu
-// mods: stdlib@dev
 
 test("rolls answer the next draws, then the seeded stream goes on", function (t) {
     ::Math.seedRandom(7);
@@ -18,9 +17,4 @@ test("rolls with a range: other draws pass them by", function (t) {
 test("a roll outside the draw's range throws", function (t) {
     t.rolls([50]);
     t.throws(@() ::Math.rand(1, 10), "t.rolls: 50 is outside Math.rand(1, 10)");
-});
-
-test("rolls left undrawn fail the test (deliberate failure)", function (t) {
-    t.rolls([1, 2]);
-    t.eq(::Math.rand(1, 6), 1);
 });
