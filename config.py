@@ -2,7 +2,7 @@
 import functools, glob, hashlib, os, re, shutil, signal, subprocess, sys, sysconfig, time, tomllib
 from pathlib import Path
 
-VERSION = "0.2"
+VERSION = "0.3"
 ENGINE_TAG = "v0.4.0-suor.1"  # the engine's release that ours is built with and runs on
 
 WINDOWS = os.name == "nt"
@@ -176,8 +176,8 @@ def prebuilt():
     engine = PREBUILT.with_name(ENGINE_TAG)
     bb = "bb-x86_64-pc-windows-msvc.zip" if WINDOWS else "bb-x86_64-unknown-linux-gnu.tar.gz"
     _release(f"{FORK}/releases/download/{ENGINE_TAG}/{bb}", engine)
-    _release(f"https://github.com/Suor/bbtales/releases/download/{VERSION}/bbtales-{VERSION}-{PLATFORM}.tar.xz",
-             PREBUILT, engine)
+    ours = f"bbtales-{VERSION}-{PLATFORM}.{'zip' if WINDOWS else 'tar.xz'}"
+    _release(f"https://github.com/Suor/bbtales/releases/download/{VERSION}/{ours}", PREBUILT, engine)
     for old in PREBUILT.parent.glob("[!.]*"):
         if old not in (PREBUILT, engine):
             shutil.rmtree(old, ignore_errors=True)

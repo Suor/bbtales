@@ -6,7 +6,7 @@
 In it are our binaries, built against the engine's checkout in engine/modern-bb-engine, the code env's interpreters and
 the engine's files read here. `bb` and CEF come from the engine's own release, of config.ENGINE_TAG.
 """
-import os, shutil, subprocess, sys, tarfile, tempfile
+import os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -35,13 +35,12 @@ binaries += [codetest.interpreter() + EXE, codetest.sqdump() + EXE]
 
 out.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(dir=out) as tmp:
-    root = Path(tmp)
+    root = Path(tmp) / f"bbtales-{VERSION}"
+    root.mkdir()
     for b in binaries:
         shutil.copy2(b, root)
     for f in ("bb-engine/src/harness.rs", "bb-engine/tests/testdata/scripted_player.nut"):
         (root / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(CHECKOUT / f, root / f)
-    path = out / f"bbtales-{VERSION}-{PLATFORM}.tar.xz"
-    with tarfile.open(path, "w:xz") as tar:
-        tar.add(root, f"bbtales-{VERSION}")
+    path = Path(shutil.make_archive(out / f"{root.name}-{PLATFORM}", "zip" if WINDOWS else "xztar", tmp, root.name))
 print(f"{path} {path.stat().st_size / 1e6:.0f} MB")

@@ -67,7 +67,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.runner }}
-          path: out/*.tar.xz
+          path: out/bbtales-*
           if-no-files-found: error
           compression-level: 0
 
@@ -82,4 +82,4 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --draft --title "bbtales $GITHUB_REF_NAME" --notes "" out/*.tar.xz
+      - run: gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --draft --title "bbtales $GITHUB_REF_NAME" --notes "" out/*
