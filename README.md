@@ -536,7 +536,8 @@ Tests of one launch share the game: the world, the roster, globals, hooks they i
 - `--snapshot` (the default in `engine` and `game`): a campaign launch loads the campaign start an
   earlier launch with the same seed, origin and mods saved, ~0.4 s instead of 2–5 s. Files with
   `beforeCampaign` or `snapshot=0` never do.
-- `-j N` launches run in parallel, all CPUs but 2 by default; `game` one by default, 4 at most. The tests of the files
+- `-j N` launches run in parallel, by default `$AP_SLOTS`, the threads `bb.py queue` has given, or all CPUs but 2;
+  `game` one by default, 4 at most. The tests of the files
   sharing a header are split between them evenly, by their walls in earlier runs (`work/test_walls.json`), each launch
   paying its boot and campaign start on top.
 

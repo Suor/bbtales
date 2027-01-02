@@ -1616,7 +1616,7 @@ def main():
                          "Default: on in engine and game unless --no-stable-rng")
     # Half the CPUs: room for the desktop and other jobs.
     ap.add_argument("-j", "--jobs", type=int,
-                    help="launches run in parallel (default all CPUs but 2; --env game: 1, at most 4)")
+                    help="launches run in parallel (default $AP_SLOTS or all CPUs but 2; --env game: 1, at most 4)")
     ap.add_argument("--timeout", type=float, default=300, help="seconds per launch (default 300)")
     ap.add_argument("--allow-boot-errors", action="store_true",
                     help="script errors outside tests (mod loading, campaign start) aren't an ERROR at setup or "
@@ -1681,7 +1681,8 @@ def main():
     if envs == ["game"] and (args.jobs or 1) > len(GAME_PLACES):
         sys.exit(f"bbtales: --env game runs at most {len(GAME_PLACES)} launches at a time, for all of bbtales on this machine")
     if args.jobs is None:
-        args.jobs = 1 if envs == ["game"] else max(1, os.cpu_count() - 2)
+        # AP_SLOTS: how many threads the queue has given
+        args.jobs = 1 if envs == ["game"] else int(os.environ.get("AP_SLOTS") or max(1, os.cpu_count() - 2))
     known = ["en", *(l for l in store.LANGS if l != "en")]
     run_langs = [l for l in known if l != "installed"] if args.lang == "all" else args.lang.split(",")
     if bad := [l for l in run_langs if l not in known]:
