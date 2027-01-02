@@ -1,0 +1,26 @@
+# Our programs in main are to be those of config.VERSION's release, and that one published: people
+# run the scripts of main with it. Red means it's time for a release, see README.
+name: check
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  released:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import config; print(config.VERSION)')
+          gh release view "$version" --json tagName >/dev/null ||
+            { echo "::error::$version, the VERSION in config.py, isn't published"; exit 1; }
+          git diff --stat --exit-code "$version" HEAD -- engine code/sq30 code/sqbb ':!engine/pgo' ||
+            { echo "::error::The programs have changed since $version, make a release"; exit 1; }

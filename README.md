@@ -134,7 +134,7 @@ rebuild it when it changes. With clang and lld around, in Linux, all its binarie
 Needed when `engine/`, `code/sq30/` or `code/sqbb/` change, the rest comes by `git pull`. Publish the engine's release
 first if it has changed too, its `docs/packaging.md` tells how, and set `ENGINE_TAG` in `config.py`. Then raise
 `VERSION` there, commit, tag the commit with it and push the tag alone: Github builds a draft. Publish the draft, and
-only then push `main`.
+only then push `main`. Forgotten, the `check` workflow fails on the next push.
 
 ## Tales
 
