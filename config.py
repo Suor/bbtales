@@ -2,8 +2,8 @@
 import functools, glob, hashlib, os, re, shutil, signal, subprocess, sys, sysconfig, time, tomllib
 from pathlib import Path
 
-VERSION = "0.1"
-ENGINE_TAG = "v0.4.0-suor.1"  # the engine's release that ours is built with
+VERSION = "0.2"
+ENGINE_TAG = "v0.4.0-suor.1"  # the engine's release that ours is built with and runs on
 
 WINDOWS = os.name == "nt"
 EXE = ".exe" * WINDOWS
@@ -57,7 +57,7 @@ SOURCES = _path("sources", WORK / "sources")
 CHECKOUT = HERE / "engine/modern-bb-engine"
 FORK = "https://github.com/Suor/modern-bb-engine"
 PLATFORM = sysconfig.get_platform()
-# With no checkout, our release: all the binaries and the engine's files we read, see engine/pack.py.
+# With no checkout, the engine's release and ours: our binaries and the engine's files we read, see engine/pack.py.
 PREBUILT = None
 if PLATFORM in ("linux-x86_64", "win-amd64") and not ({"engine", "bin"} & CONFIG.keys() or CHECKOUT.exists()):
     PREBUILT = WORK / "prebuilt" / VERSION
@@ -143,33 +143,44 @@ def short_path(path):
     return buf.value if ctypes.windll.kernel32.GetShortPathNameW(str(path), buf, len(buf)) else str(path)
 
 
-@functools.cache
-def prebuilt():
-    """PREBUILT, downloaded by the first run that needs it."""
-    if PREBUILT.exists():
-        return PREBUILT
-    import tarfile
-    url = f"https://github.com/Suor/bbtales/releases/download/{VERSION}/bbtales-{VERSION}-{PLATFORM}.tar.xz"
-    print(f"Downloading the engine, {url} ...", end=" ", flush=True)
+def _release(url, path, base=None):
+    """path, unpacked from a release's archive and with base's files added: by the first run that needs it."""
+    if path.exists():
+        return
+    print(f"Downloading {url} ...", end=" ", flush=True)
     t0 = time.monotonic()
-    tmp = PREBUILT.with_name(f".{VERSION}.{os.getpid()}")
-    arc = tmp.with_name(tmp.name + ".tar.xz")
-    PREBUILT.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}")
+    tmp.mkdir(parents=True, exist_ok=True)
+    arc = tmp / url.rsplit("/", 1)[1]
     try:
         download(url, arc)
-        with tarfile.open(arc) as tar:
-            tar.extractall(tmp, filter="data")
-        tmp.rename(PREBUILT)
-    except (OSError, tarfile.TarError) as e:
-        if not PREBUILT.exists():  # another run was faster
+        shutil.unpack_archive(arc, tmp / "unpacked", **{} if arc.suffix == ".zip" else {"filter": "data"})
+        [root] = (tmp / "unpacked").iterdir()
+        if base:
+            shutil.copytree(base, root, copy_function=os.link, dirs_exist_ok=True)
+        root.rename(path)
+    except OSError as e:
+        if not path.exists():  # another run was faster
             sys.exit(f"FAILED\nbbtales: {e}. To build it instead set `engine`, see README, \"Setup\"")
     finally:
-        arc.unlink(missing_ok=True)
         shutil.rmtree(tmp, ignore_errors=True)
-    for old in PREBUILT.parent.glob("[0-9]*"):
-        if old != PREBUILT:
-            shutil.rmtree(old, ignore_errors=True)
     print(f"OK, {time.monotonic() - t0:.0f}s", flush=True)
+
+
+@functools.cache
+def prebuilt():
+    """PREBUILT, with the engine's release in it: bbtales_ui looks for CEF beside itself."""
+    if PREBUILT.exists():
+        return PREBUILT
+    # Of its own too: our next version may need the same.
+    engine = PREBUILT.with_name(ENGINE_TAG)
+    bb = "bb-x86_64-pc-windows-msvc.zip" if WINDOWS else "bb-x86_64-unknown-linux-gnu.tar.gz"
+    _release(f"{FORK}/releases/download/{ENGINE_TAG}/{bb}", engine)
+    _release(f"https://github.com/Suor/bbtales/releases/download/{VERSION}/bbtales-{VERSION}-{PLATFORM}.tar.xz",
+             PREBUILT, engine)
+    for old in PREBUILT.parent.glob("[!.]*"):
+        if old not in (PREBUILT, engine):
+            shutil.rmtree(old, ignore_errors=True)
     return PREBUILT
 
 

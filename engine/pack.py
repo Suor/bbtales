@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Packs our release for this platform: what config.PREBUILT is downloaded as. .github/workflows/release.yml runs it.
 
-    engine/pack.py BB_ARCHIVE OUT_DIR
+    engine/pack.py OUT_DIR
 
-BB_ARCHIVE is the engine's own release bundle, of config.ENGINE_TAG: `bb`, CEF. Added to it are our binaries, built
-against the engine's checkout in engine/modern-bb-engine, the code env's interpreters and the engine's files read here.
+In it are our binaries, built against the engine's checkout in engine/modern-bb-engine, the code env's interpreters and
+the engine's files read here. `bb` and CEF come from the engine's own release, of config.ENGINE_TAG.
 """
 import os, shutil, subprocess, sys, tarfile, tempfile
 from pathlib import Path
@@ -14,7 +14,7 @@ sys.path[:0] = [str(HERE.parent), str(HERE.parent / "code")]
 import codetest, config
 from config import CHECKOUT, ENGINE_TAG, EXE, PLATFORM, VERSION, WINDOWS
 
-archive, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+out = Path(sys.argv[1]).resolve()
 tag = subprocess.run(["git", "describe", "--tags", "--exact-match"], cwd=CHECKOUT, capture_output=True, text=True)
 if tag.stdout.strip() != ENGINE_TAG:
     sys.exit(f"pack: {CHECKOUT} is at {tag.stdout.strip() or 'no tag'}, not {ENGINE_TAG}")
@@ -35,8 +35,7 @@ binaries += [codetest.interpreter() + EXE, codetest.sqdump() + EXE]
 
 out.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(dir=out) as tmp:
-    shutil.unpack_archive(archive, tmp)
-    [root] = Path(tmp).iterdir()
+    root = Path(tmp)
     for b in binaries:
         shutil.copy2(b, root)
     for f in ("bb-engine/src/harness.rs", "bb-engine/tests/testdata/scripted_player.nut"):
@@ -44,5 +43,5 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
         shutil.copy2(CHECKOUT / f, root / f)
     path = out / f"bbtales-{VERSION}-{PLATFORM}.tar.xz"
     with tarfile.open(path, "w:xz") as tar:
-        tar.add(root, ".")
+        tar.add(root, f"bbtales-{VERSION}")
 print(f"{path} {path.stat().st_size / 1e6:.0f} MB")

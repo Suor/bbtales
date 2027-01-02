@@ -1,5 +1,6 @@
 # The release config.PREBUILT is downloaded from, a draft to publish by hand: on a tag, the
-# config.VERSION. The engine's own release, config.ENGINE_TAG, is to be published before.
+# config.VERSION. The engine's own release, config.ENGINE_TAG, is to be published before: it's
+# downloaded beside.
 # No tales are run: they need the game.
 name: release
 
@@ -18,11 +19,7 @@ jobs:
   build:
     strategy:
       matrix:
-        include:
-          - runner: ubuntu-24.04
-            bb: bb-x86_64-unknown-linux-gnu.tar.gz
-          - runner: windows-2025
-            bb: bb-x86_64-pc-windows-msvc.zip
+        runner: [ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     defaults:
@@ -65,9 +62,7 @@ jobs:
           echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
 
       - name: Pack
-        run: |
-          gh release download "${{ steps.v.outputs.engine }}" -R Suor/modern-bb-engine -p "${{ matrix.bb }}" -D "$RUNNER_TEMP"
-          python engine/pack.py "$RUNNER_TEMP/${{ matrix.bb }}" out
+        run: python engine/pack.py out
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
