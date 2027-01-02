@@ -77,6 +77,8 @@ foreach (k, v in {AlwaysFocusCamera = false, AdjustCameraLevel = true, ShowOverl
     local rand = ::Math.rand, seed = ::Math.seedRandom;
     local t = ::__rng, math = ::Math, leaf = "__sqrat_ol_ rand_2" in ::Math, tales = ::__Tales;
     ::Math.rand = function (a = null, b = null) {
+        // The dispatcher looks for the arity's native on `this`
+        if (leaf && this != math) throw "No overload matching this argument list found";
         if (a == null && b == null) return rand();
         // Past the overload dispatcher where there is one: a world takes a million draws, none of them a test's.
         if (tales.Current == null) return leaf ? math["__sqrat_ol_ rand_2"](a, b) : rand(a, b);
